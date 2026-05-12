@@ -1,0 +1,54 @@
+# Copy this file to local.properties and fill in real values.
+# local.properties is gitignored — never commit it.
+
+# ----- Required for Android Studio -----
+# Path to your Android SDK. Android Studio writes this automatically the first
+# time it opens the project.
+# sdk.dir=/Users/you/Library/Android/sdk
+
+# ----- Build-time secrets injected as BuildConfig fields -----
+# (see app/build.gradle.kts; missing values default to empty strings, which the
+# corresponding feature will treat as "not configured")
+
+# NOTE: AI_API_KEY is no longer a client-side build secret. Gemini key lives in
+# Cloud Functions runtime config and is proxied via solveAIDoubt /
+# generateAIQuestions callables. Do NOT add it back; it would leak via APK.
+
+# Razorpay public key id (NOT the secret; the secret lives in Cloud Functions
+# config — see below). Used by the Razorpay Checkout SDK on device.
+# https://dashboard.razorpay.com/app/keys
+RAZORPAY_KEY_ID=
+
+# NOTE: AGORA_APP_ID is no longer a client-side build secret. The App ID +
+# a server-signed token both come from the `getAgoraToken` Cloud Function
+# (see "Cloud Functions secrets" below). Don't add it back here.
+
+# ----- Release signing config -----
+# Only required when assembling a release build. Debug builds use the default
+# Android debug keystore.
+KEYSTORE_FILE=keystore.jks
+KEYSTORE_PASSWORD=
+KEY_ALIAS=
+KEY_PASSWORD=
+
+# ============================================================================
+# Cloud Functions secrets (NOT loaded from this file — set via Firebase CLI)
+# ============================================================================
+# These are server-side secrets. Configure them with:
+#
+#   firebase functions:config:set \
+#     razorpay.key_id="rzp_live_xxxxx" \
+#     razorpay.key_secret="xxxxx" \
+#     razorpay.webhook_secret="xxxxx" \
+#     gemini.api_key="<your-gemini-key>" \
+#     agora.app_id="<your-agora-app-id>" \
+#     agora.app_certificate="<your-agora-app-certificate>"
+#
+# Or set them as runtime environment variables (preferred for newer Functions):
+#
+#   firebase functions:secrets:set GEMINI_API_KEY
+#   # then attach: functions.runWith({ secrets: ["GEMINI_API_KEY"] })
+#
+# The functions won't process payments / refunds / webhooks without these and
+# will throw `failed-precondition` errors loudly. See ARCHITECTURE.md and
+# functions/index.js for the exact callsites.

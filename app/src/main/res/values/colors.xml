@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widget colours. Picked to read on dark + light
+         home-screen wallpapers; the widget itself doesn't follow the
+         in-app theme because RemoteViews can't subscribe to it. -->
+    <color name="widget_background">#FFFFFFFF</color>
+    <color name="widget_text_primary">#FF1A1A1A</color>
+    <color name="widget_text_secondary">#FF666666</color>
+</resources>

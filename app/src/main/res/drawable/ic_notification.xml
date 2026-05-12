@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?android:attr/colorControlNormal">
+    <!--
+      White-on-transparent "Q" mark for status-bar notifications. Android
+      uses only the alpha channel and tints the icon to match the system
+      theme, so detail / colour belong in the app icon, not here.
+    -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,3C7.03,3 3,7.03 3,12s4.03,9 9,9c1.32,0 2.58,-0.29 3.71,-0.81l2.18,2.18l1.41,-1.41l-2.04,-2.04C19.32,17.27 21,14.83 21,12C21,7.03 16.97,3 12,3zM12,5c3.86,0 7,3.14 7,7c0,1.99 -0.83,3.78 -2.16,5.06l-1.6,-1.6l-1.41,1.41l1.42,1.42C13.45,18.7 12.74,18.83 12,18.83C8.14,18.83 5,15.69 5,11.83C5,7.97 8.14,4.83 12,4.83V5z"/>
+</vector>

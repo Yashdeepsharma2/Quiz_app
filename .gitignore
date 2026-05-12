@@ -1,0 +1,23 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+app/build/
+build/
+app/keystore.jks
+# Catch-all so a slip-up during release-signing setup never
+# commits a private keystore (see docs/RELEASE_SIGNING.md).
+*.jks
+*.keystore
+functions/node_modules/

@@ -1,0 +1,129 @@
+name: Deploy Firebase config
+
+# Manual-trigger workflow that pushes Firestore indexes, security
+# rules, and Storage rules to a target project. Doesn't deploy Cloud
+# Functions or Hosting — those have their own larger workflows.
+#
+# Why a separate workflow:
+#  - Firestore index changes require a backfill that can take minutes
+#    to hours; we don't want it firing on every PR push to main
+#  - Index + rules deploys are the changes most likely to need an
+#    "are you sure?" prompt because they affect production query
+#    behaviour without a corresponding code release
+#
+# Usage (from the GitHub Actions tab):
+#   1. Click "Run workflow"
+#   2. Pick branch (usually main)
+#   3. Pick target environment from the dropdown
+#   4. Optionally tick "rules_only" to skip indexes
+#
+# Required repo secrets:
+#   FIREBASE_SERVICE_ACCOUNT_PROD     — service-account JSON for prod
+#   FIREBASE_SERVICE_ACCOUNT_STAGING  — service-account JSON for staging
+#   FIREBASE_PROJECT_ID_PROD          — e.g. "quizx-prod"
+#   FIREBASE_PROJECT_ID_STAGING       — e.g. "quizx-staging"
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Target environment"
+        type: choice
+        required: true
+        default: "staging"
+        options:
+          - staging
+          - prod
+      rules_only:
+        description: "Skip index deploy (rules + storage rules only)"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  # Serialize per-environment so two concurrent deploys can't fight
+  # each other. Deploy to staging and prod in parallel is fine.
+  group: deploy-firebase-${{ github.event.inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ github.event.inputs.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Map the input env to the GitHub `environment` so we can require
+    # manual approval on prod via the environment's protection rules.
+    environment: ${{ github.event.inputs.target }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Install firebase-tools
+        run: npm install --global firebase-tools@13
+
+      - name: Resolve project id
+        id: resolve
+        run: |
+          if [ "${{ github.event.inputs.target }}" = "prod" ]; then
+            echo "project_id=${{ secrets.FIREBASE_PROJECT_ID_PROD }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "project_id=${{ secrets.FIREBASE_PROJECT_ID_STAGING }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Authenticate
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{
+            github.event.inputs.target == 'prod'
+              && secrets.FIREBASE_SERVICE_ACCOUNT_PROD
+              || secrets.FIREBASE_SERVICE_ACCOUNT_STAGING
+          }}
+        run: |
+          mkdir -p "$HOME/.firebase"
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$HOME/.firebase/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$HOME/.firebase/sa.json" >> "$GITHUB_ENV"
+
+      - name: Validate firestore.indexes.json
+        run: |
+          # Catch malformed JSON before sending it to firebase-tools.
+          # firebase deploy crashes with a less-helpful error if this
+          # is busted; do it explicitly here so the failure is clear.
+          node -e "JSON.parse(require('fs').readFileSync('firestore.indexes.json', 'utf8')); console.log('firestore.indexes.json: OK')"
+
+      - name: Deploy Firestore indexes
+        if: ${{ github.event.inputs.rules_only != 'true' }}
+        run: |
+          firebase deploy \
+            --only firestore:indexes \
+            --project="${{ steps.resolve.outputs.project_id }}" \
+            --non-interactive \
+            --force
+        # Index deploys are idempotent — already-existing indexes are
+        # skipped, missing ones are created and start backfilling.
+
+      - name: Deploy Firestore rules
+        run: |
+          firebase deploy \
+            --only firestore:rules \
+            --project="${{ steps.resolve.outputs.project_id }}" \
+            --non-interactive \
+            --force
+
+      - name: Deploy Storage rules
+        run: |
+          firebase deploy \
+            --only storage \
+            --project="${{ steps.resolve.outputs.project_id }}" \
+            --non-interactive \
+            --force
+
+      - name: Summary
+        run: |
+          echo "## Deploy summary" >> $GITHUB_STEP_SUMMARY
+          echo "Target: ${{ github.event.inputs.target }} (${{ steps.resolve.outputs.project_id }})" >> $GITHUB_STEP_SUMMARY
+          echo "Rules only: ${{ github.event.inputs.rules_only }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Firestore indexes may continue backfilling in the background — check the Firebase Console for status." >> $GITHUB_STEP_SUMMARY

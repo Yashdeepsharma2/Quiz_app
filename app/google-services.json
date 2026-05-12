@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "734304218523",
+    "project_id": "quiz-x-c53fd",
+    "storage_bucket": "quiz-x-c53fd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:734304218523:android:120cc920400b209a07453e",
+        "android_client_info": {
+          "package_name": "com.studypur.quizx"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB9qhIkWPg-kHcpJcQq8ipL-fL6l3-oDqo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

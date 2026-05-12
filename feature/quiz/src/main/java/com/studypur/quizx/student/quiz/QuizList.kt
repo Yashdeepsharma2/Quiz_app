@@ -1,0 +1,202 @@
+package com.studypur.quizx.student.quiz
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.studypur.quizx.common.NetworkUtils
+import com.studypur.quizx.creator.quiz.TestModel
+import com.studypur.quizx.payment.ItemId
+import com.studypur.quizx.ui.state.EmptyState
+import com.studypur.quizx.ui.state.ErrorState
+import com.studypur.quizx.ui.state.LoadingState
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QuizList(
+    batchId: String?,
+    onStartTestClick: (String, String) -> Unit,
+    onPaymentClick: (String, Double) -> Unit = { _, _ -> },
+    onBattleClick: (String) -> Unit = {},
+    onTeamQuizClick: (String) -> Unit = {},
+    onJoinTeamQuizClick: () -> Unit = {},
+    viewModel: QuizListViewModel = hiltViewModel()
+) {
+    val context = LocalContext.current
+    LaunchedEffect(batchId) { viewModel.load(batchId) }
+    val state by viewModel.state.collectAsState()
+    var previewTarget by remember { mutableStateOf<TestModel?>(null) }
+    var previewNeedsPurchase by remember { mutableStateOf(false) }
+    var selectedLanguage by remember { mutableStateOf("English") }
+
+    when {
+        state.isLoading -> LoadingState()
+        state.error != null && state.tests.isEmpty() -> ErrorState(
+            isOffline = !NetworkUtils.isNetworkAvailable(context),
+            description = "We couldn't load tests for this batch.",
+            onRetry = { viewModel.load(batchId) }
+        )
+        state.tests.isEmpty() -> EmptyState(
+            title = "No tests yet",
+            description = "Once a creator publishes tests in this batch they'll show up here."
+        )
+        else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+            item {
+                OutlinedButton(
+                    onClick = onJoinTeamQuizClick,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Text("Join Team Quiz Room")
+                }
+            }
+            items(state.tests, key = { it.testId }) { test ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = test.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            val isBookmarked = state.bookmarkedTestIds.contains(test.testId)
+                            IconButton(onClick = { viewModel.toggleBookmark(test) }) {
+                                Icon(
+                                    imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                    contentDescription = if (isBookmarked) "Remove quiz bookmark" else "Bookmark quiz",
+                                    tint = if (isBookmarked) MaterialTheme.colorScheme.primary
+                                           else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Text(text = "Duration: ${test.duration} mins")
+                        Text(text = "Total Marks: ${test.totalMarks}")
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        val isBought = state.accessedTestIds.contains(test.testId)
+                        val needsPurchase = test.isPaid && !isBought
+                        val displayPrice = if (test.discountedPrice > 0) test.discountedPrice else test.price
+
+                        Button(
+                            onClick = {
+                                previewTarget = test
+                                previewNeedsPurchase = needsPurchase
+                                selectedLanguage = "English"
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (needsPurchase) "Preview & Buy" else "Preview & Start")
+                        }
+
+                        if (!needsPurchase) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            // Battle is a 1v1 mode that reuses this test's question pool.
+                            // Gated behind "owns the test" so paid content stays paid.
+                            OutlinedButton(
+                                onClick = { onBattleClick(test.testId) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Challenge in Battle")
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = { onTeamQuizClick(test.testId) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Create Team Quiz")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val preview = previewTarget
+    if (preview != null) {
+        val displayPrice = if (preview.discountedPrice > 0) preview.discountedPrice else preview.price
+        AlertDialog(
+            onDismissRequest = { previewTarget = null },
+            title = { Text(preview.title) },
+            text = {
+                Column {
+                    Text(preview.description.ifBlank { "No description available." })
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Duration: ${preview.duration} mins")
+                    Text("Questions: ${preview.totalQuestions}")
+                    Text("Total Marks: ${preview.totalMarks}")
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("Choose quiz language", style = MaterialTheme.typography.titleSmall)
+                    Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        FilterChip(
+                            selected = selectedLanguage == "English",
+                            onClick = { selectedLanguage = "English" },
+                            label = { Text("English") }
+                        )
+                        Spacer(modifier = Modifier.padding(horizontal = 4.dp))
+                        FilterChip(
+                            selected = selectedLanguage == "Hindi",
+                            onClick = { selectedLanguage = "Hindi" },
+                            label = { Text("Hindi") }
+                        )
+                    }
+                    if (previewNeedsPurchase) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Preview only. Purchase is required before attempting this quiz.")
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        previewTarget = null
+                        if (previewNeedsPurchase) {
+                            onPaymentClick(ItemId.Test(preview.testId).raw, displayPrice)
+                        } else {
+                            onStartTestClick(preview.testId, selectedLanguage)
+                        }
+                    }
+                ) {
+                    Text(if (previewNeedsPurchase) "Buy for ₹$displayPrice" else "Start in $selectedLanguage")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { previewTarget = null }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+}

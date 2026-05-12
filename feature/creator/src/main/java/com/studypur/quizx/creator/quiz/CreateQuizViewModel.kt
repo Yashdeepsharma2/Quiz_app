@@ -1,0 +1,89 @@
+package com.studypur.quizx.creator.quiz
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.studypur.quizx.common.Logger
+import com.studypur.quizx.data.test.TestRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class CreateQuizUiState(val isSaving: Boolean = false)
+
+/**
+ * Used by `CreateQuiz` (new) and via `EditQuizViewModel` for the
+ * existing-test write path. Recomputes the search-related denormalised
+ * fields (`title_lowercase`, `examName_lowercase`, `state_lowercase`,
+ * `keywords`) on every save so search results stay accurate after edits.
+ */
+@HiltViewModel
+class CreateQuizViewModel @Inject constructor(
+    private val tests: TestRepository
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(CreateQuizUiState())
+    val state: StateFlow<CreateQuizUiState> = _state.asStateFlow()
+
+    fun submit(
+        creatorId: String,
+        existingTestId: String?,
+        batchId: String,
+        title: String,
+        description: String,
+        stateField: String,
+        examName: String,
+        duration: Int,
+        totalQuestions: Int,
+        totalMarks: Double,
+        negativeMarking: Double,
+        isPaid: Boolean,
+        price: Double,
+        discountedPrice: Double,
+        onSaved: () -> Unit,
+        onError: (Throwable) -> Unit
+    ) {
+        if (_state.value.isSaving) return
+        _state.update { it.copy(isSaving = true) }
+        val testId = existingTestId ?: UUID.randomUUID().toString()
+        val keywords = (title.lowercase().split(Regex("\\W+")) +
+                description.lowercase().split(Regex("\\W+")))
+            .filter { it.isNotBlank() && it.length > 2 }
+            .distinct()
+        val test = TestModel(
+            testId = testId,
+            title = title,
+            description = description,
+            batchId = batchId,
+            state = stateField,
+            examName = examName,
+            duration = duration,
+            totalQuestions = totalQuestions,
+            totalMarks = totalMarks,
+            negativeMarking = negativeMarking,
+            isPaid = isPaid,
+            price = price,
+            discountedPrice = discountedPrice,
+            createdBy = creatorId,
+            title_lowercase = title.lowercase(),
+            examName_lowercase = examName.lowercase(),
+            state_lowercase = stateField.lowercase(),
+            keywords = keywords
+        )
+        viewModelScope.launch {
+            try {
+                tests.upsertTest(test)
+                onSaved()
+            } catch (e: Exception) {
+                Logger.e("CreateQuizVM", "submit failed", e)
+                onError(e)
+            } finally {
+                _state.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+}

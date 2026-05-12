@@ -1,0 +1,40 @@
+// Cloud Storage security rules for QuizX.
+//
+// Default deny — every path must be explicitly allowed below.
+// Apply with: firebase deploy --only storage
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Profile pictures live at `avatars/{userId}.jpg`. Owner can
+    // read + write their own; anyone signed in can read others'
+    // avatars (so creators / battle opponents can see them). 5 MB
+    // cap because we render thumbnails — anything larger is the
+    // user trying to abuse free Storage quota.
+    match /avatars/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null &&
+        request.auth.uid == userId &&
+        request.resource.size < 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+    }
+
+    // Question images uploaded by creators when they ZIP-import a
+    // test. The creator UI uploads to `question_images/{testId}/...`
+    // (see ZipParser); we only allow CREATOR-or-OWNER to write,
+    // and any signed-in user to read (because students see the
+    // image alongside the question text).
+    match /question_images/{testId}/{fileName=**} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null &&
+        firestore.exists(/databases/(default)/documents/tests/$(testId)) &&
+        firestore.get(/databases/(default)/documents/tests/$(testId)).data.createdBy == request.auth.uid;
+    }
+
+    // Default-deny anything else.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

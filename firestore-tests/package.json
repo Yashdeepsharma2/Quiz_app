@@ -1,0 +1,20 @@
+{
+  "name": "quizx-firestore-rules-tests",
+  "version": "1.0.0",
+  "description": "Security rules unit tests against the Firestore emulator.",
+  "private": true,
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project=demo-quizx 'mocha --reporter spec --timeout 30000 rules.test.js migrate_questions_split.test.js migrate_battles_participants.test.js handlers.test.js repositories.test.js'",
+    "test:repos": "firebase emulators:exec --only firestore --project=demo-quizx 'mocha --reporter spec --timeout 30000 repositories.test.js'",
+    "test:rules": "firebase emulators:exec --only firestore --project=demo-quizx 'mocha --reporter spec --timeout 30000 rules.test.js'",
+    "test:migration": "firebase emulators:exec --only firestore --project=demo-quizx 'mocha --reporter spec --timeout 30000 migrate_questions_split.test.js migrate_battles_participants.test.js'",
+    "test:handlers": "firebase emulators:exec --only firestore --project=demo-quizx 'mocha --reporter spec --timeout 30000 handlers.test.js'"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^10.13.0",
+    "firebase-admin": "^13.8.0",
+    "firebase-tools": "^13.20.0",
+    "mocha": "^10.4.0"
+  }
+}

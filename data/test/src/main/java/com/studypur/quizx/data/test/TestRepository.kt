@@ -1,0 +1,191 @@
+package com.studypur.quizx.data.test
+
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
+import com.studypur.quizx.common.DbHelper
+import com.studypur.quizx.creator.quiz.TestModel
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.tasks.await
+
+interface TestRepository {
+    suspend fun getTest(testId: String): TestModel?
+    suspend fun getTestsForBatch(batchId: String): List<TestModel>
+    suspend fun getTestsCreatedBy(userId: String): List<TestModel>
+    /**
+     * All tests across all batches. Used by the global QuizList view when
+     * no batch filter is applied. Don't use this for per-user pagination —
+     * the cost grows with total catalogue size.
+     */
+    suspend fun getAllTests(): List<TestModel>
+    /** Top-N tests by attemptCount. Used by the dashboard popular row. */
+    suspend fun getPopular(limit: Long = 5): List<TestModel>
+
+    /** Creates or replaces a test doc. Used by Create/Edit Quiz screens. */
+    suspend fun upsertTest(test: TestModel)
+
+    /**
+     * Deletes a test along with all its public + private question docs.
+     * Does NOT touch `testAttempts` or `results` — those are user
+     * historical records and survive content cleanup. Firestore rules
+     * gate this to the test's `createdBy`.
+     */
+    suspend fun deleteTestWithQuestions(testId: String)
+
+    /**
+     * Clones a test (and all its public + private questions) under new
+     * IDs and the caller's userId. Returns the new testId. The clone
+     * starts with `attemptCount = 0` so the original's popularity isn't
+     * inherited.
+     */
+    suspend fun duplicateTest(sourceTestId: String, callerUserId: String): String
+}
+
+@Singleton
+class TestRepositoryImpl @Inject constructor(
+    private val firestore: FirebaseFirestore
+) : TestRepository {
+
+    override suspend fun getTest(testId: String): TestModel? {
+        val snap = firestore.collection(DbHelper.Collection.TESTS).document(testId).get().await()
+        return if (snap.exists()) snap.toObject(TestModel::class.java) else null
+    }
+
+    override suspend fun getTestsForBatch(batchId: String): List<TestModel> =
+        firestore.collection(DbHelper.Collection.TESTS)
+            .whereEqualTo(DbHelper.Field.BATCH_ID, batchId)
+            .get()
+            .await()
+            .toObjects(TestModel::class.java)
+
+    override suspend fun getTestsCreatedBy(userId: String): List<TestModel> =
+        firestore.collection(DbHelper.Collection.TESTS)
+            .whereEqualTo(DbHelper.Field.CREATED_BY, userId)
+            .get()
+            .await()
+            .toObjects(TestModel::class.java)
+
+    override suspend fun getAllTests(): List<TestModel> =
+        firestore.collection(DbHelper.Collection.TESTS)
+            .get()
+            .await()
+            .toObjects(TestModel::class.java)
+
+    override suspend fun getPopular(limit: Long): List<TestModel> =
+        firestore.collection(DbHelper.Collection.TESTS)
+            .orderBy("attemptCount", com.google.firebase.firestore.Query.Direction.DESCENDING)
+            .limit(limit)
+            .get()
+            .await()
+            .toObjects(TestModel::class.java)
+
+    override suspend fun upsertTest(test: TestModel) {
+        require(test.testId.isNotBlank()) { "testId required" }
+        // Map-based write so `createdAt` is server-stamped on first create
+        // and untouched on edit. See `BatchRepositoryImpl.upsertBatch` for
+        // the same pattern.
+        val ref = firestore.collection(DbHelper.Collection.TESTS).document(test.testId)
+        val isCreate = !ref.get().await().exists()
+        val payload = mutableMapOf<String, Any?>(
+            "testId" to test.testId,
+            "title" to test.title,
+            "description" to test.description,
+            "batchId" to test.batchId,
+            "state" to test.state,
+            "examName" to test.examName,
+            "duration" to test.duration,
+            "totalQuestions" to test.totalQuestions,
+            "totalMarks" to test.totalMarks,
+            "negativeMarking" to test.negativeMarking,
+            "isPaid" to test.isPaid,
+            "price" to test.price,
+            "discountedPrice" to test.discountedPrice,
+            "createdBy" to test.createdBy,
+            "title_lowercase" to test.title_lowercase,
+            "examName_lowercase" to test.examName_lowercase,
+            "state_lowercase" to test.state_lowercase,
+            "keywords" to test.keywords,
+            "attemptCount" to test.attemptCount
+        )
+        if (isCreate) {
+            payload["createdAt"] = FieldValue.serverTimestamp()
+        }
+        ref.set(payload, SetOptions.merge()).await()
+    }
+
+    override suspend fun deleteTestWithQuestions(testId: String) {
+        // Pull every question doc tied to this test (public + private)
+        // up-front, then issue chunked batch deletes. Firestore caps a
+        // single batch at 500 ops; we cap at 450 to leave headroom for
+        // the final test doc delete inside the same chunk-aware code.
+        val publicQ = firestore.collection(DbHelper.Collection.QUESTIONS)
+            .whereEqualTo(DbHelper.Field.TEST_ID, testId)
+            .get().await()
+        val privateQ = firestore.collection(DbHelper.Collection.QUESTIONS_PRIVATE)
+            .whereEqualTo(DbHelper.Field.TEST_ID, testId)
+            .get().await()
+
+        val docs = publicQ.documents + privateQ.documents
+        docs.chunked(450).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { batch.delete(it.reference) }
+            batch.commit().await()
+        }
+        // Finally, the test itself.
+        firestore.collection(DbHelper.Collection.TESTS).document(testId).delete().await()
+    }
+
+    override suspend fun duplicateTest(sourceTestId: String, callerUserId: String): String {
+        val src = getTest(sourceTestId) ?: error("Source test not found")
+        val newTestId = java.util.UUID.randomUUID().toString()
+        val newTitle = "${src.title} (Copy)"
+        val cloned = src.copy(
+            testId = newTestId,
+            title = newTitle,
+            createdBy = callerUserId,
+            // null lets `upsertTest` stamp serverTimestamp on first create.
+            createdAt = null,
+            attemptCount = 0,
+            title_lowercase = newTitle.lowercase()
+        )
+
+        // Pull all questions for the source.
+        val pubSnap = firestore.collection(DbHelper.Collection.QUESTIONS)
+            .whereEqualTo(DbHelper.Field.TEST_ID, sourceTestId)
+            .get().await()
+        val privSnap = firestore.collection(DbHelper.Collection.QUESTIONS_PRIVATE)
+            .whereEqualTo(DbHelper.Field.TEST_ID, sourceTestId)
+            .get().await()
+        val pubByQid = pubSnap
+            .toObjects(com.studypur.quizx.creator.questions.Question::class.java)
+            .associateBy { it.questionId }
+        val privByQid = privSnap
+            .toObjects(com.studypur.quizx.creator.questions.QuestionPrivate::class.java)
+            .associateBy { it.questionId }
+
+        val cloneOps = pubByQid.keys.map { oldQid ->
+            val newQid = java.util.UUID.randomUUID().toString()
+            val pub = pubByQid.getValue(oldQid).copy(questionId = newQid, testId = newTestId)
+            val priv = privByQid[oldQid]?.copy(questionId = newQid, testId = newTestId)
+                ?: com.studypur.quizx.creator.questions.QuestionPrivate(
+                    questionId = newQid,
+                    testId = newTestId
+                )
+            Triple(newQid, pub, priv)
+        }
+
+        // Write the new test first, then questions in chunks (each
+        // cloned question is 2 ops, so 225 questions = 450 ops max).
+        upsertTest(cloned)
+        cloneOps.chunked(225).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { (newQid, pub, priv) ->
+                batch.set(firestore.collection(DbHelper.Collection.QUESTIONS).document(newQid), pub)
+                batch.set(firestore.collection(DbHelper.Collection.QUESTIONS_PRIVATE).document(newQid), priv)
+            }
+            batch.commit().await()
+        }
+        return newTestId
+    }
+}

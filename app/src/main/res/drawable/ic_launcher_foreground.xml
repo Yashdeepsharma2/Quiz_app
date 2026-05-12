@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!--
+      PLACEHOLDER ICON. Stylised "Q" in white on the brand-pink background.
+      Adaptive icon foregrounds occupy the inner 72x72 of the 108x108
+      viewport — the outer 18dp on each side is safe-zone padding that
+      launcher shapes (circle, squircle, rounded square) may crop.
+
+      The Q is centred on (54, 54) with outer radius 24 and inner radius 16,
+      followed by a diagonal tail. This is geometrically clean but lacks a
+      distinct visual identity — REPLACE BEFORE PRODUCTION LAUNCH. See
+      `docs/APP_ICON_BRIEF.md` for the designer brief.
+    -->
+    <!-- Outer ring + inner cutout via evenOdd fill -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,30 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0 z M54,30 m-15,0 a15,15 0 1,0 30,0 a15,15 0 1,0 -30,0 z" />
+    <!-- Tail: small diagonal bar from inside the ring extending beyond it -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M64,64 L80,80 L72,88 L56,72 Z" />
+</vector>

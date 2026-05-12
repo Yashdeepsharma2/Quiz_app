@@ -1,0 +1,259 @@
+# Cloud Logging / Cloud Monitoring alert policies for QuizX backend.
+#
+# These alerts watch Cloud Functions log streams (severity=ERROR + above)
+# and Crashlytics-style velocity metrics. Apply to a project with:
+#
+#     gcloud alpha monitoring policies create \
+#       --policy-from-file=monitoring/alerting.yaml \
+#       --project=<your-project>
+#
+# Each policy below has a stable `displayName` so re-applying updates
+# the existing policy in place rather than creating duplicates. To
+# remove a policy: `gcloud alpha monitoring policies list` to find the
+# id, then `gcloud alpha monitoring policies delete <ID>`.
+#
+# Notification channels: every policy below references
+# `${NOTIFICATION_CHANNEL_ID}` which must be substituted at apply time
+# with a real channel id. Create channels first via:
+#
+#   gcloud alpha monitoring channels create \
+#     --display-name="QuizX oncall" \
+#     --type=email \
+#     --channel-labels=email_address=oncall@example.com
+#
+# then export the returned id and `envsubst < alerting.yaml`.
+#
+# WHY THESE SPECIFIC POLICIES:
+#  - Payment / refund handlers — direct money impact, every error matters
+#  - submitTestAttempt — drives every quiz score; spike = bad release
+#  - deleteMyAccount — irreversible; want to know if it's failing
+#  - Battle / live-session matchmaking — user-visible "stuck on loading"
+#  - Generic Cloud Function spike — catches any handler suddenly erroring
+#
+---
+# 1. CRITICAL: any error in payment-flow handlers
+displayName: "QuizX — payment flow errors"
+documentation:
+  content: |
+    A payment-flow Cloud Function logged an error. These are
+    money-handling paths (createRazorpayOrder, verifyPayment,
+    requestRefund, processRefund, processPayoutApproval). Investigate
+    Cloud Logging immediately and check the Razorpay dashboard for
+    matching transactions.
+  mimeType: text/markdown
+combiner: OR
+conditions:
+  - displayName: "ERROR severity in payment handlers"
+    conditionMatchedLog:
+      filter: |
+        resource.type="cloud_function"
+        resource.labels.function_name=~"^(createRazorpayOrder|verifyPayment|requestRefund|processRefund|processPayoutApproval)$"
+        severity>=ERROR
+      labelExtractors:
+        function_name: "EXTRACT(resource.labels.function_name)"
+    # Fire on every single error event for these handlers.
+alertStrategy:
+  notificationRateLimit:
+    period: 60s
+notificationChannels:
+  - "${NOTIFICATION_CHANNEL_ID}"
+
+---
+# 2. HIGH: 5+ errors in any 5-minute window for ANY callable
+displayName: "QuizX — Cloud Function error rate spike"
+documentation:
+  content: |
+    More than 5 errors logged across all Cloud Functions in 5 minutes.
+    This usually means a recent deploy has broken something. Check the
+    most-recent function deploy and the affected handler's logs.
+  mimeType: text/markdown
+combiner: OR
+conditions:
+  - displayName: "5+ errors per 5min across all functions"
+    conditionThreshold:
+      filter: |
+        resource.type="cloud_function"
+        metric.type="logging.googleapis.com/log_entry_count"
+        severity>=ERROR
+      aggregations:
+        - alignmentPeriod: 300s
+          perSeriesAligner: ALIGN_RATE
+          crossSeriesReducer: REDUCE_SUM
+      comparison: COMPARISON_GT
+      thresholdValue: 5
+      duration: 300s
+alertStrategy:
+  autoClose: 1800s
+notificationChannels:
+  - "${NOTIFICATION_CHANNEL_ID}"
+
+---
+# 3. HIGH: deleteMyAccount errors (GDPR / irreversible op)
+displayName: "QuizX — deleteMyAccount error"
+documentation:
+  content: |
+    deleteMyAccount logged an error. Account deletion is irreversible
+    and customer-visible — failures usually mean the user is stuck
+    seeing their account active when they expect it gone. Check the
+    log and the user's auth + Firestore state.
+  mimeType: text/markdown
+combiner: OR
+conditions:
+  - displayName: "any error from deleteMyAccount"
+    conditionMatchedLog:
+      filter: |
+        resource.type="cloud_function"
+        resource.labels.function_name="deleteMyAccount"
+        severity>=ERROR
+alertStrategy:
+  notificationRateLimit:
+    period: 300s
+notificationChannels:
+  - "${NOTIFICATION_CHANNEL_ID}"
+
+---
+# 4. MEDIUM: submitTestAttempt error rate (scoring failures)
+displayName: "QuizX — submitTestAttempt failures"
+documentation:
+  content: |
+    submitTestAttempt is logging errors. This is the grading path; a
+    spike here means students are seeing failed submits or incorrect
+    scores. Check questionsPrivate consistency and recent deploys.
+  mimeType: text/markdown
+combiner: OR
+conditions:
+  - displayName: "3+ submitTestAttempt errors in 10min"
+    conditionThreshold:
+      filter: |
+        resource.type="cloud_function"
+        resource.labels.function_name="submitTestAttempt"
+        severity>=ERROR
+        metric.type="logging.googleapis.com/log_entry_count"
+      aggregations:
+        - alignmentPeriod: 600s
+          perSeriesAligner: ALIGN_RATE
+      comparison: COMPARISON_GT
+      thresholdValue: 3
+      duration: 600s
+notificationChannels:
+  - "${NOTIFICATION_CHANNEL_ID}"
+
+---
+# 5. MEDIUM: matchmaking (battles + live sessions) errors
+displayName: "QuizX — matchmaking handler errors"
+documentation:
+  content: |
+    A battle or live-session handler logged an error. Users report this
+    as "stuck on the loading screen" — the matchmaking transaction
+    likely aborted or the session lookup failed. Check the function
+    logs and the corresponding battleQueue / liveSessions docs.
+  mimeType: text/markdown
+combiner: OR
+conditions:
+  - displayName: "ERROR in matchmaking-family handlers"
+    conditionMatchedLog:
+      filter: |
+        resource.type="cloud_function"
+        resource.labels.function_name=~"^(joinBattleQueue|cancelBattleQueue|submitBattleAnswer|forfeitBattle|createLiveSession|joinLiveSession|startLiveSession|advanceLiveSession|submitLiveAnswer|endLiveSession)$"
+        severity>=ERROR
+alertStrategy:
+  notificationRateLimit:
+    period: 600s
+notificationChannels:
+  - "${NOTIFICATION_CHANNEL_ID}"
+
+---
+# 7. CRITICAL: Crashlytics issue created or velocity-regressed.
+# Crashlytics emits Cloud Audit Logs when an issue is created or
+# marked as a regression by the velocity engine. Filtering on
+# resource.type "crashlytics.googleapis.com/Issue" surfaces those
+# events as alerts on the same notification channel as the rest.
+#
+# This duplicates the Console-side "Velocity alerts" toggle on
+# purpose — the Console alert sends an email; this routes through
+# our oncall channel (PagerDuty / Slack / whatever).
+displayName: "QuizX — Crashlytics issue created or regressed"
+documentation:
+  content: |
+    A Crashlytics issue was created or marked as a regression by
+    Firebase. This means the crash is hitting users in production
+    AND has crossed Firebase's velocity threshold. Open the
+    Crashlytics Console for stack trace + impact, then file a fix.
+
+    Console-side velocity alert config (do this ONCE per project):
+      https://console.firebase.google.com/project/_/crashlytics
+    > Settings (gear icon) > "Velocity alerts" > toggle "On"
+    > set threshold to ~1% of crash-free users.
+    The Console alert sends email; THIS policy routes the same
+    event through our oncall notification channel.
+  mimeType: text/markdown
+combiner: OR
+conditions:
+  - displayName: "any Crashlytics issue audit-log event"
+    conditionMatchedLog:
+      filter: |
+        resource.type="crashlytics.googleapis.com/Issue"
+        protoPayload.methodName=~"IssueCreated|IssueRegressed"
+        severity>=NOTICE
+alertStrategy:
+  notificationRateLimit:
+    period: 600s
+notificationChannels:
+  - "${NOTIFICATION_CHANNEL_ID}"
+
+---
+# 8. HIGH: ANR-rate spike via Crashlytics ANR audit logs.
+# ANRs (Application Not Responding) usually point at main-thread
+# blocks — synchronous Storage uploads, blocking Firestore reads,
+# Razorpay SDK init on UI thread. They degrade UX even when crash-
+# free users stays high, so they get their own policy.
+displayName: "QuizX — Crashlytics ANR spike"
+documentation:
+  content: |
+    Crashlytics flagged an ANR cluster — investigate main-thread
+    blocking in the affected screen / feature. Common QuizX
+    suspects:
+      - blocking Firestore reads on UI thread
+      - Razorpay SDK init in onCreate
+      - Storage uploads not run via coroutine
+  mimeType: text/markdown
+combiner: OR
+conditions:
+  - displayName: "ANR audit-log event from Crashlytics"
+    conditionMatchedLog:
+      filter: |
+        resource.type="crashlytics.googleapis.com/Issue"
+        protoPayload.methodName=~"IssueCreated|IssueRegressed"
+        protoPayload.metadata.issueType="ANR"
+notificationChannels:
+  - "${NOTIFICATION_CHANNEL_ID}"
+
+---
+# 6. LOW: cleanup-job failures (scheduled functions)
+# Fire only if the same scheduled job has failed twice in a row, since
+# transient flakes in Cloud Scheduler do happen and aren't actionable.
+displayName: "QuizX — scheduled cleanup job failed twice"
+documentation:
+  content: |
+    A scheduled cleanup function (cleanupBattleQueue or
+    cleanupLiveSessions) failed twice in a row. The cleanup tasks are
+    safety-net workers; one missed run is fine, two in a row means
+    the cleanup logic is broken or Firestore is throttling writes.
+  mimeType: text/markdown
+combiner: OR
+conditions:
+  - displayName: "2+ ERROR events from cleanup functions in 1h"
+    conditionThreshold:
+      filter: |
+        resource.type="cloud_function"
+        resource.labels.function_name=~"^(cleanupBattleQueue|cleanupLiveSessions)$"
+        severity>=ERROR
+        metric.type="logging.googleapis.com/log_entry_count"
+      aggregations:
+        - alignmentPeriod: 3600s
+          perSeriesAligner: ALIGN_RATE
+      comparison: COMPARISON_GTE
+      thresholdValue: 2
+      duration: 3600s
+notificationChannels:
+  - "${NOTIFICATION_CHANNEL_ID}"

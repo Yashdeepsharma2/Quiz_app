@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android lint + unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # The signed release config reads from local.properties; CI doesn't have
+      # the keystore so we feed an empty placeholder. assembleDebug + tests
+      # don't need the release keystore. AI/Razorpay/Agora keys default to
+      # empty strings via build.gradle.kts which is fine for the test JVM.
+      - name: Seed local.properties
+        run: |
+          touch local.properties
+          echo "AI_API_KEY=" >> local.properties
+          echo "RAZORPAY_KEY_ID=" >> local.properties
+          echo "AGORA_APP_ID=" >> local.properties
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/dev' }}
+
+      - name: Lint
+        run: ./gradlew :app:lintDebug --no-daemon
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
+      # Production-build verification: assembleRelease shrinks via R8,
+      # which is exactly where pre-release "missing ProGuard rule"
+      # surprises usually surface. CI doesn't have the production
+      # keystore — the app/build.gradle.kts release config falls back
+      # to the debug signing config when no keystore is present, so
+      # this step succeeds without any signing secrets.
+      - name: Assemble release (verify R8 + ProGuard)
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Upload release APK (sanity-check artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apk-unsigned-or-debug-signed
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: ignore
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+
+      - name: Upload unit-test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest
+
+  firestore-rules:
+    name: Firestore security rules tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: firestore-tests/package.json
+
+      - name: Set up JDK 17 (required by Firestore emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install rules-test deps
+        run: npm install
+        working-directory: firestore-tests
+
+      - name: Run rules tests against the emulator
+        run: npm test
+        working-directory: firestore-tests
+
+  functions:
+    name: Cloud Functions lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: functions/package.json
+
+      - name: Install
+        run: npm install
+        working-directory: functions
+
+      # Functions handler tests live under firestore-tests/handlers.test.js
+      # and run inside the firestore-rules job. Here we do parser-level
+      # syntax checks on every JS file so a stray typo in any handler
+      # module surfaces fast (the mocha emulator run is slower and only
+      # exercises the entry-point of each module).
+      - name: Syntax check (all functions JS)
+        run: |
+          set -e
+          for f in $(find . -name "*.js" -not -path "./node_modules/*"); do
+            echo "checking $f"
+            node --check "$f"
+          done
+        working-directory: functions

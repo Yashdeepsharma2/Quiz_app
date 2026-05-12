@@ -1,0 +1,346 @@
+// All shared infrastructure (admin SDK init, db, callable wrapper,
+// helpers like enforceRateLimit / parseItemId / writeUserNotification)
+// lives in `bootstrap.js`. This file is now mostly thin wrappers
+// around handlers in `handlers/<feature>.js`, plus the razorpayWebhook
+// HTTP endpoint which has different shape requirements.
+const { functions, callable } = require("./bootstrap");
+
+
+// Migrated handlers — pulled in here so wrappers below can reference
+// them. As each callable is moved to handlers/<feature>.js, add the
+// require line here and replace the `exports.X` body with a thin
+// wrapper. See functions/handlers/README.md for the recipe.
+const paymentHandlers = require("./handlers/payments");
+const testAttemptHandlers = require("./handlers/test_attempts");
+const enrollmentHandlers = require("./handlers/enrollments");
+const userHandlers = require("./handlers/users");
+const battleHandlers = require("./handlers/battles");
+const liveSessionHandlers = require("./handlers/live_sessions");
+const notificationHandlers = require("./handlers/notifications");
+const analyticsHandlers = require("./handlers/analytics");
+const gamificationHandlers = require("./handlers/gamification");
+const payoutHandlers = require("./handlers/payouts");
+const aiHandlers = require("./handlers/ai");
+const agoraHandlers = require("./handlers/agora");
+const subscriptionHandlers = require("./handlers/subscriptions");
+const teamQuizHandlers = require("./handlers/team_quiz");
+
+exports.createRazorpayOrder = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return paymentHandlers.createRazorpayOrder(context.auth.uid, data);
+});
+
+exports.sendTopicNotification = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return notificationHandlers.sendTopicNotification(context.auth.uid, data);
+});
+
+exports.verifyPayment = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return paymentHandlers.verifyPayment(context.auth.uid, data);
+});
+
+exports.updateUserRole = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return userHandlers.updateUserRole(context.auth.uid, data);
+});
+
+exports.razorpayWebhook = functions.https.onRequest((req, res) => paymentHandlers.handleRazorpayWebhook(req, res));
+
+exports.requestRefund = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return paymentHandlers.requestRefund(context.auth.uid, data);
+});
+
+exports.processRefund = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return paymentHandlers.processRefund(context.auth.uid, data);
+});
+
+exports.logoutOtherDevices = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return userHandlers.logoutOtherDevices(context.auth.uid, data);
+});
+
+exports.registerSession = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return userHandlers.registerSession(context.auth.uid, data);
+});
+
+// Server-side test submission. Score, accuracy, topic performance, badges, rank,
+// and notifications are all computed and written here. Clients never write to
+// `results` or recompute their own score.
+exports.submitTestAttempt = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return testAttemptHandlers.submitTestAttempt(context.auth.uid, data);
+});
+
+exports.getMyRank = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return testAttemptHandlers.getMyRank(context.auth.uid, data);
+});
+
+exports.enrollFreeBatch = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return enrollmentHandlers.enrollFreeBatch(context.auth.uid, data);
+});
+
+exports.getAdminAnalytics = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return analyticsHandlers.getAdminAnalytics(context.auth.uid, data);
+});
+
+// ---------------------------------------------------------------------------
+// Battle (1v1 quiz) functions
+// ---------------------------------------------------------------------------
+// Design notes:
+// - Matchmaking is FCFS via the `battleQueue` collection. The earliest-joined
+//   waiting opponent who isn't the caller is matched in a single transaction.
+// - All scoring happens server-side. Clients submit (battleId, questionIndex,
+//   selectedAnswer) and the function reads `questionsPrivate` (admin SDK
+//   bypasses rules) to award marks. Clients never see correct answers.
+// - The full battle state is one document at `battles/{battleId}`. Both
+//   players subscribe and react to status / score changes via a single
+//   onSnapshot listener.
+// - Forfeit collapses the battle immediately; whoever calls forfeit loses.
+//   Disconnect/timeout policy is currently enforced by the survivor calling
+//   `forfeitBattle` themselves with `selfForfeit: false` after a UI heartbeat
+//   threshold (see app/student/battle/BattleArenaViewModel).
+
+// Battle constants + helpers (shuffleInPlace, awardBattleCoins) and the
+// four exports below have been migrated to handlers/battles.js.
+//   BATTLE_QUEUE_COLLECTION, BATTLES_COLLECTION, BATTLE_DEFAULT_QUESTIONS,
+//   BATTLE_DEFAULT_PER_QUESTION_SECONDS, BATTLE_*_COINS — see that file.
+
+exports.joinBattleQueue = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return battleHandlers.joinBattleQueue(context.auth.uid, data);
+});
+
+exports.cancelBattleQueue = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return battleHandlers.cancelBattleQueue(context.auth.uid, data);
+});
+
+exports.getBattleStatus = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return battleHandlers.getBattleStatus(context.auth.uid, data);
+});
+
+exports.getBattleScore = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return battleHandlers.getBattleScore(context.auth.uid, data);
+});
+
+exports.submitBattleAnswer = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return battleHandlers.submitBattleAnswer(context.auth.uid, data);
+});
+
+exports.forceSubmitBattleAttempt = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return battleHandlers.forceSubmitBattleAttempt(context.auth.uid, data);
+});
+
+exports.forfeitBattle = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return battleHandlers.forfeitBattle(context.auth.uid, data);
+});
+
+// Live quiz handlers — see handlers/live_sessions.js.
+
+exports.createLiveSession = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return liveSessionHandlers.createLiveSession(context.auth.uid, data);
+});
+
+exports.joinLiveSession = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return liveSessionHandlers.joinLiveSession(context.auth.uid, data);
+});
+
+exports.startLiveSession = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return liveSessionHandlers.startLiveSession(context.auth.uid, data);
+});
+
+exports.advanceLiveSession = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return liveSessionHandlers.advanceLiveSession(context.auth.uid, data);
+});
+
+exports.submitLiveAnswer = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return liveSessionHandlers.submitLiveAnswer(context.auth.uid, data);
+});
+
+exports.endLiveSession = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return liveSessionHandlers.endLiveSession(context.auth.uid, data);
+});
+
+exports.leaveLiveSession = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return liveSessionHandlers.leaveLiveSession(context.auth.uid, data);
+});
+
+exports.findActiveLiveSession = callable.onCall(async (_data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return liveSessionHandlers.findActiveLiveSession(context.auth.uid);
+});
+
+// ---------------------------------------------------------------------------
+// Creator analytics
+// ---------------------------------------------------------------------------
+// On-demand aggregation. For creators with < ~1000 tests + < ~1000 payments
+// this is cheap enough; if a creator's catalogue grows past that, swap to a
+// precomputed `creatorAggregates/{userId}` doc updated by a scheduled job.
+//
+// Returns:
+//   - totalBatches, totalTests, totalAttempts (across all owned tests)
+//   - totalRevenue (sum of payments referencing owned items, status = SUCCESS)
+//   - last30dRevenue
+//   - topTests: top 5 owned tests by attemptCount
+//   - revenueByDay: 14-day daily revenue series
+exports.getCreatorAnalytics = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return analyticsHandlers.getCreatorAnalytics(context.auth.uid, data);
+});
+
+// Account-deletion helpers (DELETION_BLOCKING_COLLECTIONS,
+// hasBlockingContent, purgeUserOwnedDocs) and the deleteMyAccount
+// handler have been migrated to handlers/users.js.
+
+// ---------------------------------------------------------------------------
+// Referral bonus claim
+exports.claimReferralBonus = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return gamificationHandlers.claimReferralBonus(context.auth.uid, data);
+});
+
+exports.processPayoutApproval = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return payoutHandlers.processPayoutApproval(context.auth.uid, data);
+});
+
+exports.checkAndUpdateStreak = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return gamificationHandlers.checkAndUpdateStreak(context.auth.uid, data);
+});
+
+exports.deleteMyAccount = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    // Re-auth check needs context.auth.token.auth_time, so we pass it in.
+    const authTime = context.auth.token.auth_time || 0;
+    return userHandlers.deleteMyAccount(context.auth.uid, data, authTime);
+});
+
+exports.solveAIDoubt = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return aiHandlers.solveAIDoubt(context.auth.uid, data);
+});
+
+exports.generateAIQuestions = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return aiHandlers.generateAIQuestions(context.auth.uid, data);
+});
+
+exports.getAgoraToken = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return agoraHandlers.getAgoraToken(context.auth.uid, data);
+});
+
+// ---------------------------------------------------------------------------
+// Subscriptions — Razorpay Subscriptions API for recurring billing.
+// Plan catalogue (subscriptionPlans/{planId}) is owner-managed; client
+// reads it directly. Per-user subscription state is server-only.
+// ---------------------------------------------------------------------------
+
+exports.createSubscription = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return subscriptionHandlers.createSubscription(context.auth.uid, data);
+});
+
+exports.cancelSubscription = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return subscriptionHandlers.cancelSubscription(context.auth.uid, data);
+});
+
+exports.createTeamQuizRoom = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return teamQuizHandlers.createTeamQuizRoom(context.auth.uid, data);
+});
+
+exports.joinTeamQuizRoom = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return teamQuizHandlers.joinTeamQuizRoom(context.auth.uid, data);
+});
+
+exports.leaveTeamQuizRoom = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return teamQuizHandlers.leaveTeamQuizRoom(context.auth.uid, data);
+});
+
+exports.removeTeamQuizMember = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return teamQuizHandlers.removeTeamQuizMember(context.auth.uid, data);
+});
+
+exports.startTeamQuizRoom = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return teamQuizHandlers.startTeamQuizRoom(context.auth.uid, data);
+});
+
+exports.submitTeamQuizAnswer = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return teamQuizHandlers.submitTeamQuizAnswer(context.auth.uid, data);
+});
+
+// ---------------------------------------------------------------------------
+// Scheduled cleanup workers
+// ---------------------------------------------------------------------------
+// These run on a Cloud Scheduler timer and sweep stale state. They're
+// safety-net workers — missing one run is fine, the next run reconciles.
+// The handlers themselves are pure logic with injectable Firestore clients
+// so the unit tests run them against the emulator without scheduler
+// involvement; this file just wires them to the scheduler.
+
+exports.cleanupBattleQueue = functions.pubsub
+    .schedule("every 5 minutes")
+    .timeZone("UTC")
+    .onRun(async () => battleHandlers.cleanupBattleQueue());
+
+exports.cleanupLiveSessions = functions.pubsub
+    .schedule("every 1 hours")
+    .timeZone("UTC")
+    .onRun(async () => liveSessionHandlers.cleanupLiveSessions());

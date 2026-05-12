@@ -1,0 +1,209 @@
+package com.studypur.quizx.student.gamification
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.studypur.quizx.auth.session.GetSession
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LeaderboardScreen(
+    onBackClick: () -> Unit,
+    viewModel: LeaderboardViewModel = hiltViewModel()
+) {
+    val context = LocalContext.current
+    val userId = GetSession.getUserId(context).orEmpty()
+
+    LaunchedEffect(userId) { viewModel.loadInitial(userId) }
+    val state by viewModel.state.collectAsState()
+    val globalLeaders = state.globalLeaders
+    val batchLeaders = state.batchLeaders
+    val myEnrolledBatches = state.enrolledBatches
+    val selectedBatchId = state.selectedBatchId
+    val isLoading = state.isLoading
+    val rankProfile = state.rankProfile
+
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var batchDropdownExpanded by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Leaderboard 🏆", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            )
+        }
+    ) { padding ->
+        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+            TabRow(selectedTabIndex = selectedTab) {
+                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Global Top 10") })
+                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Batch Toppers") })
+            }
+
+            if (isLoading) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else {
+                if (selectedTab == 0) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        RankProfileCard(rankProfile)
+                        LeaderboardList(leaders = globalLeaders, currentUserId = userId)
+                    }
+                } else {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        // Batch Selector
+                        if (myEnrolledBatches.isEmpty()) {
+                            Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                Text("You are not enrolled in any batches.")
+                            }
+                        } else {
+                            ExposedDropdownMenuBox(
+                                expanded = batchDropdownExpanded,
+                                onExpandedChange = { batchDropdownExpanded = !batchDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth().padding(16.dp)
+                            ) {
+                                val selectedBatchName = myEnrolledBatches.find { it.batchId == selectedBatchId }?.title ?: "Select Batch"
+                                OutlinedTextField(
+                                    value = selectedBatchName,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Filter by Batch") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = batchDropdownExpanded) },
+                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = batchDropdownExpanded,
+                                    onDismissRequest = { batchDropdownExpanded = false }
+                                ) {
+                                    myEnrolledBatches.forEach { batch ->
+                                        DropdownMenuItem(
+                                            text = { Text(batch.title) },
+                                            onClick = {
+                                                viewModel.selectBatch(batch.batchId)
+                                                batchDropdownExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            LeaderboardList(leaders = batchLeaders, currentUserId = userId)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RankProfileCard(rankProfile: LeaderboardItem?) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("My Rank Profile", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            if (rankProfile == null) {
+                Text("Attempt more quizzes to enter the global top 10.", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text("Global rank: #${rankProfile.rank}")
+                Text("Best score: ${rankProfile.score} pts")
+            }
+        }
+    }
+}
+
+@Composable
+fun LeaderboardList(leaders: List<LeaderboardItem>, currentUserId: String) {
+    if (leaders.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("No scores available yet.", color = Color.Gray)
+        }
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(leaders) { item ->
+            val isMe = item.userId == currentUserId
+            val cardColor = if (isMe) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = cardColor),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (isMe) 4.dp else 1.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Rank Badge
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(
+                                color = when (item.rank) {
+                                    1 -> Color(0xFFFFD700) // Gold
+                                    2 -> Color(0xFFC0C0C0) // Silver
+                                    3 -> Color(0xFFCD7F32) // Bronze
+                                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                                },
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("${item.rank}", fontWeight = FontWeight.Bold, color = if (item.rank <= 3) Color.White else MaterialTheme.colorScheme.onSurface)
+                    }
+
+                    Spacer(modifier = Modifier.width(16.dp))
+
+                    // Name
+                    Text(
+                        text = if (isMe) "${item.userName} (You)" else item.userName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (isMe) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    // Score
+                    Text(
+                        text = "${item.score} pts",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+    }
+}

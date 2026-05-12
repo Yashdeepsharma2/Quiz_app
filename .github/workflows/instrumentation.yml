@@ -1,0 +1,82 @@
+name: Instrumentation tests
+
+# Compose UI / instrumentation tests run on a hosted Android emulator.
+# Slower than the rest of CI (5-10 min boot + 2-3 min run), so this
+# workflow is OPT-IN: nightly schedule + manual dispatch. Pull-request
+# CI in ci.yml runs the JVM-only Compose tests; this job catches
+# regressions that need a real device (e.g. animation timings,
+# touch input handling, text-input IME behaviour).
+
+on:
+  schedule:
+    # Nightly at 03:00 UTC. Catches dependency drift from BoM updates
+    # without slowing every PR.
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: instrumentation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-instrumented:
+    name: connectedDebugAndroidTest
+    # Hosted runners need KVM for fast emulator boot, hence the
+    # ubuntu-latest macOS-style runner. macos-latest has KVM and is
+    # the documented runner for android-emulator-runner.
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Seed local.properties
+        run: |
+          touch local.properties
+          echo "AI_API_KEY=" >> local.properties
+          echo "RAZORPAY_KEY_ID=" >> local.properties
+          echo "AGORA_APP_ID=" >> local.properties
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api-30
+
+      - name: Generate AVD snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Run instrumented tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon
+
+      - name: Upload instrumentation test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: connected-android-test-report
+          path: app/build/reports/androidTests/connected
+          if-no-files-found: ignore
