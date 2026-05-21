@@ -21,6 +21,7 @@ import com.studypur.quizx.auth.email.SendEmailLink
 import com.studypur.quizx.auth.otp.SendOtp
 import com.studypur.quizx.auth.otp.VerifyOtp
 import com.studypur.quizx.auth.session.SaveSession
+import com.studypur.quizx.auth.email.EmailPasswordAuth
 import com.studypur.quizx.ui.state.AppMessage
 import kotlinx.coroutines.launch
 
@@ -50,13 +51,16 @@ fun LoginScreen(
     onNavigateToOtp: (verificationId: String, phoneNumber: String, rememberMe: Boolean) -> Unit,
     onEmailLinkSent: () -> Unit,
     onAutoLoginSuccess: () -> Unit = {},
-    onTroubleSigningIn: () -> Unit = {}
+    onTroubleSigningIn: () -> Unit = {},
+    onNavigateToRegister: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val showMessage = AppMessage.show()
     val coroutineScope = rememberCoroutineScope()
     var isEmailLogin by remember { mutableStateOf(false) }
+    var isPasswordLogin by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var rememberMe by remember { mutableStateOf(true) }
     var selectedCountry by remember { mutableStateOf(SupportedCountries.first()) }
@@ -143,6 +147,26 @@ fun LoginScreen(
                 singleLine = true,
                 enabled = !isLoading
             )
+
+            if (isPasswordLogin) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    enabled = !isLoading
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { isPasswordLogin = !isPasswordLogin }) {
+                    Text(if (isPasswordLogin) "Use Magic Link Instead" else "Use Password Instead")
+                }
+            }
         } else {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 @OptIn(ExperimentalMaterial3Api::class)
@@ -221,22 +245,50 @@ fun LoginScreen(
                     isLoading = true
 
                     if (isEmailLogin) {
-                        com.studypur.quizx.common.Analytics.loginStart("email")
-                        SendEmailLink.execute(
-                            context = context,
-                            email = input.trim(),
-                            rememberMe = rememberMe,
-                            onSuccess = {
+                        if (isPasswordLogin) {
+                            if (password.isBlank()) {
                                 isLoading = false
-                                showMessage("Link sent! Check your email.")
-                                onEmailLinkSent()
-                            },
-                            onError = { exception ->
-                                isLoading = false
-                                com.studypur.quizx.common.Analytics.loginFailure("email", exception.message)
-                                showMessage(exception.message ?: "Login failed")
+                                showMessage("Please enter a password.")
+                                return@Button
                             }
-                        )
+                            com.studypur.quizx.common.Analytics.loginStart("email_password")
+                            EmailPasswordAuth.signInWithEmailAndPassword(
+                                email = input.trim(),
+                                password = password,
+                                onSuccess = { userId ->
+                                    coroutineScope.launch {
+                                        val role = GetUserApi.getUser(userId)?.roleEnum
+                                            ?: com.studypur.quizx.auth.session.UserRole.STUDENT
+                                        SaveSession.execute(context, userId, role, rememberMe)
+                                        com.studypur.quizx.common.Analytics.loginSuccess("email_password")
+                                        isLoading = false
+                                        onAutoLoginSuccess()
+                                    }
+                                },
+                                onError = { exception ->
+                                    isLoading = false
+                                    com.studypur.quizx.common.Analytics.loginFailure("email_password", exception.message)
+                                    showMessage(exception.message ?: "Login failed")
+                                }
+                            )
+                        } else {
+                            com.studypur.quizx.common.Analytics.loginStart("email")
+                            SendEmailLink.execute(
+                                context = context,
+                                email = input.trim(),
+                                rememberMe = rememberMe,
+                                onSuccess = {
+                                    isLoading = false
+                                    showMessage("Link sent! Check your email.")
+                                    onEmailLinkSent()
+                                },
+                                onError = { exception ->
+                                    isLoading = false
+                                    com.studypur.quizx.common.Analytics.loginFailure("email", exception.message)
+                                    showMessage(exception.message ?: "Login failed")
+                                }
+                            )
+                        }
                     } else {
                         if (input.length < 6) {
                             isLoading = false
@@ -294,18 +346,34 @@ fun LoginScreen(
                     strokeWidth = 2.dp
                 )
             } else {
-                Text(if (isEmailLogin) "Send Magic Link" else "Send OTP")
+                Text(
+                    if (isEmailLogin) {
+                        if (isPasswordLogin) "Login with Password" else "Send Magic Link"
+                    } else {
+                        "Send OTP"
+                    }
+                )
             }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        TextButton(
-            onClick = onTroubleSigningIn,
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            enabled = !isLoading
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(stringResource(R.string.login_trouble_action))
+            TextButton(
+                onClick = onNavigateToRegister,
+                enabled = !isLoading
+            ) {
+                Text("Sign Up")
+            }
+            TextButton(
+                onClick = onTroubleSigningIn,
+                enabled = !isLoading
+            ) {
+                Text(stringResource(R.string.login_trouble_action))
+            }
         }
     }
 }
