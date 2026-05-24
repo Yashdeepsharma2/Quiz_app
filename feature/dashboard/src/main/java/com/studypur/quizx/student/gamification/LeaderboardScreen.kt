@@ -8,7 +8,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.*
+import android.os.Environment
+import android.widget.Toast
+import java.io.File
+import java.io.FileWriter
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +52,27 @@ fun LeaderboardScreen(
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        try {
+                            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                            val file = File(dir, "leaderboard_${if (selectedTab == 0) "global" else selectedBatchId ?: "batch"}.csv")
+                            val writer = FileWriter(file)
+                            writer.append("Rank,User,Score\n")
+                            val currentList = if (selectedTab == 0) globalLeaders else batchLeaders
+                            currentList.forEach { item ->
+                                writer.append("${item.rank},${item.userName.replace(",", "")},${item.score}\n")
+                            }
+                            writer.flush()
+                            writer.close()
+                            Toast.makeText(context, "Leaderboard downloaded to Documents", Toast.LENGTH_SHORT).show()
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Download failed", Toast.LENGTH_SHORT).show()
+                        }
+                    }) {
+                        Icon(Icons.Filled.Download, contentDescription = "Download CSV")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
