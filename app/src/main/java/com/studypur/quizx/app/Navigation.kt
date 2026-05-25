@@ -835,7 +835,30 @@ fun Navigation(
                 onCategoryClick = { category ->
                     val encoded = URLEncoder.encode(category, StandardCharsets.UTF_8.toString())
                     navController.navigate("search_screen?query=$encoded")
+                },
+                onCreatorClick = { creatorId, creatorName ->
+                    val encodedName = URLEncoder.encode(creatorName.ifBlank { creatorId }, StandardCharsets.UTF_8.toString())
+                    navController.navigate("creator_profile/$creatorId?name=$encodedName")
                 }
+            )
+        }
+        composable(
+            route = "creator_profile/{creatorId}?name={name}",
+            arguments = listOf(
+                androidx.navigation.navArgument("creatorId") { type = androidx.navigation.NavType.StringType },
+                androidx.navigation.navArgument("name") {
+                    type = androidx.navigation.NavType.StringType
+                    defaultValue = "Creator Profile"
+                }
+            )
+        ) { backStackEntry ->
+            val creatorId = backStackEntry.arguments?.getString("creatorId") ?: return@composable
+            val creatorName = backStackEntry.arguments?.getString("name") ?: "Creator Profile"
+            com.studypur.quizx.student.discovery.CreatorProfileScreen(
+                creatorId = creatorId,
+                creatorName = creatorName,
+                onBackClick = { navController.popBackStack() },
+                onBatchClick = { batchId -> navController.navigate("batch_detail/$batchId") }
             )
         }
         composable("profile") {

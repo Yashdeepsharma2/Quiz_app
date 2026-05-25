@@ -21,7 +21,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun DiscoveryScreen(
     onBatchClick: (String) -> Unit,
-    onCategoryClick: (String) -> Unit = {}
+    onCategoryClick: (String) -> Unit = {},
+    onCreatorClick: (String, String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -112,7 +113,9 @@ fun DiscoveryScreen(
                 LazyRow(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(creators, key = { it.userId }) { creator ->
                         Card(
-                            modifier = Modifier.width(220.dp),
+                            modifier = Modifier
+                                .width(220.dp)
+                                .clickable { onCreatorClick(creator.userId, creator.displayName) },
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Row(
