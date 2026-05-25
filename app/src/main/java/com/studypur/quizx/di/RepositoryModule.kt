@@ -34,6 +34,8 @@ import com.studypur.quizx.data.team.TeamQuizRepository
 import com.studypur.quizx.data.team.TeamQuizRepositoryImpl
 import com.studypur.quizx.data.notes.NoteRepository
 import com.studypur.quizx.data.notes.NoteRepositoryImpl
+import com.studypur.quizx.data.tasks.TaskRepository
+import com.studypur.quizx.data.tasks.TaskRepositoryImpl
 import com.studypur.quizx.data.payments.PaymentRepository
 import com.studypur.quizx.data.payments.PaymentRepositoryImpl
 import com.studypur.quizx.data.subscriptions.SubscriptionRepository
@@ -81,6 +83,9 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindNoteRepository(impl: NoteRepositoryImpl): NoteRepository
+
+    @Binds
+    abstract fun bindTaskRepository(impl: TaskRepositoryImpl): TaskRepository
 
     @Binds
     @Singleton

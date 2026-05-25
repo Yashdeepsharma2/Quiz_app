@@ -12,8 +12,6 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.*
 import android.os.Environment
 import android.widget.Toast
-import java.io.File
-import java.io.FileWriter
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,17 +55,40 @@ fun LeaderboardScreen(
                 actions = {
                     IconButton(onClick = {
                         try {
-                            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                            val file = File(dir, "leaderboard_${if (selectedTab == 0) "global" else selectedBatchId ?: "batch"}.csv")
-                            val writer = FileWriter(file)
-                            writer.append("Rank,User,Score\n")
-                            val currentList = if (selectedTab == 0) globalLeaders else batchLeaders
-                            currentList.forEach { item ->
-                                writer.append("${item.rank},${item.userName.replace(",", "")},${item.score}\n")
+                            val csvContent = buildString {
+                                append("Rank,User,Score\n")
+                                val currentList = if (selectedTab == 0) globalLeaders else batchLeaders
+                                currentList.forEach { item ->
+                                    append("${item.rank},${item.userName.replace(",", "")},${item.score}\n")
+                                }
                             }
-                            writer.flush()
-                            writer.close()
-                            Toast.makeText(context, "Leaderboard downloaded to Documents", Toast.LENGTH_SHORT).show()
+
+                            val fileName = "leaderboard_${if (selectedTab == 0) "global" else selectedBatchId ?: "batch"}.csv"
+
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                                val resolver = context.contentResolver
+                                val contentValues = android.content.ContentValues().apply {
+                                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/csv")
+                                    put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                                }
+                                val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
+                                if (uri != null) {
+                                    resolver.openOutputStream(uri)?.use { outputStream ->
+                                        val writer = java.io.OutputStreamWriter(outputStream)
+                                        writer.append(csvContent)
+                                        writer.flush()
+                                    }
+                                    Toast.makeText(context, "Leaderboard saved to Downloads", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, "Could not create file", Toast.LENGTH_SHORT).show()
+                                }
+                            } else {
+                                val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                                val file = java.io.File(dir, fileName)
+                                file.writeText(csvContent)
+                                Toast.makeText(context, "Leaderboard saved to App Downloads folder", Toast.LENGTH_LONG).show()
+                            }
                         } catch (e: Exception) {
                             Toast.makeText(context, "Download failed", Toast.LENGTH_SHORT).show()
                         }

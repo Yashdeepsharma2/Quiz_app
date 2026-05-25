@@ -26,6 +26,7 @@ fun Profile(
     onReferClick: () -> Unit = {},
     onBookmarksClick: () -> Unit = {},
     onNotesClick: () -> Unit = {},
+    onTasksClick: () -> Unit = {},
     onPrivacyClick: () -> Unit = {},
     onTermsClick: () -> Unit = {},
     onRefundPolicyClick: () -> Unit = {},
@@ -249,6 +250,14 @@ fun Profile(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.profile_my_bookmarks))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = onTasksClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("My To-Do Tasks")
             }
             Spacer(modifier = Modifier.height(8.dp))
 
