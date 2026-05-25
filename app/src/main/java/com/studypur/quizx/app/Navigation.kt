@@ -356,6 +356,7 @@ fun Navigation(
                 },
                 onBookmarksClick = { navController.navigate("bookmarks") },
                 onNotesClick = { navController.navigate("notes") },
+                onTasksClick = { navController.navigate("tasks") },
                 onBattleHistoryClick = { navController.navigate("battle_history") },
                 onMyPaymentsClick = { navController.navigate("my_payments") },
                 onMyDownloadsClick = { navController.navigate("my_downloads") },
@@ -656,6 +657,9 @@ fun Navigation(
         composable("notes") {
             com.studypur.quizx.student.notes.NotesScreen()
         }
+        composable("tasks") {
+            com.studypur.quizx.student.tasks.TasksScreen()
+        }
         composable("battle_history") {
             com.studypur.quizx.student.battle.BattleHistoryScreen()
         }
@@ -867,6 +871,12 @@ fun Navigation(
                 onBecomeCreatorClick = { navController.navigate("creator_request") },
                 onAdminPanelClick = { navController.navigate("owner_dashboard") },
                 onReferClick = { navController.navigate("referral_screen") },
+                onBookmarksClick = { navController.navigate("bookmarks") },
+                onNotesClick = { navController.navigate("notes") },
+                onTasksClick = { navController.navigate("tasks") },
+                onBattleHistoryClick = { navController.navigate("battle_history") },
+                onMyPaymentsClick = { navController.navigate("my_payments") },
+                onMyDownloadsClick = { navController.navigate("my_downloads") },
                 onSettingsClick = { navController.navigate("profile_settings") },
                 onLogout = {
                     navController.navigate("login") {
