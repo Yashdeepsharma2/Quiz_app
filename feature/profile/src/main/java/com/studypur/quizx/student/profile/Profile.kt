@@ -27,6 +27,9 @@ fun Profile(
     onBookmarksClick: () -> Unit = {},
     onNotesClick: () -> Unit = {},
     onTasksClick: () -> Unit = {},
+    onFavouriteCategoriesClick: () -> Unit = {},
+    onStudentAnalyticsClick: () -> Unit = {},
+    onQuizHistoryClick: () -> Unit = {},
     onPrivacyClick: () -> Unit = {},
     onTermsClick: () -> Unit = {},
     onRefundPolicyClick: () -> Unit = {},
@@ -250,6 +253,30 @@ fun Profile(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.profile_my_bookmarks))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = onFavouriteCategoriesClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Favourite Categories")
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = onStudentAnalyticsClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Performance Analytics")
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = onQuizHistoryClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Quiz Attempt History")
             }
             Spacer(modifier = Modifier.height(8.dp))
 
