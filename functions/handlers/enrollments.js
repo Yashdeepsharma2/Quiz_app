@@ -54,6 +54,18 @@ async function enrollFreeBatch(userId, data) {
             batchId,
             createdAt: admin.firestore.FieldValue.serverTimestamp()
         });
+
+        const studentNotifRef = db.collection("userNotifications").doc();
+        tx.set(studentNotifRef, {
+            id: studentNotifRef.id,
+            userId,
+            title: "Batch Enrolled",
+            message: `You have successfully enrolled in the free batch.`,
+            type: "GENERAL",
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            read: false
+        });
+
         return { success: true, enrollmentId };
     });
 }

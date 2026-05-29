@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.studypur.quizx.common.Logger
 import com.studypur.quizx.data.gamification.GamificationRepository
 import com.studypur.quizx.data.user.UserRepository
+import com.studypur.quizx.data.coupons.CouponRepository
+import com.studypur.quizx.payment.Coupon
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.async
@@ -24,13 +26,15 @@ data class CheckoutPrefill(
 
 data class PaymentScreenUiState(
     val isLoading: Boolean = true,
-    val prefill: CheckoutPrefill = CheckoutPrefill()
+    val prefill: CheckoutPrefill = CheckoutPrefill(),
+    val activeCoupons: List<Coupon> = emptyList()
 )
 
 @HiltViewModel
 class PaymentScreenViewModel @Inject constructor(
     private val users: UserRepository,
-    private val gamification: GamificationRepository
+    private val gamification: GamificationRepository,
+    private val coupons: CouponRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PaymentScreenUiState())
@@ -45,10 +49,11 @@ class PaymentScreenViewModel @Inject constructor(
             try {
                 // Both fetches are independent; run in parallel so the
                 // checkout button's prefill is ready as soon as possible.
-                val (user, gami) = coroutineScope {
+                val (user, gami, activeCouponsList) = coroutineScope {
                     val userAsync = async { runCatching { users.getUser(userId) }.getOrNull() }
                     val gamiAsync = async { runCatching { gamification.getForUser(userId) }.getOrNull() }
-                    userAsync.await() to gamiAsync.await()
+                    val couponsAsync = async { runCatching { coupons.getActiveCoupons() }.getOrNull() }
+                    Triple(userAsync.await(), gamiAsync.await(), couponsAsync.await())
                 }
                 _state.update {
                     it.copy(
@@ -57,7 +62,8 @@ class PaymentScreenViewModel @Inject constructor(
                             userCoins = gami?.totalCoins ?: 0,
                             email = user?.email?.takeIf { it.isNotBlank() } ?: "student@quizx.com",
                             phone = user?.phone?.takeIf { it.isNotBlank() } ?: "0000000000"
-                        )
+                        ),
+                        activeCoupons = activeCouponsList ?: emptyList()
                     )
                 }
             } catch (e: Exception) {
