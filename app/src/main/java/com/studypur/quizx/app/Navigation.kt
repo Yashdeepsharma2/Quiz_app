@@ -357,6 +357,9 @@ fun Navigation(
                 onBookmarksClick = { navController.navigate("bookmarks") },
                 onNotesClick = { navController.navigate("notes") },
                 onTasksClick = { navController.navigate("tasks") },
+                onFavouriteCategoriesClick = { navController.navigate("favourite_categories") },
+                onStudentAnalyticsClick = { navController.navigate("student_analytics") },
+                onQuizHistoryClick = { navController.navigate("quiz_history") },
                 onBattleHistoryClick = { navController.navigate("battle_history") },
                 onMyPaymentsClick = { navController.navigate("my_payments") },
                 onMyDownloadsClick = { navController.navigate("my_downloads") },
@@ -660,6 +663,16 @@ fun Navigation(
         composable("tasks") {
             com.studypur.quizx.student.tasks.TasksScreen()
         }
+        composable("favourite_categories") {
+            com.studypur.quizx.student.profile.FavouriteCategoriesScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable("student_analytics") {
+            com.studypur.quizx.student.profile.StudentAnalyticsScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
         composable("battle_history") {
             com.studypur.quizx.student.battle.BattleHistoryScreen()
         }
@@ -874,6 +887,9 @@ fun Navigation(
                 onBookmarksClick = { navController.navigate("bookmarks") },
                 onNotesClick = { navController.navigate("notes") },
                 onTasksClick = { navController.navigate("tasks") },
+                onFavouriteCategoriesClick = { navController.navigate("favourite_categories") },
+                onStudentAnalyticsClick = { navController.navigate("student_analytics") },
+                onQuizHistoryClick = { navController.navigate("quiz_history") },
                 onBattleHistoryClick = { navController.navigate("battle_history") },
                 onMyPaymentsClick = { navController.navigate("my_payments") },
                 onMyDownloadsClick = { navController.navigate("my_downloads") },

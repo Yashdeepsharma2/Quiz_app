@@ -15,7 +15,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
  * these, change one line here and every module picks it up.
  */
 internal fun Project.configureKotlinAndroid(
-    commonExtension: CommonExtension<*, *, *, *, *, *>
+    commonExtension: CommonExtension<*, *, *, *, *>
 ) {
     commonExtension.apply {
         compileSdk = 35

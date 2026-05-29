@@ -19,7 +19,7 @@ class AndroidComposeConventionPlugin : Plugin<Project> {
             // common extension.
             val androidExtension = extensions.findByName("android")
                 ?: error("quizx.android.compose must be applied AFTER an Android plugin")
-            (androidExtension as CommonExtension<*, *, *, *, *, *>).apply {
+            (androidExtension as CommonExtension<*, *, *, *, *>).apply {
                 buildFeatures.compose = true
                 composeOptions {
                     // Tied to Kotlin 1.9.22 — same value used in
