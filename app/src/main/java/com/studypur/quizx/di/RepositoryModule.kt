@@ -42,6 +42,8 @@ import com.studypur.quizx.data.subscriptions.SubscriptionRepository
 import com.studypur.quizx.data.subscriptions.SubscriptionRepositoryImpl
 import com.studypur.quizx.data.results.ResultRepository
 import com.studypur.quizx.data.results.ResultRepositoryImpl
+import com.studypur.quizx.data.discussion.DiscussionRepository
+import com.studypur.quizx.data.discussion.DiscussionRepositoryImpl
 import com.studypur.quizx.data.test.QuestionRepository
 import com.studypur.quizx.data.test.QuestionRepositoryImpl
 import com.studypur.quizx.data.test.TestAttemptRepository
@@ -166,4 +168,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindSubscriptionRepository(impl: SubscriptionRepositoryImpl): SubscriptionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDiscussionRepository(impl: DiscussionRepositoryImpl): DiscussionRepository
 }

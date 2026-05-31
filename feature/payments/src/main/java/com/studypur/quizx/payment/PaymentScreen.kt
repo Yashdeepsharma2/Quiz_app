@@ -235,7 +235,7 @@ fun PaymentScreen(
                     Text("No offers available at the moment.")
                 } else {
                     androidx.compose.foundation.lazy.LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         androidx.compose.foundation.lazy.items(vmState.activeCoupons) { coupon ->

@@ -20,15 +20,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Report
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,6 +55,7 @@ import com.studypur.quizx.ui.state.AppMessage
 import com.studypur.quizx.ui.state.EmptyState
 import com.studypur.quizx.ui.state.LoadingState
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuizReview(
     attemptId: String,
@@ -60,11 +64,13 @@ fun QuizReview(
     val context = LocalContext.current
     val showMessage = AppMessage.show()
     val currentUserId = GetSession.getUserId(context)
+    val currentUserName = GetSession.getUserName(context) ?: "Student"
 
     LaunchedEffect(attemptId) { viewModel.load(attemptId, currentUserId) }
     val state by viewModel.state.collectAsState()
 
     var showReportDialog by remember { mutableStateOf<Question?>(null) }
+    var discussionQuestionId by remember { mutableStateOf<String?>(null) }
     var reportReason by remember { mutableStateOf("") }
     var isSubmittingReport by remember { mutableStateOf(false) }
     var selectedSection by remember { mutableStateOf<String?>(null) }
@@ -161,10 +167,21 @@ fun QuizReview(
                         }
                     },
                     onReport = { showReportDialog = row.question },
+                    onDiscuss = { discussionQuestionId = row.question.questionId },
                     query = query,
                     language = reviewLanguage
                 )
             }
+        }
+    }
+
+    if (discussionQuestionId != null && currentUserId != null) {
+        ModalBottomSheet(onDismissRequest = { discussionQuestionId = null }) {
+            DiscussionForum(
+                questionId = discussionQuestionId!!,
+                currentUserId = currentUserId,
+                currentUserName = currentUserName
+            )
         }
     }
 
@@ -226,6 +243,7 @@ private fun ReviewCard(
     onToggleBookmark: () -> Unit,
     onToggleRevision: () -> Unit,
     onReport: () -> Unit,
+    onDiscuss: () -> Unit,
     query: String,
     language: String
 ) {
@@ -267,6 +285,13 @@ private fun ReviewCard(
                     Icon(
                         Icons.Default.Report,
                         contentDescription = "Report Question",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onDiscuss) {
+                    Icon(
+                        Icons.Default.Forum,
+                        contentDescription = "Discussion Forum",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
