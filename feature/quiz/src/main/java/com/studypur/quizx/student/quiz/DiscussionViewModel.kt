@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studypur.quizx.common.Logger
 import com.studypur.quizx.data.discussion.DiscussionRepository
+import com.studypur.quizx.data.reports.ReportedCommentRepository
 import com.studypur.quizx.student.discussion.DiscussionComment
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -21,7 +22,8 @@ data class DiscussionUiState(
 
 @HiltViewModel
 class DiscussionViewModel @Inject constructor(
-    private val repository: DiscussionRepository
+    private val repository: DiscussionRepository,
+    private val reportedCommentRepository: ReportedCommentRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DiscussionUiState())
@@ -81,6 +83,22 @@ class DiscussionViewModel @Inject constructor(
                 currentQuestionId?.let { loadComments(it) }
             } catch (e: Exception) {
                 Logger.e("DiscussionVM", "toggleLike failed", e)
+                _state.update { it.copy(error = e.message) }
+            }
+        }
+    }
+
+    fun reportComment(commentId: String, userId: String, questionId: String, reason: String) {
+        viewModelScope.launch {
+            try {
+                reportedCommentRepository.reportComment(
+                    reporterId = userId,
+                    commentId = commentId,
+                    questionId = questionId,
+                    reason = reason
+                )
+            } catch (e: Exception) {
+                Logger.e("DiscussionVM", "reportComment failed", e)
                 _state.update { it.copy(error = e.message) }
             }
         }

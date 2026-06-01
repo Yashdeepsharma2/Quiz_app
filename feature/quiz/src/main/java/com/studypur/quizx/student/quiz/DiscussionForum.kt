@@ -8,7 +8,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Reply
+import androidx.compose.material.icons.filled.Report
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,6 +36,52 @@ fun DiscussionForum(
     val state by viewModel.state.collectAsState()
     var inputText by remember { mutableStateOf("") }
     var replyToComment by remember { mutableStateOf<DiscussionComment?>(null) }
+
+    var commentToReport by remember { mutableStateOf<DiscussionComment?>(null) }
+    var showReportDialog by remember { mutableStateOf(false) }
+    var reportReason by remember { mutableStateOf("") }
+
+    if (showReportDialog && commentToReport != null) {
+        AlertDialog(
+            onDismissRequest = { showReportDialog = false },
+            title = { Text("Report Comment") },
+            text = {
+                Column {
+                    Text("Please provide a reason for reporting this comment:")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = reportReason,
+                        onValueChange = { reportReason = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Reason (e.g. spam, inappropriate)") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.reportComment(
+                            commentId = commentToReport!!.commentId,
+                            userId = currentUserId,
+                            questionId = questionId,
+                            reason = reportReason
+                        )
+                        showReportDialog = false
+                        commentToReport = null
+                        reportReason = ""
+                    },
+                    enabled = reportReason.isNotBlank()
+                ) {
+                    Text("Report")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReportDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Text(
@@ -65,7 +113,11 @@ fun DiscussionForum(
                         currentUserId = currentUserId,
                         onLike = { viewModel.toggleLike(comment.commentId, currentUserId) },
                         onDelete = { viewModel.deleteComment(comment.commentId) },
-                        onReply = { replyToComment = comment }
+                        onReply = { replyToComment = comment },
+                        onReport = {
+                            commentToReport = comment
+                            showReportDialog = true
+                        }
                     )
 
                     // Replies to this comment
@@ -78,7 +130,11 @@ fun DiscussionForum(
                                     currentUserId = currentUserId,
                                     onLike = { viewModel.toggleLike(reply.commentId, currentUserId) },
                                     onDelete = { viewModel.deleteComment(reply.commentId) },
-                                    onReply = { replyToComment = comment } // Always reply to the parent thread
+                                    onReply = { replyToComment = comment }, // Always reply to the parent thread
+                                    onReport = {
+                                        commentToReport = reply
+                                        showReportDialog = true
+                                    }
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                             }
@@ -88,7 +144,7 @@ fun DiscussionForum(
             }
         }
 
-        Divider()
+        HorizontalDivider()
 
         replyToComment?.let { replyTarget ->
             Row(
@@ -149,8 +205,11 @@ fun CommentItem(
     currentUserId: String,
     onLike: () -> Unit,
     onDelete: () -> Unit,
-    onReply: () -> Unit
+    onReply: () -> Unit,
+    onReport: () -> Unit
 ) {
+    var expanded by remember { mutableStateOf(false) }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -158,9 +217,34 @@ fun CommentItem(
         Column(modifier = Modifier.padding(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(text = comment.userName, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                if (comment.userId == currentUserId) {
-                    IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Delete Comment", tint = MaterialTheme.colorScheme.error)
+
+                Box {
+                    IconButton(onClick = { expanded = true }, modifier = Modifier.size(24.dp)) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "More Options")
+                    }
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false }
+                    ) {
+                        if (comment.userId == currentUserId) {
+                            DropdownMenuItem(
+                                text = { Text("Delete") },
+                                onClick = {
+                                    expanded = false
+                                    onDelete()
+                                },
+                                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) }
+                            )
+                        } else {
+                            DropdownMenuItem(
+                                text = { Text("Report") },
+                                onClick = {
+                                    expanded = false
+                                    onReport()
+                                },
+                                leadingIcon = { Icon(Icons.Filled.Report, contentDescription = null) }
+                            )
+                        }
                     }
                 }
             }
