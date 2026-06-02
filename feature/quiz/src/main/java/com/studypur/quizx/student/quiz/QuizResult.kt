@@ -5,13 +5,21 @@ import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.os.Environment
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.firebase.functions.FirebaseFunctions
+import com.studypur.quizx.auth.session.GetSession
 import com.studypur.quizx.common.Logger
 import com.studypur.quizx.result.ResultModel
 import com.studypur.quizx.result.view.GetResult
@@ -20,7 +28,12 @@ import java.io.File
 import kotlinx.coroutines.tasks.await
 
 @Composable
-fun QuizResult(attemptId: String, onReviewClick: (String) -> Unit, onAnalysisClick: (String) -> Unit) {
+fun QuizResult(
+    attemptId: String,
+    onReviewClick: (String) -> Unit,
+    onAnalysisClick: (String) -> Unit,
+    viewModel: QuizResultViewModel = hiltViewModel()
+) {
     val context = LocalContext.current
     val showMessage = AppMessage.show()
     var result by remember { mutableStateOf<ResultModel?>(null) }
@@ -28,11 +41,18 @@ fun QuizResult(attemptId: String, onReviewClick: (String) -> Unit, onAnalysisCli
     var totalParticipants by remember { mutableIntStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
 
+    val userId = GetSession.getUserId(context)
+    val userName = GetSession.getUserDetails(context)?.name ?: "Student"
+
     LaunchedEffect(attemptId) {
         try {
             val r = GetResult.getResult(attemptId)
             result = r
             if (r != null) {
+                if (userId != null) {
+                    viewModel.loadUserRating(r.testId, userId)
+                }
+
                 // Rank is computed on demand server-side rather than stored on
                 // the result doc; this avoids O(N) rank rewrites per submission.
                 try {
@@ -69,7 +89,10 @@ fun QuizResult(attemptId: String, onReviewClick: (String) -> Unit, onAnalysisCli
         // through without needing `!!`.
         val r = requireNotNull(result)
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("Test Result", style = MaterialTheme.typography.headlineMedium)
@@ -125,7 +148,83 @@ fun QuizResult(attemptId: String, onReviewClick: (String) -> Unit, onAnalysisCli
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Rating and Review Section
+            if (userId != null) {
+                val ratingState by viewModel.state.collectAsState()
+                var currentStars by remember { mutableIntStateOf(0) }
+                var currentReview by remember { mutableStateOf("") }
+
+                LaunchedEffect(ratingState.hasSubmittedRating) {
+                    if (ratingState.hasSubmittedRating) {
+                        currentStars = ratingState.existingRatingStars
+                        currentReview = ratingState.existingReviewText
+                    }
+                }
+
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = if (ratingState.hasSubmittedRating) "Your Rating" else "Rate this Quiz",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(horizontalArrangement = Arrangement.Center) {
+                            for (i in 1..5) {
+                                IconButton(onClick = {
+                                    if (!ratingState.hasSubmittedRating) {
+                                        currentStars = i
+                                    }
+                                }) {
+                                    Icon(
+                                        imageVector = if (i <= currentStars) Icons.Filled.Star else Icons.Filled.StarBorder,
+                                        contentDescription = "Star $i",
+                                        tint = if (i <= currentStars) Color(0xFFFFD700) else Color.Gray,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (!ratingState.hasSubmittedRating) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = currentReview,
+                                onValueChange = { currentReview = it },
+                                placeholder = { Text("Write a review (optional)") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = {
+                                    viewModel.submitRating(
+                                        quizId = r.testId,
+                                        userId = userId,
+                                        userName = userName,
+                                        stars = currentStars,
+                                        reviewText = currentReview.trim()
+                                    )
+                                    showMessage("Thank you for your rating!")
+                                },
+                                enabled = currentStars > 0 && !ratingState.isSubmittingRating,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (ratingState.isSubmittingRating) "Submitting..." else "Submit Rating")
+                            }
+                        } else if (currentReview.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(text = "Your review: \"$currentReview\"", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Button(onClick = { onReviewClick(attemptId) }) {
@@ -150,7 +249,7 @@ fun QuizResult(attemptId: String, onReviewClick: (String) -> Unit, onAnalysisCli
                     Text("Certificate")
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 }

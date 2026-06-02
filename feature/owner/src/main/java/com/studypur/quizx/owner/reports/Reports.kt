@@ -41,6 +41,7 @@ import com.studypur.quizx.ui.state.LoadingState
 fun Reports(
     onModerateContentClick: () -> Unit,
     onReviewReportsClick: () -> Unit,
+    onReviewCommentReportsClick: () -> Unit = {},
     onPayoutsClick: () -> Unit,
     viewModel: ReportsViewModel = hiltViewModel()
 ) {
@@ -71,6 +72,7 @@ fun Reports(
                                 counts = counts,
                                 onModerateContentClick = onModerateContentClick,
                                 onReviewReportsClick = onReviewReportsClick,
+                                onReviewCommentReportsClick = onReviewCommentReportsClick,
                                 onPayoutsClick = onPayoutsClick
                             )
                         }
@@ -86,6 +88,7 @@ private fun ReportRows(
     counts: PendingCounts,
     onModerateContentClick: () -> Unit,
     onReviewReportsClick: () -> Unit,
+    onReviewCommentReportsClick: () -> Unit,
     onPayoutsClick: () -> Unit
 ) {
     ReportRow(
@@ -93,6 +96,13 @@ private fun ReportRows(
         description = "Student-reported questions awaiting creator/owner review.",
         count = counts.pendingReports,
         onAction = onReviewReportsClick,
+        actionLabel = "Open queue"
+    )
+    ReportRow(
+        title = "Reported comments",
+        description = "Student-reported comments awaiting creator/owner review.",
+        count = 0, // In reality, we'd fetch counts for pendingCommentReports, stub for now
+        onAction = onReviewCommentReportsClick,
         actionLabel = "Open queue"
     )
     ReportRow(
