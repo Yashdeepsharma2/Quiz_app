@@ -20,19 +20,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Report
-import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,14 +46,12 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import java.net.URLEncoder
 import com.studypur.quizx.auth.session.GetSession
 import com.studypur.quizx.creator.questions.Question
 import com.studypur.quizx.ui.state.AppMessage
 import com.studypur.quizx.ui.state.EmptyState
 import com.studypur.quizx.ui.state.LoadingState
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuizReview(
     attemptId: String,
@@ -66,13 +60,11 @@ fun QuizReview(
     val context = LocalContext.current
     val showMessage = AppMessage.show()
     val currentUserId = GetSession.getUserId(context)
-    val currentUserName = GetSession.getUserName(context) ?: "Student"
 
     LaunchedEffect(attemptId) { viewModel.load(attemptId, currentUserId) }
     val state by viewModel.state.collectAsState()
 
     var showReportDialog by remember { mutableStateOf<Question?>(null) }
-    var discussionQuestionId by remember { mutableStateOf<String?>(null) }
     var reportReason by remember { mutableStateOf("") }
     var isSubmittingReport by remember { mutableStateOf(false) }
     var selectedSection by remember { mutableStateOf<String?>(null) }
@@ -169,21 +161,10 @@ fun QuizReview(
                         }
                     },
                     onReport = { showReportDialog = row.question },
-                    onDiscuss = { discussionQuestionId = row.question.questionId },
                     query = query,
                     language = reviewLanguage
                 )
             }
-        }
-    }
-
-    if (discussionQuestionId != null && currentUserId != null) {
-        ModalBottomSheet(onDismissRequest = { discussionQuestionId = null }) {
-            DiscussionForum(
-                questionId = discussionQuestionId!!,
-                currentUserId = currentUserId,
-                currentUserName = currentUserName
-            )
         }
     }
 
@@ -245,11 +226,9 @@ private fun ReviewCard(
     onToggleBookmark: () -> Unit,
     onToggleRevision: () -> Unit,
     onReport: () -> Unit,
-    onDiscuss: () -> Unit,
     query: String,
     language: String
 ) {
-    val context = LocalContext.current
     val cardColor = when (row.review.outcome) {
         "CORRECT" -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
         "WRONG" -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
@@ -268,56 +247,28 @@ private fun ReviewCard(
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
-
-                Row {
-                    IconButton(onClick = {
-                        val prompt = """
-                            Verify each option: which is correct and why, and which are incorrect and why.
-                            Question: ${row.question.questionText}
-                            Options: ${row.question.options.joinToString(", ")}
-                            Correct Answer Given: ${row.review.correctAnswer}
-                        """.trimIndent()
-                        val encodedPrompt = URLEncoder.encode(prompt, "UTF-8")
-                        val uri = android.net.Uri.parse("https://www.google.com/search?q=$encodedPrompt")
-                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
-                    }) {
-                        Icon(
-                            Icons.Default.AutoAwesome,
-                            contentDescription = "AI Verification via Google",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    IconButton(onClick = onToggleBookmark) {
-                        Icon(
-                            imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark question",
-                            tint = if (isBookmarked) MaterialTheme.colorScheme.primary
-                                   else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = onToggleRevision) {
-                        Icon(
-                            imageVector = if (isInRevision) Icons.Default.Star else Icons.Default.StarBorder,
-                            contentDescription = if (isInRevision) "Remove from revision set" else "Save for revision",
-                            tint = if (isInRevision) MaterialTheme.colorScheme.tertiary
-                                   else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = onReport) {
-                        Icon(
-                            Icons.Default.Report,
-                            contentDescription = "Report Question",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = onDiscuss) {
-                        Icon(
-                            Icons.Default.Forum,
-                            contentDescription = "Discussion Forum",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                IconButton(onClick = onToggleBookmark) {
+                    Icon(
+                        imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark question",
+                        tint = if (isBookmarked) MaterialTheme.colorScheme.primary
+                               else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onToggleRevision) {
+                    Icon(
+                        imageVector = if (isInRevision) Icons.Default.Star else Icons.Default.StarBorder,
+                        contentDescription = if (isInRevision) "Remove from revision set" else "Save for revision",
+                        tint = if (isInRevision) MaterialTheme.colorScheme.tertiary
+                               else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onReport) {
+                    Icon(
+                        Icons.Default.Report,
+                        contentDescription = "Report Question",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))

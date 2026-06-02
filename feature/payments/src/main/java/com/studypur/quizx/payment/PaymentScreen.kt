@@ -12,9 +12,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.studypur.quizx.api.payment.CreateOrderApi
 import com.studypur.quizx.auth.session.GetSession
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import com.studypur.quizx.payment.coupon.ApplyCoupon
 import kotlinx.coroutines.launch
 
@@ -40,7 +37,6 @@ fun PaymentScreen(
 
     var isProcessingPayment by remember { mutableStateOf(false) }
 
-    var showOffers by remember { mutableStateOf(false) }
     var useCoins by remember { mutableStateOf(false) }
     val userId = GetSession.getUserId(context)
     val userCoins = vmState.prefill.userCoins
@@ -68,18 +64,12 @@ fun PaymentScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = couponCode,
-                onValueChange = { couponCode = it },
-                label = { Text("Coupon Code") },
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            TextButton(onClick = { showOffers = true }) {
-                Text("View Offers")
-            }
-        }
+        OutlinedTextField(
+            value = couponCode,
+            onValueChange = { couponCode = it },
+            label = { Text("Coupon Code") },
+            modifier = Modifier.fillMaxWidth()
+        )
         Spacer(modifier = Modifier.height(8.dp))
 
         Button(
@@ -224,56 +214,5 @@ fun PaymentScreen(
         ) {
             Text(if (isProcessingPayment) "Processing..." else "Pay ₹$finalPrice")
         }
-    }
-
-    if (showOffers) {
-        AlertDialog(
-            onDismissRequest = { showOffers = false },
-            title = { Text("Available Offers") },
-            text = {
-                if (vmState.activeCoupons.isEmpty()) {
-                    Text("No offers available at the moment.")
-                } else {
-                    androidx.compose.foundation.lazy.LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        androidx.compose.foundation.lazy.items(vmState.activeCoupons) { coupon ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column {
-                                        Text(coupon.code, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                        Text("${coupon.discountType}: ${coupon.discountValue}", style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    Button(onClick = {
-                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        val clip = ClipData.newPlainText("Coupon Code", coupon.code)
-                                        clipboard.setPrimaryClip(clip)
-                                        showMessage("Coupon code ${coupon.code} copied!")
-                                        showOffers = false
-                                    }) {
-                                        Text("Copy")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showOffers = false }) {
-                    Text("Close")
-                }
-            }
-        )
     }
 }

@@ -418,7 +418,6 @@ fun Navigation(
                     onManageBatchesClick = { navController.navigate("manage_batches") },
                     onMyEarningsClick = { navController.navigate("my_earnings") },
                     onReviewReportsClick = { navController.navigate("review_reports") },
-                    onReviewCommentReportsClick = { navController.navigate("review_comment_reports") },
                     onAnalyticsClick = { navController.navigate("creator_analytics") }
                 )
             } else {
@@ -524,11 +523,6 @@ fun Navigation(
         }
         composable("review_reports") {
             com.studypur.quizx.creator.questions.ReviewReports()
-        }
-        composable("review_comment_reports") {
-            com.studypur.quizx.creator.questions.ReviewCommentReports(
-                onNavigateBack = { navController.popBackStack() }
-            )
         }
         composable("creator_analytics") {
             com.studypur.quizx.creator.analytics.CreatorAnalyticsScreen()
@@ -837,7 +831,6 @@ fun Navigation(
                 com.studypur.quizx.owner.reports.Reports(
                     onModerateContentClick = { navController.navigate("moderate_content") },
                     onReviewReportsClick = { navController.navigate("review_reports") },
-                    onReviewCommentReportsClick = { navController.navigate("review_comment_reports") },
                     onPayoutsClick = { navController.navigate("owner_payouts") }
                 )
             } else {

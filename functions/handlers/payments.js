@@ -357,10 +357,8 @@ async function verifyPayment(userId, data) {
         batch.set(studentNotifRef, {
             id: studentNotifRef.id,
             userId,
-            title: isBatch ? "Batch Purchase Successful" : "Payment Successful",
-            message: isBatch
-                ? `Your payment of ₹${actualPaidAmount.toFixed(2)} for batch was successful. Content unlocked.`
-                : `Your payment of ₹${actualPaidAmount.toFixed(2)} was successful. Content unlocked.`,
+            title: "Payment Successful",
+            message: `Your payment of ₹${actualPaidAmount.toFixed(2)} was successful. Content unlocked.`,
             type: "PAYMENT",
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
             read: false

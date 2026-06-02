@@ -23,14 +23,24 @@ interface LiveChatRepository {
     /** Whether the caller has a pending doubt for [contentId]. */
     fun observeDoubtStatus(contentId: String, userId: String): Flow<Boolean>
 
-    /** Posts a chat message. Server-stamps timestamp. */
-    suspend fun sendMessage(contentId: String, senderId: String, senderName: String, text: String)
+    /** Posts a chat message, optionally with media. Server-stamps timestamp. */
+    suspend fun sendMessage(
+        contentId: String,
+        senderId: String,
+        senderName: String,
+        text: String,
+        mediaUrl: String? = null,
+        mediaType: String? = null
+    )
 
     /** Raises the caller's hand. Doc id = `${contentId}_$userId` so it's idempotent. */
     suspend fun raiseHand(contentId: String, userId: String, studentName: String)
 
     /** Withdraws the caller's hand. */
     suspend fun withdrawHand(contentId: String, userId: String)
+
+    /** Marks a message as seen by appending userId to the seenBy array. */
+    suspend fun markMessageAsSeen(messageId: String, userId: String)
 }
 
 @Singleton
@@ -64,22 +74,30 @@ class LiveChatRepositoryImpl @Inject constructor(
         contentId: String,
         senderId: String,
         senderName: String,
-        text: String
+        text: String,
+        mediaUrl: String?,
+        mediaType: String?
     ) {
         val msgId = UUID.randomUUID().toString()
-        // Map-based write so timestamp is server-stamped (the data class
-        // declares Long which can't carry the sentinel through type-safe
-        // serialization).
-        firestore.collection(CHATS).document(msgId).set(
-            mapOf(
-                "messageId" to msgId,
-                "contentId" to contentId,
-                "senderId" to senderId,
-                "senderName" to senderName,
-                "text" to text.take(MAX_MESSAGE_CHARS),
-                "timestamp" to FieldValue.serverTimestamp()
-            )
-        ).await()
+
+        val payload = mutableMapOf<String, Any>(
+            "messageId" to msgId,
+            "contentId" to contentId,
+            "senderId" to senderId,
+            "senderName" to senderName,
+            "text" to text.take(MAX_MESSAGE_CHARS),
+            "timestamp" to FieldValue.serverTimestamp()
+        )
+
+        if (mediaUrl != null) {
+            payload["mediaUrl"] = mediaUrl
+        }
+        if (mediaType != null) {
+            payload["mediaType"] = mediaType
+        }
+
+        // Map-based write so timestamp is server-stamped
+        firestore.collection(CHATS).document(msgId).set(payload).await()
     }
 
     override suspend fun raiseHand(contentId: String, userId: String, studentName: String) {
@@ -96,6 +114,12 @@ class LiveChatRepositoryImpl @Inject constructor(
 
     override suspend fun withdrawHand(contentId: String, userId: String) {
         firestore.collection(DOUBTS).document("${contentId}_$userId").delete().await()
+    }
+
+    override suspend fun markMessageAsSeen(messageId: String, userId: String) {
+        firestore.collection(CHATS).document(messageId)
+            .update("seenBy", FieldValue.arrayUnion(userId))
+            .await()
     }
 
     private companion object {
