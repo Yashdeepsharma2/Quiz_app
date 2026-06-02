@@ -29,7 +29,6 @@ fun StudentMainScreen(
     onCategoryClick: (String) -> Unit,
     onJoinLiveClick: () -> Unit,
     onResumeLiveClick: (sessionId: String) -> Unit,
-    onJoinChatroomClick: () -> Unit = {},
     onBookmarksClick: () -> Unit,
     onNotesClick: () -> Unit,
     onTasksClick: () -> Unit = {},

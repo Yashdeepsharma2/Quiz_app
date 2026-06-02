@@ -30,8 +30,6 @@ import com.studypur.quizx.data.live.LiveSessionRepository
 import com.studypur.quizx.data.live.LiveSessionRepositoryImpl
 import com.studypur.quizx.data.livechat.LiveChatRepository
 import com.studypur.quizx.data.livechat.LiveChatRepositoryImpl
-import com.studypur.quizx.data.livechat.ChatroomRepository
-import com.studypur.quizx.data.livechat.ChatroomRepositoryImpl
 import com.studypur.quizx.data.team.TeamQuizRepository
 import com.studypur.quizx.data.team.TeamQuizRepositoryImpl
 import com.studypur.quizx.data.notes.NoteRepository
@@ -67,10 +65,6 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
-
-    @Binds
-    @Singleton
-    abstract fun bindChatroomRepository(impl: ChatroomRepositoryImpl): ChatroomRepository
 
     @Binds
     @Singleton

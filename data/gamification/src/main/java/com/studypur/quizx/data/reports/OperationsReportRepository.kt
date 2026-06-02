@@ -18,7 +18,6 @@ import kotlinx.coroutines.tasks.await
  */
 data class PendingCounts(
     val pendingReports: Long = 0,
-    val pendingCommentReports: Long = 0,
     val pendingPayouts: Long = 0,
     val pendingCreatorRequests: Long = 0,
     val pendingRefunds: Long = 0
@@ -37,9 +36,6 @@ class OperationsReportRepositoryImpl @Inject constructor(
         val pendingReports = firestore.collection("reportedQuestions")
             .whereEqualTo("status", "PENDING")
             .count().get(AggregateSource.SERVER).await().count
-        val pendingCommentReports = firestore.collection("reportedComments")
-            .whereEqualTo("status", "PENDING")
-            .count().get(AggregateSource.SERVER).await().count
         val pendingPayouts = firestore.collection("payoutRequests")
             .whereEqualTo("status", "PENDING")
             .count().get(AggregateSource.SERVER).await().count
@@ -51,7 +47,6 @@ class OperationsReportRepositoryImpl @Inject constructor(
             .count().get(AggregateSource.SERVER).await().count
         return PendingCounts(
             pendingReports = pendingReports,
-            pendingCommentReports = pendingCommentReports,
             pendingPayouts = pendingPayouts,
             pendingCreatorRequests = pendingCreators,
             pendingRefunds = pendingRefunds

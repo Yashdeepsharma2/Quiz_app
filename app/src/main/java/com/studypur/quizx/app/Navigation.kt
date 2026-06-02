@@ -382,21 +382,6 @@ fun Navigation(
                 onBackClick = { navController.popBackStack() }
             )
         }
-        composable("join_chatroom") {
-            com.studypur.quizx.content.viewer.JoinChatroom(
-                onJoinSuccess = { roomId, roomCode ->
-                    navController.navigate("chatroom/$roomId?roomCode=$roomCode")
-                }
-            )
-        }
-        composable("chatroom/{roomId}?roomCode={roomCode}") { backStackEntry ->
-            val roomId = backStackEntry.arguments?.getString("roomId") ?: return@composable
-            val roomCode = backStackEntry.arguments?.getString("roomCode") ?: ""
-            com.studypur.quizx.content.viewer.ChatroomScreen(
-                roomId = roomId,
-                roomCode = roomCode
-            )
-        }
 
         composable("notifications_list") {
             com.studypur.quizx.notification.receive.NotificationsList(

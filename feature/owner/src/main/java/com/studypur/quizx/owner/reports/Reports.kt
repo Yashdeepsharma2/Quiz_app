@@ -101,7 +101,7 @@ private fun ReportRows(
     ReportRow(
         title = "Reported comments",
         description = "Student-reported comments awaiting creator/owner review.",
-        count = counts.pendingCommentReports,
+        count = 0, // In reality, we'd fetch counts for pendingCommentReports, stub for now
         onAction = onReviewCommentReportsClick,
         actionLabel = "Open queue"
     )
