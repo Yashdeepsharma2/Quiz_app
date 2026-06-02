@@ -2,10 +2,12 @@ package com.studypur.quizx.content.viewer
 
 data class ChatMessage(
     val messageId: String = "",
-    val contentId: String = "",
+    val contentId: String = "", // Also used as roomId for chatrooms
     val senderId: String = "",
     val senderName: String = "",
     val text: String = "",
+    val mediaUrl: String? = null,
+    val mediaType: String? = null, // e.g. "IMAGE", "DOCUMENT", "VOICE"
     val timestamp: Long = System.currentTimeMillis()
 )
 
