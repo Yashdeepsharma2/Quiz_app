@@ -23,24 +23,25 @@ interface LiveChatRepository {
     /** Whether the caller has a pending doubt for [contentId]. */
     fun observeDoubtStatus(contentId: String, userId: String): Flow<Boolean>
 
-    /** Posts a chat message, optionally with media. Server-stamps timestamp. */
+    /** Posts a chat message, with optional media and auto-expiry. Server-stamps timestamp. */
     suspend fun sendMessage(
         contentId: String,
         senderId: String,
         senderName: String,
         text: String,
         mediaUrl: String? = null,
-        mediaType: String? = null
+        mediaType: String? = null,
+        expiresAt: Long? = null
     )
+
+    /** Permanently deletes an expired message from Firestore. */
+    suspend fun deleteMessage(messageId: String)
 
     /** Raises the caller's hand. Doc id = `${contentId}_$userId` so it's idempotent. */
     suspend fun raiseHand(contentId: String, userId: String, studentName: String)
 
     /** Withdraws the caller's hand. */
     suspend fun withdrawHand(contentId: String, userId: String)
-
-    /** Marks a message as seen by appending userId to the seenBy array. */
-    suspend fun markMessageAsSeen(messageId: String, userId: String)
 }
 
 @Singleton
@@ -76,7 +77,8 @@ class LiveChatRepositoryImpl @Inject constructor(
         senderName: String,
         text: String,
         mediaUrl: String?,
-        mediaType: String?
+        mediaType: String?,
+        expiresAt: Long?
     ) {
         val msgId = UUID.randomUUID().toString()
 
@@ -89,15 +91,15 @@ class LiveChatRepositoryImpl @Inject constructor(
             "timestamp" to FieldValue.serverTimestamp()
         )
 
-        if (mediaUrl != null) {
-            payload["mediaUrl"] = mediaUrl
-        }
-        if (mediaType != null) {
-            payload["mediaType"] = mediaType
-        }
+        if (mediaUrl != null) payload["mediaUrl"] = mediaUrl
+        if (mediaType != null) payload["mediaType"] = mediaType
+        if (expiresAt != null) payload["expiresAt"] = expiresAt
 
-        // Map-based write so timestamp is server-stamped
         firestore.collection(CHATS).document(msgId).set(payload).await()
+    }
+
+    override suspend fun deleteMessage(messageId: String) {
+        firestore.collection(CHATS).document(messageId).delete().await()
     }
 
     override suspend fun raiseHand(contentId: String, userId: String, studentName: String) {
@@ -114,12 +116,6 @@ class LiveChatRepositoryImpl @Inject constructor(
 
     override suspend fun withdrawHand(contentId: String, userId: String) {
         firestore.collection(DOUBTS).document("${contentId}_$userId").delete().await()
-    }
-
-    override suspend fun markMessageAsSeen(messageId: String, userId: String) {
-        firestore.collection(CHATS).document(messageId)
-            .update("seenBy", FieldValue.arrayUnion(userId))
-            .await()
     }
 
     private companion object {
