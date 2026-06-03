@@ -6,10 +6,7 @@ data class ChatMessage(
     val senderId: String = "",
     val senderName: String = "",
     val text: String = "",
-    val mediaUrl: String? = null,
-    val mediaType: String? = null,
-    val timestamp: Long = System.currentTimeMillis(),
-    val expiresAt: Long? = null
+    val timestamp: Long = System.currentTimeMillis()
 )
 
 data class DoubtRequest(

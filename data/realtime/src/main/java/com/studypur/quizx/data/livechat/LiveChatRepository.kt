@@ -23,25 +23,17 @@ interface LiveChatRepository {
     /** Whether the caller has a pending doubt for [contentId]. */
     fun observeDoubtStatus(contentId: String, userId: String): Flow<Boolean>
 
-    /** Posts a chat message, with optional media and auto-expiry. Server-stamps timestamp. */
-    suspend fun sendMessage(
-        contentId: String,
-        senderId: String,
-        senderName: String,
-        text: String,
-        mediaUrl: String? = null,
-        mediaType: String? = null,
-        expiresAt: Long? = null
-    )
-
-    /** Permanently deletes an expired message from Firestore. */
-    suspend fun deleteMessage(messageId: String)
+    /** Posts a chat message. Server-stamps timestamp. */
+    suspend fun sendMessage(contentId: String, senderId: String, senderName: String, text: String)
 
     /** Raises the caller's hand. Doc id = `${contentId}_$userId` so it's idempotent. */
     suspend fun raiseHand(contentId: String, userId: String, studentName: String)
 
     /** Withdraws the caller's hand. */
     suspend fun withdrawHand(contentId: String, userId: String)
+
+    /** Deletes a chat message (Admin moderation). */
+    suspend fun deleteMessage(messageId: String)
 }
 
 @Singleton
@@ -75,31 +67,22 @@ class LiveChatRepositoryImpl @Inject constructor(
         contentId: String,
         senderId: String,
         senderName: String,
-        text: String,
-        mediaUrl: String?,
-        mediaType: String?,
-        expiresAt: Long?
+        text: String
     ) {
         val msgId = UUID.randomUUID().toString()
-
-        val payload = mutableMapOf<String, Any>(
-            "messageId" to msgId,
-            "contentId" to contentId,
-            "senderId" to senderId,
-            "senderName" to senderName,
-            "text" to text.take(MAX_MESSAGE_CHARS),
-            "timestamp" to FieldValue.serverTimestamp()
-        )
-
-        if (mediaUrl != null) payload["mediaUrl"] = mediaUrl
-        if (mediaType != null) payload["mediaType"] = mediaType
-        if (expiresAt != null) payload["expiresAt"] = expiresAt
-
-        firestore.collection(CHATS).document(msgId).set(payload).await()
-    }
-
-    override suspend fun deleteMessage(messageId: String) {
-        firestore.collection(CHATS).document(messageId).delete().await()
+        // Map-based write so timestamp is server-stamped (the data class
+        // declares Long which can't carry the sentinel through type-safe
+        // serialization).
+        firestore.collection(CHATS).document(msgId).set(
+            mapOf(
+                "messageId" to msgId,
+                "contentId" to contentId,
+                "senderId" to senderId,
+                "senderName" to senderName,
+                "text" to text.take(MAX_MESSAGE_CHARS),
+                "timestamp" to FieldValue.serverTimestamp()
+            )
+        ).await()
     }
 
     override suspend fun raiseHand(contentId: String, userId: String, studentName: String) {
@@ -116,6 +99,10 @@ class LiveChatRepositoryImpl @Inject constructor(
 
     override suspend fun withdrawHand(contentId: String, userId: String) {
         firestore.collection(DOUBTS).document("${contentId}_$userId").delete().await()
+    }
+
+    override suspend fun deleteMessage(messageId: String) {
+        firestore.collection(CHATS).document(messageId).delete().await()
     }
 
     private companion object {

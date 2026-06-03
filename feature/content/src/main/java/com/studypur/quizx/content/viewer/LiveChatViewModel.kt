@@ -26,43 +26,29 @@ class LiveChatViewModel @Inject constructor(
     private val _state = MutableStateFlow(LiveChatUiState())
     val state: StateFlow<LiveChatUiState> = _state.asStateFlow()
 
+    private var lastInteractionTime: Long = System.currentTimeMillis()
+    private val INACTIVITY_THRESHOLD_MILLIS = 10 * 60 * 1000L // 10 Minutes
+
     fun observe(contentId: String, userId: String) {
-        viewModelScope.launch {
-            chat.observeMessages(contentId)
-                .catch { e -> Logger.e("LiveChatVM", "messages flow failed", e) }
-                .collect { msgs ->
-                    _state.update { it.copy(messages = msgs) }
-                }
-        }
+        lastInteractionTime = System.currentTimeMillis()
 
-        // Timer to periodically hide and trigger deletion of expired messages dynamically
         viewModelScope.launch {
-            while(true) {
-                kotlinx.coroutines.delay(5000L) // Check every 5 seconds
-                val currentMessages = _state.value.messages
-                if (currentMessages.isEmpty()) continue
-
-                val currentTime = System.currentTimeMillis()
-                var listChanged = false
-                val validMessages = currentMessages.filter { msg ->
-                    if (msg.expiresAt != null && currentTime > msg.expiresAt) {
-                        listChanged = true
-                        // To avoid thundering herd, only the sender triggers the deletion
-                        if (msg.senderId == userId) {
-                            deleteMessageSilently(msg.messageId)
-                        }
-                        false
-                    } else {
-                        true
+            while (true) {
+                kotlinx.coroutines.delay(60 * 1000L) // Check every 1 minute
+                if (_state.value.isHandRaised && (System.currentTimeMillis() - lastInteractionTime > INACTIVITY_THRESHOLD_MILLIS)) {
+                    try {
+                        chat.withdrawHand(contentId, userId)
+                    } catch (e: Exception) {
+                        Logger.w("LiveChatVM", "Auto-withdraw failed", e)
                     }
-                }
-
-                if (listChanged) {
-                    _state.update { it.copy(messages = validMessages) }
                 }
             }
         }
-
+        viewModelScope.launch {
+            chat.observeMessages(contentId)
+                .catch { e -> Logger.e("LiveChatVM", "messages flow failed", e) }
+                .collect { msgs -> _state.update { it.copy(messages = msgs) } }
+        }
         viewModelScope.launch {
             chat.observeDoubtStatus(contentId, userId)
                 .catch { e -> Logger.e("LiveChatVM", "doubt flow failed", e) }
@@ -70,17 +56,8 @@ class LiveChatViewModel @Inject constructor(
         }
     }
 
-    private fun deleteMessageSilently(messageId: String) {
-        viewModelScope.launch {
-            try {
-                chat.deleteMessage(messageId)
-            } catch (e: Exception) {
-                Logger.w("LiveChatVM", "cleanup delete failed", e)
-            }
-        }
-    }
-
-    fun send(contentId: String, userId: String, text: String, expiryDurationMillis: Long? = null) {
+    fun send(contentId: String, userId: String, text: String) {
+        lastInteractionTime = System.currentTimeMillis()
         if (text.isBlank()) return
         viewModelScope.launch {
             try {
@@ -88,8 +65,7 @@ class LiveChatViewModel @Inject constructor(
                     contentId = contentId,
                     senderId = userId,
                     senderName = "Student_${userId.take(4)}",
-                    text = text.trim(),
-                    expiresAt = expiryDurationMillis?.let { System.currentTimeMillis() + it }
+                    text = text.trim()
                 )
             } catch (e: Exception) {
                 Logger.e("LiveChatVM", "send failed", e)
@@ -98,6 +74,7 @@ class LiveChatViewModel @Inject constructor(
     }
 
     fun toggleHand(contentId: String, userId: String) {
+        lastInteractionTime = System.currentTimeMillis()
         val currentlyRaised = _state.value.isHandRaised
         viewModelScope.launch {
             try {
@@ -108,6 +85,16 @@ class LiveChatViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 Logger.e("LiveChatVM", "toggleHand failed", e)
+            }
+        }
+    }
+
+    fun deleteMessageSilently(messageId: String) {
+        viewModelScope.launch {
+            try {
+                chat.deleteMessage(messageId)
+            } catch (e: Exception) {
+                Logger.w("LiveChatVM", "admin delete failed", e)
             }
         }
     }
