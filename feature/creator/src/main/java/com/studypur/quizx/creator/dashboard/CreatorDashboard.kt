@@ -17,6 +17,7 @@ fun CreatorDashboard(
     onManageBatchesClick: () -> Unit,
     onMyEarningsClick: () -> Unit,
     onReviewReportsClick: () -> Unit = {},
+    onReviewCommentReportsClick: () -> Unit = {},
     onAnalyticsClick: () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -32,6 +33,10 @@ fun CreatorDashboard(
         Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = onReviewReportsClick) {
             Text("Review Student Reports")
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(onClick = onReviewCommentReportsClick) {
+            Text("Review Comment Reports")
         }
         Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = onAnalyticsClick) {

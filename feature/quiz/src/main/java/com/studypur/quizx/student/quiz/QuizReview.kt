@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -67,6 +69,7 @@ fun QuizReview(
     var showReportDialog by remember { mutableStateOf<Question?>(null) }
     var reportReason by remember { mutableStateOf("") }
     var isSubmittingReport by remember { mutableStateOf(false) }
+    var discussionQuestionId by remember { mutableStateOf<String?>(null) }
     var selectedSection by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var reviewLanguage by remember { mutableStateOf("English") }
@@ -161,10 +164,22 @@ fun QuizReview(
                         }
                     },
                     onReport = { showReportDialog = row.question },
+                    onDiscuss = { discussionQuestionId = row.question.questionId },
                     query = query,
                     language = reviewLanguage
                 )
             }
+        }
+    }
+
+    if (discussionQuestionId != null && currentUserId != null) {
+        val currentUserName = GetSession.getUserDetails(context)?.name ?: "Student"
+        ModalBottomSheet(onDismissRequest = { discussionQuestionId = null }) {
+            DiscussionForum(
+                questionId = discussionQuestionId!!,
+                currentUserId = currentUserId,
+                currentUserName = currentUserName
+            )
         }
     }
 
@@ -226,9 +241,11 @@ private fun ReviewCard(
     onToggleBookmark: () -> Unit,
     onToggleRevision: () -> Unit,
     onReport: () -> Unit,
+    onDiscuss: () -> Unit,
     query: String,
     language: String
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val cardColor = when (row.review.outcome) {
         "CORRECT" -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
         "WRONG" -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
@@ -247,7 +264,27 @@ private fun ReviewCard(
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onToggleBookmark) {
+
+                Row {
+                    IconButton(onClick = {
+                        val prompt = """
+                            Verify each option: which is correct and why, and which are incorrect and why.
+                            Question: ${row.question.questionText}
+                            Options: ${row.question.options.joinToString(", ")}
+                            Correct Answer Given: ${row.review.correctAnswer}
+                        """.trimIndent()
+                        val encodedPrompt = java.net.URLEncoder.encode(prompt, "UTF-8")
+                        val uri = android.net.Uri.parse("https://www.google.com/search?q=$encodedPrompt")
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                    }) {
+                        Icon(
+                            Icons.Default.AutoAwesome,
+                            contentDescription = "AI Verification via Google",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    IconButton(onClick = onToggleBookmark) {
                     Icon(
                         imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                         contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark question",
@@ -262,13 +299,21 @@ private fun ReviewCard(
                         tint = if (isInRevision) MaterialTheme.colorScheme.tertiary
                                else MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-                IconButton(onClick = onReport) {
-                    Icon(
-                        Icons.Default.Report,
-                        contentDescription = "Report Question",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    }
+                    IconButton(onClick = onReport) {
+                        Icon(
+                            Icons.Default.Report,
+                            contentDescription = "Report Question",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onDiscuss) {
+                        Icon(
+                            Icons.Default.Forum,
+                            contentDescription = "Discussion Forum",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
