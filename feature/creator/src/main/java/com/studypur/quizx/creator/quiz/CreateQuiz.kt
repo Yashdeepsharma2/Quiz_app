@@ -1,7 +1,9 @@
 package com.studypur.quizx.creator.quiz
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,12 +36,15 @@ fun CreateQuiz(
     var priceStr by remember { mutableStateOf("") }
     var discountedPriceStr by remember { mutableStateOf("") }
     var isPaid by remember { mutableStateOf(false) }
+    var selectedMedium by remember { mutableStateOf("English") }
+    var selectedBaseLanguage by remember { mutableStateOf("English") }
     val isSaving = vmState.isSaving
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Test Title") }, modifier = Modifier.fillMaxWidth())
@@ -57,9 +62,37 @@ fun CreateQuiz(
         OutlinedTextField(value = totalMarksStr, onValueChange = { totalMarksStr = it }, label = { Text("Total Marks") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(value = negativeMarkingStr, onValueChange = { negativeMarkingStr = it }, label = { Text("Negative Marking (e.g. 0.25)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text("Medium", style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.Start))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val mediums = listOf("English", "Hindi", "Bilingual")
+            mediums.forEach { med ->
+                FilterChip(
+                    selected = selectedMedium == med,
+                    onClick = { selectedMedium = med },
+                    label = { Text(med) }
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(8.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Base Language", style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.Start))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val languages = listOf("English", "Hindi")
+            languages.forEach { lang ->
+                FilterChip(
+                    selected = selectedBaseLanguage == lang,
+                    onClick = { selectedBaseLanguage = lang },
+                    label = { Text(lang) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = isPaid, onCheckedChange = { isPaid = it })
             Text("Is Paid Test?")
         }
@@ -91,11 +124,13 @@ fun CreateQuiz(
                     isPaid = isPaid,
                     price = priceStr.toDoubleOrNull() ?: 0.0,
                     discountedPrice = discountedPriceStr.toDoubleOrNull() ?: 0.0,
+                    medium = selectedMedium,
+                    baseLanguage = selectedBaseLanguage,
                     onSaved = onTestCreated,
                     onError = { e -> showMessage("Save failed: ${e.message ?: "unknown error"}") }
                 )
             },
-            enabled = !isSaving && title.isNotBlank() && durationStr.isNotBlank(),
+            enabled = !isSaving && title.isNotBlank() && durationStr.isNotBlank() && (!isPaid || priceStr.isNotBlank()),
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(if (isSaving) "Saving..." else "Create Test")

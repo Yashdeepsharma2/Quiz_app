@@ -44,10 +44,18 @@ class CreateQuizViewModel @Inject constructor(
         isPaid: Boolean,
         price: Double,
         discountedPrice: Double,
+        medium: String,
+        baseLanguage: String,
         onSaved: () -> Unit,
         onError: (Throwable) -> Unit
     ) {
         if (_state.value.isSaving) return
+
+        if (isPaid && price <= 0.0) {
+            onError(IllegalArgumentException("Paid quizzes must have a price greater than 0"))
+            return
+        }
+
         _state.update { it.copy(isSaving = true) }
         val testId = existingTestId ?: UUID.randomUUID().toString()
         val keywords = (title.lowercase().split(Regex("\\W+")) +
@@ -72,7 +80,9 @@ class CreateQuizViewModel @Inject constructor(
             title_lowercase = title.lowercase(),
             examName_lowercase = examName.lowercase(),
             state_lowercase = stateField.lowercase(),
-            keywords = keywords
+            keywords = keywords,
+            medium = medium,
+            baseLanguage = baseLanguage
         )
         viewModelScope.launch {
             try {

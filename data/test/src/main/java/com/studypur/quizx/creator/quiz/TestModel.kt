@@ -29,5 +29,7 @@ data class TestModel(
     val state_lowercase: String = "",
     val keywords: List<String> = emptyList(),
     val attemptCount: Int = 0,
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    val medium: String = "",
+    val baseLanguage: String = "English"
 )
