@@ -19,6 +19,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,11 +60,37 @@ fun ManageQuiz(
     var deletingTest by remember { mutableStateOf<TestModel?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        val filteredTests = state.tests.filter {
+            it.title.contains(state.searchQuery, ignoreCase = true)
+        }
+
         Text(
             "Manage Quizzes",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(16.dp)
         )
+
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = { viewModel.updateSearchQuery(it) },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Search by title...") },
+                singleLine = true
+            )
+
+            if (state.selectedTestIds.isNotEmpty()) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = { viewModel.bulkDeleteSelected() },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(if (state.isBulkDeleting) "Deleting..." else "Delete (${state.selectedTestIds.size})")
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
 
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             when {
@@ -69,11 +104,18 @@ fun ManageQuiz(
                     title = "No quizzes yet",
                     description = "Create your first quiz from the batch dashboard."
                 )
+                filteredTests.isEmpty() -> EmptyState(
+                    title = "No matches",
+                    description = "Try a different search term."
+                )
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(state.tests, key = { it.testId }) { test ->
+                    items(filteredTests, key = { it.testId }) { test ->
                         TestRow(
                             test = test,
+                            isSelected = state.selectedTestIds.contains(test.testId),
                             isWorking = state.workingOn == test.testId,
+                            onToggleSelection = { viewModel.toggleTestSelection(test.testId) },
+                            onTogglePin = { viewModel.togglePin(test.testId, !test.isPinned) },
                             onAddQuestion = { onAddQuestionClick(test.testId) },
                             onManageQuestions = { onManageQuestionsClick(test.testId) },
                             onHostLive = { onHostLiveClick(test.testId) },
@@ -119,7 +161,10 @@ fun ManageQuiz(
 @Composable
 private fun TestRow(
     test: TestModel,
+    isSelected: Boolean,
     isWorking: Boolean,
+    onToggleSelection: () -> Unit,
+    onTogglePin: () -> Unit,
     onAddQuestion: () -> Unit,
     onManageQuestions: () -> Unit,
     onHostLive: () -> Unit,
@@ -133,7 +178,19 @@ private fun TestRow(
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = "Test: ${test.title}", style = MaterialTheme.typography.titleMedium)
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = isSelected, onCheckedChange = { onToggleSelection() })
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "Test: ${test.title}", style = MaterialTheme.typography.titleMedium)
+                }
+                IconButton(onClick = onTogglePin) {
+                    Icon(
+                        imageVector = if (test.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                        contentDescription = "Pin Quiz",
+                        tint = if (test.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onAddQuestion, modifier = Modifier.weight(1f)) { Text("Add") }
