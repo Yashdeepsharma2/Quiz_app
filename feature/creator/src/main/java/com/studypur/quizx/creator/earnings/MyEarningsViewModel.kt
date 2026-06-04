@@ -22,6 +22,13 @@ data class MyEarningsUiState(
         get() = ledgerEntries.filter { it.status == "EARNED" }.sumOf { it.creatorShare }
     val totalSettled: Double
         get() = ledgerEntries.filter { it.status == "SETTLED" }.sumOf { it.creatorShare }
+
+    val thisMonthEarned: Double
+        get() {
+            // Filter earnings in the last 30 days dynamically instead of using a dummy multiplier
+            val thirtyDaysAgo = System.currentTimeMillis() - (30L * 24 * 60 * 60 * 1000)
+            return ledgerEntries.filter { it.timestamp >= thirtyDaysAgo }.sumOf { it.creatorShare }
+        }
 }
 
 @HiltViewModel
