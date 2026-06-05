@@ -43,6 +43,7 @@ object DbHelper {
         /** Subcollection inside liveSessions — dereferenced as `liveSessions/{id}/<this>`. */
         const val PARTICIPANTS_SUB = "participants"
         const val RATE_LIMITS = "rateLimits"
+        const val SERIES = "series"
     }
 
     /** Common Firestore field names referenced across queries. */
