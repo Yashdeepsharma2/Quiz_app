@@ -28,8 +28,6 @@ import com.studypur.quizx.data.notifications.NotificationRepository
 import com.studypur.quizx.data.notifications.NotificationRepositoryImpl; import com.studypur.quizx.data.reports.OperationsReportRepository; import com.studypur.quizx.data.reports.OperationsReportRepositoryImpl; import com.studypur.quizx.data.reports.ReportedQuestionRepository; import com.studypur.quizx.data.reports.ReportedQuestionRepositoryImpl
 import com.studypur.quizx.data.live.LiveSessionRepository
 import com.studypur.quizx.data.live.LiveSessionRepositoryImpl
-import com.studypur.quizx.data.livechat.LiveChatRepository
-import com.studypur.quizx.data.livechat.LiveChatRepositoryImpl
 import com.studypur.quizx.data.team.TeamQuizRepository
 import com.studypur.quizx.data.team.TeamQuizRepositoryImpl
 import com.studypur.quizx.data.notes.NoteRepository
@@ -159,9 +157,6 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
-    abstract fun bindLiveChatRepository(impl: LiveChatRepositoryImpl): LiveChatRepository
-
-    @Binds
     @Singleton
     abstract fun bindTeamQuizRepository(impl: TeamQuizRepositoryImpl): TeamQuizRepository
 
