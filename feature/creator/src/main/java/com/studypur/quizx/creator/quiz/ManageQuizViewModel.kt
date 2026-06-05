@@ -17,7 +17,10 @@ data class ManageQuizUiState(
     val tests: List<TestModel> = emptyList(),
     val error: Throwable? = null,
     /** Test currently being deleted/duplicated, null otherwise. */
-    val workingOn: String? = null
+    val workingOn: String? = null,
+    val searchQuery: String = "",
+    val selectedTestIds: Set<String> = emptySet(),
+    val isBulkDeleting: Boolean = false
 )
 
 @HiltViewModel
@@ -46,6 +49,51 @@ class ManageQuizViewModel @Inject constructor(
 
     /** Reload the test list — called after duplicate/delete completes. */
     fun refresh() = load(batchId)
+
+    fun updateSearchQuery(query: String) {
+        _state.update { it.copy(searchQuery = query) }
+    }
+
+    fun toggleTestSelection(testId: String) {
+        _state.update {
+            val currentSelected = it.selectedTestIds
+            val newSelected = if (currentSelected.contains(testId)) {
+                currentSelected - testId
+            } else {
+                currentSelected + testId
+            }
+            it.copy(selectedTestIds = newSelected)
+        }
+    }
+
+    fun togglePin(testId: String, isPinned: Boolean) {
+        viewModelScope.launch {
+            try {
+                repo.updateTestPinnedStatus(testId, isPinned)
+                refresh()
+            } catch (e: Exception) {
+                Logger.e("ManageQuizVM", "togglePin failed", e)
+            }
+        }
+    }
+
+    fun bulkDeleteSelected() {
+        val idsToDelete = _state.value.selectedTestIds.toList()
+        if (idsToDelete.isEmpty()) return
+
+        _state.update { it.copy(isBulkDeleting = true) }
+        viewModelScope.launch {
+            try {
+                repo.bulkDeleteTests(idsToDelete)
+                _state.update { it.copy(selectedTestIds = emptySet(), isBulkDeleting = false) }
+            } catch (e: Exception) {
+                Logger.e("ManageQuizVM", "bulk delete failed", e)
+                _state.update { it.copy(isBulkDeleting = false, error = e) }
+            } finally {
+                refresh()
+            }
+        }
+    }
 
     /** Cascade-deletes the test + its question docs. */
     fun delete(testId: String) {

@@ -19,13 +19,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.firebase.functions.FirebaseFunctions
-import com.studypur.quizx.auth.session.GetSession
 import com.studypur.quizx.common.Logger
 import com.studypur.quizx.result.ResultModel
 import com.studypur.quizx.result.view.GetResult
 import com.studypur.quizx.ui.state.AppMessage
 import java.io.File
 import kotlinx.coroutines.tasks.await
+import com.studypur.quizx.auth.session.GetSession
 
 @Composable
 fun QuizResult(
@@ -52,7 +52,6 @@ fun QuizResult(
                 if (userId != null) {
                     viewModel.loadUserRating(r.testId, userId)
                 }
-
                 // Rank is computed on demand server-side rather than stored on
                 // the result doc; this avoids O(N) rank rewrites per submission.
                 try {

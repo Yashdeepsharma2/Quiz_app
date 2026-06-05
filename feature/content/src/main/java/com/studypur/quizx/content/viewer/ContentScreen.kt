@@ -132,7 +132,7 @@ fun ContentScreen(
                                 }
                                 // Bottom Half: Live Chat & Doubt Engine
                                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                                    LiveChatPanel(contentId = contentId)
+
                                 }
                             }
                         } else if (content.videoUrl.isNotBlank()) {
@@ -163,7 +163,7 @@ fun ContentScreen(
                                     )
                                 }
                                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                                    LiveChatPanel(contentId = contentId)
+
                                 }
                             }
                         } else if (content.videoUrl.isNotBlank()) {

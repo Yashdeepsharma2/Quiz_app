@@ -50,13 +50,40 @@ fun MyEarnings(
             Text("My Earnings", style = MaterialTheme.typography.headlineMedium)
             Spacer(modifier = Modifier.height(16.dp))
 
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Card(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            "Lifetime Earning",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "₹${"%.2f".format(state.totalEarned)}",
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                    }
+                }
+
+                Card(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            "This Month",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "₹${"%.2f".format(state.thisMonthEarned)}",
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        "Total Earned: ₹${"%.2f".format(state.totalEarned)}",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         "Available for Payout: ₹${"%.2f".format(state.totalAvailable)}",
                         style = MaterialTheme.typography.titleLarge,

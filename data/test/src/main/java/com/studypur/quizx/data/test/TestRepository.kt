@@ -33,6 +33,9 @@ interface TestRepository {
      */
     suspend fun deleteTestWithQuestions(testId: String)
 
+    suspend fun updateTestPinnedStatus(testId: String, isPinned: Boolean)
+    suspend fun bulkDeleteTests(testIds: List<String>)
+
     /**
      * Clones a test (and all its public + private questions) under new
      * IDs and the caller's userId. Returns the new testId. The clone
@@ -187,5 +190,28 @@ class TestRepositoryImpl @Inject constructor(
             batch.commit().await()
         }
         return newTestId
+    }
+
+    override suspend fun updateTestPinnedStatus(testId: String, isPinned: Boolean) {
+        val testRef = firestore.collection("tests").document(testId)
+        testRef.update("isPinned", isPinned).await()
+    }
+
+    override suspend fun bulkDeleteTests(testIds: List<String>) {
+        if (testIds.isEmpty()) return
+
+        // Split into chunks of 500 max per firestore batch transaction limit
+        val chunks = testIds.chunked(500)
+        for (chunk in chunks) {
+            val batch = firestore.batch()
+            for (testId in chunk) {
+                // Warning: Bulk delete does not currently recursively delete questions
+                // nested under the test to avoid transaction size limits.
+                // Full deletion should invoke `deleteTestWithQuestions` iteratively if questions must be wiped.
+                val testRef = firestore.collection("tests").document(testId)
+                batch.delete(testRef)
+            }
+            batch.commit().await()
+        }
     }
 }

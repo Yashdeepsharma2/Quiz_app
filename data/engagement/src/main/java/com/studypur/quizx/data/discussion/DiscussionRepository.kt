@@ -1,13 +1,12 @@
 package com.studypur.quizx.data.discussion
 
-import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.FieldValue
 import com.studypur.quizx.student.discussion.DiscussionComment
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.tasks.await
-import java.util.UUID
 
 interface DiscussionRepository {
     suspend fun getComments(questionId: String): List<DiscussionComment>
@@ -21,48 +20,39 @@ class DiscussionRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore
 ) : DiscussionRepository {
 
+    private val coll = firestore.collection("discussion_comments")
+
     override suspend fun getComments(questionId: String): List<DiscussionComment> {
-        return firestore.collection(COLLECTION)
-            .whereEqualTo("questionId", questionId)
-            .orderBy("createdAt", Query.Direction.ASCENDING)
-            .get()
-            .await()
+        return coll.whereEqualTo("questionId", questionId)
+            .orderBy("timestamp", Query.Direction.ASCENDING)
+            .get().await()
             .toObjects(DiscussionComment::class.java)
     }
 
     override suspend fun postComment(comment: DiscussionComment) {
-        val id = if (comment.commentId.isBlank()) UUID.randomUUID().toString() else comment.commentId
-        val toSave = comment.copy(commentId = id)
-        firestore.collection(COLLECTION).document(id).set(toSave).await()
+        val ref = coll.document()
+        val c = comment.copy(commentId = ref.id, timestamp = System.currentTimeMillis())
+        ref.set(c).await()
     }
 
     override suspend fun deleteComment(commentId: String) {
-        firestore.collection(COLLECTION).document(commentId).delete().await()
+        coll.document(commentId).delete().await()
     }
 
     override suspend fun toggleLike(commentId: String, userId: String) {
-        val docRef = firestore.collection(COLLECTION).document(commentId)
-        firestore.runTransaction { tx ->
-            val snapshot = tx.get(docRef)
+        val ref = coll.document(commentId)
+        firestore.runTransaction { transaction ->
+            val snapshot = transaction.get(ref)
             if (snapshot.exists()) {
-                val comment = snapshot.toObject(DiscussionComment::class.java)
-                if (comment != null) {
-                    val votedUsers = comment.votedUserIds.toMutableList()
-                    val newLikesCount: Int
-                    if (votedUsers.contains(userId)) {
-                        votedUsers.remove(userId)
-                        newLikesCount = comment.likesCount - 1
-                    } else {
-                        votedUsers.add(userId)
-                        newLikesCount = comment.likesCount + 1
-                    }
-                    tx.update(docRef, "votedUserIds", votedUsers, "likesCount", newLikesCount)
+                val voted = snapshot.get("votedUserIds") as? List<String> ?: emptyList()
+                if (voted.contains(userId)) {
+                    transaction.update(ref, "votedUserIds", FieldValue.arrayRemove(userId))
+                    transaction.update(ref, "likesCount", FieldValue.increment(-1))
+                } else {
+                    transaction.update(ref, "votedUserIds", FieldValue.arrayUnion(userId))
+                    transaction.update(ref, "likesCount", FieldValue.increment(1))
                 }
             }
         }.await()
-    }
-
-    companion object {
-        const val COLLECTION = "discussions"
     }
 }

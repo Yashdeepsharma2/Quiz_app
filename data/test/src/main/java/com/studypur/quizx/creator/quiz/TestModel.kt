@@ -28,5 +28,8 @@ data class TestModel(
     val examName_lowercase: String = "",
     val state_lowercase: String = "",
     val keywords: List<String> = emptyList(),
-    val attemptCount: Int = 0
+    val attemptCount: Int = 0,
+    val isPinned: Boolean = false,
+    val medium: String = "",
+    val baseLanguage: String = "English"
 )

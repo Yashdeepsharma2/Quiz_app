@@ -28,8 +28,6 @@ import com.studypur.quizx.data.notifications.NotificationRepository
 import com.studypur.quizx.data.notifications.NotificationRepositoryImpl; import com.studypur.quizx.data.reports.OperationsReportRepository; import com.studypur.quizx.data.reports.OperationsReportRepositoryImpl; import com.studypur.quizx.data.reports.ReportedQuestionRepository; import com.studypur.quizx.data.reports.ReportedQuestionRepositoryImpl
 import com.studypur.quizx.data.live.LiveSessionRepository
 import com.studypur.quizx.data.live.LiveSessionRepositoryImpl
-import com.studypur.quizx.data.livechat.LiveChatRepository
-import com.studypur.quizx.data.livechat.LiveChatRepositoryImpl
 import com.studypur.quizx.data.team.TeamQuizRepository
 import com.studypur.quizx.data.team.TeamQuizRepositoryImpl
 import com.studypur.quizx.data.notes.NoteRepository
@@ -44,16 +42,16 @@ import com.studypur.quizx.data.results.ResultRepository
 import com.studypur.quizx.data.results.ResultRepositoryImpl
 import com.studypur.quizx.data.discussion.DiscussionRepository
 import com.studypur.quizx.data.discussion.DiscussionRepositoryImpl
+import com.studypur.quizx.data.reports.ReportedCommentRepository
+import com.studypur.quizx.data.reports.ReportedCommentRepositoryImpl
+import com.studypur.quizx.data.test.rating.RatingRepository
+import com.studypur.quizx.data.test.rating.RatingRepositoryImpl
 import com.studypur.quizx.data.test.QuestionRepository
 import com.studypur.quizx.data.test.QuestionRepositoryImpl
 import com.studypur.quizx.data.test.TestAttemptRepository
 import com.studypur.quizx.data.test.TestAttemptRepositoryImpl
 import com.studypur.quizx.data.test.TestRepository
 import com.studypur.quizx.data.test.TestRepositoryImpl
-import com.studypur.quizx.data.reports.ReportedCommentRepository
-import com.studypur.quizx.data.reports.ReportedCommentRepositoryImpl
-import com.studypur.quizx.data.test.rating.RatingRepository
-import com.studypur.quizx.data.test.rating.RatingRepositoryImpl
 import com.studypur.quizx.data.user.UserRepository
 import com.studypur.quizx.data.user.UserRepositoryImpl
 import dagger.Binds
@@ -159,9 +157,6 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
-    abstract fun bindLiveChatRepository(impl: LiveChatRepositoryImpl): LiveChatRepository
-
-    @Binds
     @Singleton
     abstract fun bindTeamQuizRepository(impl: TeamQuizRepositoryImpl): TeamQuizRepository
 

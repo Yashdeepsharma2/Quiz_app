@@ -6,8 +6,8 @@ data class DiscussionComment(
     val userId: String = "",
     val userName: String = "",
     val text: String = "",
+    val replyToCommentId: String? = null,
     val likesCount: Int = 0,
     val votedUserIds: List<String> = emptyList(),
-    val replyToCommentId: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis()
 )

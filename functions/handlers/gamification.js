@@ -101,28 +101,6 @@ async function claimReferralBonus(callerId, data) {
             });
         }
 
-        const callerNotifRef = db.collection("userNotifications").doc();
-        tx.set(callerNotifRef, {
-            id: callerNotifRef.id,
-            userId: callerId,
-            title: "Referral Reward",
-            message: `You received ${REFERRAL_REWARD} Quiz-X Coins for using a referral code!`,
-            type: "EARNING",
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            read: false
-        });
-
-        const referrerNotifRef = db.collection("userNotifications").doc();
-        tx.set(referrerNotifRef, {
-            id: referrerNotifRef.id,
-            userId: referrerId,
-            title: "Referral Reward",
-            message: `You received ${REFERRAL_REWARD} Quiz-X Coins because someone used your referral code!`,
-            type: "EARNING",
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            read: false
-        });
-
         return { success: true, reward: REFERRAL_REWARD };
     });
 }
