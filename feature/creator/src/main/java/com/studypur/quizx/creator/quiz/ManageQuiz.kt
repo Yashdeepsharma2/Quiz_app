@@ -154,6 +154,10 @@ fun ManageQuiz(
                                 val userId = GetSession.getUserId(context) ?: return@TestRow
                                 viewModel.duplicate(test.testId, userId)
                             },
+                            onTranslate = { targetLang ->
+                                val userId = GetSession.getUserId(context) ?: return@TestRow
+                                viewModel.translateQuiz(test.testId, userId, targetLang)
+                            },
                             onDeleteRequest = { deletingTest = test }
                         )
                     }
@@ -200,8 +204,11 @@ private fun TestRow(
     onHostLive: () -> Unit,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
+    onTranslate: (String) -> Unit,
     onDeleteRequest: () -> Unit
 ) {
+    var translateMenuExpanded by remember { mutableStateOf(false) }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -235,6 +242,25 @@ private fun TestRow(
                 TextButton(onClick = onEdit) { Text("Edit") }
                 TextButton(enabled = !isWorking, onClick = onDuplicate) {
                     Text(if (isWorking) "Working..." else "Duplicate")
+                }
+                Box {
+                    TextButton(enabled = !isWorking, onClick = { translateMenuExpanded = true }) {
+                        Text(if (isWorking) "Translating..." else "Translate")
+                    }
+                    DropdownMenu(
+                        expanded = translateMenuExpanded,
+                        onDismissRequest = { translateMenuExpanded = false }
+                    ) {
+                        listOf("Hindi", "Spanish", "French", "German", "Chinese").forEach { lang ->
+                            DropdownMenuItem(
+                                text = { Text(lang) },
+                                onClick = {
+                                    onTranslate(lang)
+                                    translateMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
                 }
                 TextButton(
                     onClick = onDeleteRequest,

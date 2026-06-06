@@ -45,6 +45,6 @@ object FirebaseConfig {
         const val START_LIVE_SESSION = "startLiveSession"
         const val ADVANCE_LIVE_SESSION = "advanceLiveSession"
         const val SUBMIT_LIVE_ANSWER = "submitLiveAnswer"
-        const val END_LIVE_SESSION = "endLiveSession"; const val DELETE_MY_ACCOUNT = "deleteMyAccount"; const val SOLVE_AI_DOUBT = "solveAIDoubt"; const val GENERATE_AI_QUESTIONS = "generateAIQuestions"; const val GET_AGORA_TOKEN = "getAgoraToken"; const val CHECK_AND_UPDATE_STREAK = "checkAndUpdateStreak"; const val PROCESS_PAYOUT_APPROVAL = "processPayoutApproval"; const val CLAIM_REFERRAL_BONUS = "claimReferralBonus"
+        const val END_LIVE_SESSION = "endLiveSession"; const val DELETE_MY_ACCOUNT = "deleteMyAccount"; const val SOLVE_AI_DOUBT = "solveAIDoubt"; const val GENERATE_AI_QUESTIONS = "generateAIQuestions"; const val ENHANCE_AI_EXPLANATION = "enhanceAIExplanation"; const val TRANSLATE_QUESTION = "translateQuestion"; const val GET_AGORA_TOKEN = "getAgoraToken"; const val CHECK_AND_UPDATE_STREAK = "checkAndUpdateStreak"; const val PROCESS_PAYOUT_APPROVAL = "processPayoutApproval"; const val CLAIM_REFERRAL_BONUS = "claimReferralBonus"
     }
 }

@@ -3,6 +3,9 @@ package com.studypur.quizx.creator.quiz
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studypur.quizx.common.Logger
+import com.studypur.quizx.creator.questions.AIGenerator
+import com.studypur.quizx.creator.questions.ParsedQuestion
+import com.studypur.quizx.data.test.QuestionRepository
 import com.studypur.quizx.data.test.TestRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -26,7 +29,8 @@ data class ManageQuizUiState(
 
 @HiltViewModel
 class ManageQuizViewModel @Inject constructor(
-    private val repo: TestRepository
+    private val repo: TestRepository,
+    private val questionRepo: QuestionRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ManageQuizUiState())
@@ -113,6 +117,88 @@ class ManageQuizViewModel @Inject constructor(
         runAction(sourceTestId) {
             val newId = repo.duplicateTest(sourceTestId, callerUserId)
             com.studypur.quizx.common.Analytics.quizDuplicated(sourceTestId, newId)
+        }
+    }
+
+    /**
+     * Translates a full test by duplicating it, fetching all its public and private
+     * questions, translating them via AI, and resaving them in bulk.
+     */
+    fun translateQuiz(sourceTestId: String, callerUserId: String, targetLanguage: String) {
+        runAction(sourceTestId) {
+            val srcTest = repo.getTest(sourceTestId) ?: return@runAction
+
+            // 1. Create a translated stub test document
+            val newId = java.util.UUID.randomUUID().toString()
+            val newTitle = "${srcTest.title} ($targetLanguage)"
+            val translatedTest = srcTest.copy(
+                testId = newId,
+                title = newTitle,
+                baseLanguage = targetLanguage,
+                medium = targetLanguage,
+                createdBy = callerUserId,
+                createdAt = null,
+                attemptCount = 0,
+                title_lowercase = newTitle.lowercase()
+            )
+            repo.upsertTest(translatedTest)
+
+            // 2. Fetch and merge public & private questions into ParsedQuestion
+            val publicQs = questionRepo.getQuestionsForTest(sourceTestId)
+            val privateQs = questionRepo.getPrivateQuestionsForTest(sourceTestId)
+            val privByQid = privateQs.associateBy { it.questionId }
+
+            val parsedQuestions = publicQs.map { pub ->
+                val priv = privByQid[pub.questionId]
+                ParsedQuestion(
+                    questionId = pub.questionId, // Will be overridden in chunk loop with new ID
+                    testId = newId,
+                    questionText = pub.questionText,
+                    optionA = pub.optionA,
+                    optionB = pub.optionB,
+                    optionC = pub.optionC,
+                    optionD = pub.optionD,
+                    correctAnswer = priv?.correctAnswer ?: "",
+                    explanation = priv?.explanation ?: "",
+                    imageUrl = pub.imageUrl,
+                    optionAImageUrl = pub.optionAImageUrl,
+                    optionBImageUrl = pub.optionBImageUrl,
+                    optionCImageUrl = pub.optionCImageUrl,
+                    optionDImageUrl = pub.optionDImageUrl,
+                    marks = pub.marks,
+                    negativeMarks = pub.negativeMarks,
+                    subject = pub.subject,
+                    topic = pub.topic,
+                    type = pub.type,
+                    matchPairs = pub.matchPairs,
+                    statements = pub.statements
+                )
+            }
+
+            // 3. Send them to AI one-by-one (or in small batches) for translation
+            // In a real app we might batch them in the AI call, but the simplest
+            // and safest approach with Gemini context windows is mapping over them.
+            val translatedQs = mutableListOf<ParsedQuestion>()
+            for (pq in parsedQuestions) {
+                try {
+                    val translatedPq = AIGenerator.translateQuestion(pq, targetLanguage)
+                    // Ensure IDs match the new test
+                    translatedQs.add(translatedPq.copy(
+                        questionId = java.util.UUID.randomUUID().toString(),
+                        testId = newId
+                    ))
+                } catch (e: Exception) {
+                    Logger.e("ManageQuizVM", "Question translation failed, keeping original", e)
+                    // Fallback to original text if AI fails
+                    translatedQs.add(pq.copy(
+                        questionId = java.util.UUID.randomUUID().toString(),
+                        testId = newId
+                    ))
+                }
+            }
+
+            // 4. Bulk save
+            questionRepo.bulkAddParsed(newId, translatedQs)
         }
     }
 

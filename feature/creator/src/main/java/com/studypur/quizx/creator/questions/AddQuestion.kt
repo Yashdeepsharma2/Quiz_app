@@ -297,7 +297,26 @@ fun ManualAddTab(
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(value = correctAnswer, onValueChange = { correctAnswer = it }, label = { Text("Correct Answer ${if (questionType == "MULTIPLE_CHOICE" || questionType == "TRUE_FALSE") "(A/B/C/D)" else ""}") }, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(value = explanation, onValueChange = { explanation = it }, label = { Text("Explanation (Optional)") }, modifier = Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(value = explanation, onValueChange = { explanation = it }, label = { Text("Explanation (Optional)") }, modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (questionText.isNotBlank()) {
+                                viewModel.enhanceExplanation(
+                                    topic = topic,
+                                    question = questionText,
+                                    currentExplanation = explanation,
+                                    onEnhanced = { explanation = it },
+                                    onError = { /* show error */ }
+                                )
+                            }
+                        },
+                        enabled = !vmState.isEnhancingExplanation && questionText.isNotBlank()
+                    ) {
+                        Text(if (vmState.isEnhancingExplanation) "Enhancing..." else "AI Enhance")
+                    }
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(value = topic, onValueChange = { topic = it }, label = { Text("Topic Tag (For Analysis)") }, modifier = Modifier.fillMaxWidth())
             }

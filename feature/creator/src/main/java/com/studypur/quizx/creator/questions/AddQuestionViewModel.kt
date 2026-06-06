@@ -12,7 +12,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class AddQuestionUiState(val isSaving: Boolean = false)
+data class AddQuestionUiState(
+    val isSaving: Boolean = false,
+    val isEnhancingExplanation: Boolean = false
+)
 
 @HiltViewModel
 class AddQuestionViewModel @Inject constructor(
@@ -39,6 +42,28 @@ class AddQuestionViewModel @Inject constructor(
                 onError(e)
             } finally {
                 _state.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    fun enhanceExplanation(
+        topic: String,
+        question: String,
+        currentExplanation: String,
+        onEnhanced: (String) -> Unit,
+        onError: (Throwable) -> Unit
+    ) {
+        if (_state.value.isEnhancingExplanation) return
+        _state.update { it.copy(isEnhancingExplanation = true) }
+        viewModelScope.launch {
+            try {
+                val enhanced = AIGenerator.enhanceExplanation(topic, question, currentExplanation)
+                onEnhanced(enhanced)
+            } catch (e: Exception) {
+                Logger.e("AddQuestionVM", "enhanceExplanation failed", e)
+                onError(e)
+            } finally {
+                _state.update { it.copy(isEnhancingExplanation = false) }
             }
         }
     }
