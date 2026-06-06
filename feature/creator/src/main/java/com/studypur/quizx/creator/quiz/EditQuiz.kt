@@ -66,7 +66,7 @@ fun EditQuiz(
             EditQuizForm(
                 test = test,
                 isSaving = saveState.isSaving,
-                onSave = { title, desc, st, exam, dur, totalQ, totalM, negM, paid, price, disc, targetExams ->
+                onSave = { title, desc, st, exam, dur, totalQ, totalM, negM, paid, price, disc, targetExams, isDemo ->
                     val userId = GetSession.getUserId(context) ?: return@EditQuizForm
                     saveVm.submit(
                         creatorId = userId,
@@ -86,6 +86,7 @@ fun EditQuiz(
                         medium = test.medium,
                         baseLanguage = test.baseLanguage,
                         targetExams = targetExams,
+                        isDemo = isDemo,
                         onSaved = onTestUpdated,
                         onError = { e -> showMessage("Save failed: ${e.message ?: "unknown error"}") }
                     )
@@ -111,7 +112,8 @@ private fun EditQuizForm(
         isPaid: Boolean,
         price: Double,
         discountedPrice: Double,
-        targetExams: List<String>
+        targetExams: List<String>,
+        isDemo: Boolean
     ) -> Unit
 ) {
     var title by remember { mutableStateOf(test.title) }
@@ -128,6 +130,7 @@ private fun EditQuizForm(
         mutableStateOf(if (test.negativeMarking == 0.0) "" else test.negativeMarking.toString())
     }
     var isPaid by remember { mutableStateOf(test.isPaid) }
+    var isDemo by remember { mutableStateOf(test.isDemo) }
     var priceStr by remember {
         mutableStateOf(if (test.price == 0.0) "" else test.price.toString())
     }
@@ -173,9 +176,15 @@ private fun EditQuizForm(
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(value = negativeMarkingStr, onValueChange = { negativeMarkingStr = it }, label = { Text("Negative Marking") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = isPaid, onCheckedChange = { isPaid = it })
-            Text("Is Paid Test?")
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = isPaid, onCheckedChange = { isPaid = it })
+                Text("Is Paid Test?")
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = isDemo, onCheckedChange = { isDemo = it })
+                Text("Is Demo Test?")
+            }
         }
         if (isPaid) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -199,7 +208,8 @@ private fun EditQuizForm(
                     isPaid,
                     priceStr.toDoubleOrNull() ?: 0.0,
                     discountedPriceStr.toDoubleOrNull() ?: 0.0,
-                    targetExams
+                    targetExams,
+                    isDemo
                 )
             },
             enabled = !isSaving && title.isNotBlank() && durationStr.isNotBlank(),

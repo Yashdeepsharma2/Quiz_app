@@ -3,6 +3,8 @@ package com.studypur.quizx.creator.quiz
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studypur.quizx.common.Logger
+import com.studypur.quizx.creator.batch.Batch
+import com.studypur.quizx.data.batch.BatchRepository
 import com.studypur.quizx.data.test.TestRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -13,7 +15,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class CreateQuizUiState(val isSaving: Boolean = false)
+data class CreateQuizUiState(
+    val isSaving: Boolean = false,
+    val isLoadingBatches: Boolean = true,
+    val availableBatches: List<Batch> = emptyList()
+)
 
 /**
  * Used by `CreateQuiz` (new) and via `EditQuizViewModel` for the
@@ -23,11 +29,25 @@ data class CreateQuizUiState(val isSaving: Boolean = false)
  */
 @HiltViewModel
 class CreateQuizViewModel @Inject constructor(
-    private val tests: TestRepository
+    private val tests: TestRepository,
+    private val batches: BatchRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CreateQuizUiState())
     val state: StateFlow<CreateQuizUiState> = _state.asStateFlow()
+
+    fun loadBatches(userId: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(isLoadingBatches = true) }
+            try {
+                val userBatches = batches.getBatchesCreatedBy(userId)
+                _state.update { it.copy(isLoadingBatches = false, availableBatches = userBatches) }
+            } catch (e: Exception) {
+                Logger.e("CreateQuizVM", "loadBatches failed", e)
+                _state.update { it.copy(isLoadingBatches = false) }
+            }
+        }
+    }
 
     fun submit(
         creatorId: String,
@@ -46,6 +66,8 @@ class CreateQuizViewModel @Inject constructor(
         discountedPrice: Double,
         medium: String,
         baseLanguage: String,
+        targetExams: List<String>,
+        isDemo: Boolean,
         onSaved: () -> Unit,
         onError: (Throwable) -> Unit
     ) {
@@ -82,7 +104,9 @@ class CreateQuizViewModel @Inject constructor(
             state_lowercase = stateField.lowercase(),
             keywords = keywords,
             medium = medium,
-            baseLanguage = baseLanguage
+            baseLanguage = baseLanguage,
+            targetExams = targetExams,
+            isDemo = isDemo
         )
         viewModelScope.launch {
             try {

@@ -17,6 +17,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Checkbox
@@ -62,6 +64,12 @@ fun ManageQuiz(
     Column(modifier = Modifier.fillMaxSize()) {
         val filteredTests = state.tests.filter {
             it.title.contains(state.searchQuery, ignoreCase = true)
+        }.let { list ->
+            when (state.sortOrder) {
+                "A-Z" -> list.sortedBy { it.title.lowercase() }
+                "Most Attempts" -> list.sortedByDescending { it.attemptCount }
+                else -> list.sortedByDescending { it.createdAt }
+            }
         }
 
         Text(
@@ -78,6 +86,28 @@ fun ManageQuiz(
                 placeholder = { Text("Search by title...") },
                 singleLine = true
             )
+
+            Spacer(modifier = Modifier.width(8.dp))
+            var sortMenuExpanded by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { sortMenuExpanded = true }) {
+                    Text(state.sortOrder)
+                }
+                DropdownMenu(
+                    expanded = sortMenuExpanded,
+                    onDismissRequest = { sortMenuExpanded = false }
+                ) {
+                    listOf("Newest", "A-Z", "Most Attempts").forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            onClick = {
+                                viewModel.updateSortOrder(option)
+                                sortMenuExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
 
             if (state.selectedTestIds.isNotEmpty()) {
                 Spacer(modifier = Modifier.width(8.dp))

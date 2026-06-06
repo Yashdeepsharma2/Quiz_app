@@ -24,7 +24,10 @@ data class ParsedQuestion(
     val marks: Double = 0.0,
     val negativeMarks: Double = 0.0,
     val subject: String = "",
-    val topic: String = ""
+    val topic: String = "",
+    val type: String = "MULTIPLE_CHOICE",
+    val matchPairs: Map<String, String> = emptyMap(),
+    val statements: List<String> = emptyList()
 ) {
     fun toPublic(): Question = Question(
         questionId = questionId,
@@ -38,14 +41,18 @@ data class ParsedQuestion(
         marks = marks,
         negativeMarks = negativeMarks,
         subject = subject,
-        topic = topic
+        topic = topic,
+        type = type,
+        matchPairs = matchPairs,
+        statements = statements
     )
 
     fun toPrivate(): QuestionPrivate = QuestionPrivate(
         questionId = questionId,
         testId = testId,
         correctAnswer = correctAnswer,
-        explanation = explanation
+        explanation = explanation,
+        type = type
     )
 }
 
@@ -70,7 +77,10 @@ object QuestionParser {
         val answer: String? = null,
         val correctIndex: Int? = null, // Alternate for answer
         val explanation: String? = null,
-        val solution: String? = null // Alternate for explanation
+        val solution: String? = null, // Alternate for explanation
+        val type: String? = null,
+        val matchPairs: Map<String, String>? = null,
+        val statements: List<String>? = null
     )
 
     fun parseBulkText(rawText: String, defaultMarks: Double = 1.0, defaultNegative: Double = 0.0): List<ParsedQuestion> {
@@ -115,7 +125,10 @@ object QuestionParser {
                         correctAnswer = ans,
                         explanation = jq.explanation ?: jq.solution ?: "",
                         marks = defaultMarks,
-                        negativeMarks = defaultNegative
+                        negativeMarks = defaultNegative,
+                        type = jq.type ?: "MULTIPLE_CHOICE",
+                        matchPairs = jq.matchPairs ?: emptyMap(),
+                        statements = jq.statements ?: emptyList()
                     )
                 }
             } catch (e: Exception) {
@@ -163,7 +176,8 @@ object QuestionParser {
                         correctAnswer = cleanAnswer(ans),
                         explanation = currentExplanation.toString().trim(),
                         marks = defaultMarks,
-                        negativeMarks = defaultNegative
+                        negativeMarks = defaultNegative,
+                        type = "MULTIPLE_CHOICE"
                     )
                 )
             }

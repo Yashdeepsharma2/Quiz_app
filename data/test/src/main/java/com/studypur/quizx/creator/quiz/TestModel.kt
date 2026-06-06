@@ -31,5 +31,7 @@ data class TestModel(
     val attemptCount: Int = 0,
     val isPinned: Boolean = false,
     val medium: String = "",
-    val baseLanguage: String = "English"
+    val baseLanguage: String = "English",
+    val targetExams: List<String> = emptyList(),
+    val isDemo: Boolean = false
 )
