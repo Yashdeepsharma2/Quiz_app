@@ -21,6 +21,10 @@ data class ParsedQuestion(
     val correctAnswer: String = "",
     val explanation: String = "",
     val imageUrl: String = "",
+    val optionAImageUrl: String = "",
+    val optionBImageUrl: String = "",
+    val optionCImageUrl: String = "",
+    val optionDImageUrl: String = "",
     val marks: Double = 0.0,
     val negativeMarks: Double = 0.0,
     val subject: String = "",
@@ -38,6 +42,10 @@ data class ParsedQuestion(
         optionC = optionC,
         optionD = optionD,
         imageUrl = imageUrl,
+        optionAImageUrl = optionAImageUrl,
+        optionBImageUrl = optionBImageUrl,
+        optionCImageUrl = optionCImageUrl,
+        optionDImageUrl = optionDImageUrl,
         marks = marks,
         negativeMarks = negativeMarks,
         subject = subject,
@@ -62,6 +70,7 @@ object QuestionParser {
     private val optionRegex = Regex("^(?:-|\\*)?\\s*(?:[A-D]|[a-d]|[1-4]|अ|ब|स|द|A|B|C|D)[\\.\\)]\\s*(.*)", RegexOption.IGNORE_CASE)
     private val altOptionRegex = Regex("^\\((?:[A-D]|[a-d]|[1-4]|अ|ब|स|द)\\)\\s*(.*)", RegexOption.IGNORE_CASE)
     private val bulletOptionRegex = Regex("^(?:-|\\*)\\s+(.*)")
+    private val inlineOptionSplitRegex = Regex("(?=[A-D]\\))|(?=[A-D]\\.)") // Auto split inline options like A) B) C) D)
 
     // Also matches standalone numbers if they look like an answer indicator
     private val answerRegex = Regex("^(?:Answer|Ans|Correct Answer|उत्तर)\\s*[\\:\\-]\\s*(.*)", RegexOption.IGNORE_CASE)
@@ -144,6 +153,29 @@ object QuestionParser {
         var currentExplanation = StringBuilder()
         var parsingExplanation = false
 
+        // Helps process inline A) B) C) D) cases that are mixed in the same line
+        fun processLineForInlineOptions(line: String) {
+            val parts = line.split(inlineOptionSplitRegex).filter { it.isNotBlank() }
+            if (parts.size > 1 && parts.any { optionRegex.matches(it.trim()) || altOptionRegex.matches(it.trim()) }) {
+                parts.forEach { part ->
+                    val optLine = part.trim()
+                    var optMatch = optionRegex.matchEntire(optLine)
+                    if (optMatch == null) optMatch = altOptionRegex.matchEntire(optLine)
+
+                    if (optMatch != null) {
+                        currentOptions.add(optMatch.groupValues[1].trim())
+                    } else {
+                        // Could be leftover question text
+                        if (currentOptions.isEmpty()) {
+                            currentQuestionText.append(optLine).append(" ")
+                        }
+                    }
+                }
+            } else {
+                currentQuestionText.append(line).append("\n")
+            }
+        }
+
         fun saveQuestion() {
             if (currentQuestionText.isNotBlank() && currentOptions.isNotEmpty()) {
                 // Ensure we have at least 2 options, pad to 4 if needed
@@ -223,7 +255,13 @@ object QuestionParser {
             if (optMatch == null) optMatch = altOptionRegex.matchEntire(line)
 
             if (optMatch != null && !parsingExplanation) {
-                currentOptions.add(optMatch.groupValues[1])
+                currentOptions.add(optMatch.groupValues[1].trim())
+                continue
+            }
+
+            // Check if it's an inline option line (e.g. A) Opt1 B) Opt2 )
+            if (!parsingExplanation && currentOptions.isEmpty() && (line.contains("A)") || line.contains("A."))) {
+                processLineForInlineOptions(line)
                 continue
             }
 
@@ -238,7 +276,7 @@ object QuestionParser {
             // Bullet option fallback if we are expecting options and haven't hit explanation
             val bullMatch = bulletOptionRegex.matchEntire(line)
             if (bullMatch != null && !parsingExplanation && currentQuestionText.isNotBlank()) {
-                currentOptions.add(bullMatch.groupValues[1])
+                currentOptions.add(bullMatch.groupValues[1].trim())
                 continue
             }
 
