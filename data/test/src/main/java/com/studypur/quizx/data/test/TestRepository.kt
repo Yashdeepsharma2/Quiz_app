@@ -109,7 +109,9 @@ class TestRepositoryImpl @Inject constructor(
             "examName_lowercase" to test.examName_lowercase,
             "state_lowercase" to test.state_lowercase,
             "keywords" to test.keywords,
-            "attemptCount" to test.attemptCount
+            "attemptCount" to test.attemptCount,
+            "targetExams" to test.targetExams,
+            "isDemo" to test.isDemo
         )
         if (isCreate) {
             payload["createdAt"] = FieldValue.serverTimestamp()

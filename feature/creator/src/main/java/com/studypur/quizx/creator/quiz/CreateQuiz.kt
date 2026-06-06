@@ -13,6 +13,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.studypur.quizx.auth.session.GetSession
+import com.studypur.quizx.creator.components.GroupedCategoryPicker
+import com.studypur.quizx.creator.components.TargetExamTagPicker
 import com.studypur.quizx.ui.state.AppMessage
 
 @Composable
@@ -24,11 +26,19 @@ fun CreateQuiz(
     val context = LocalContext.current
     val showMessage = AppMessage.show()
     val vmState by viewModel.state.collectAsState()
+    val userId = GetSession.getUserId(context)
+
+    LaunchedEffect(userId) {
+        if (userId != null) {
+            viewModel.loadBatches(userId)
+        }
+    }
 
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var state by remember { mutableStateOf("") }
     var examName by remember { mutableStateOf("") }
+    var targetExams by remember { mutableStateOf(emptyList<String>()) }
     var durationStr by remember { mutableStateOf("") }
     var totalQuestionsStr by remember { mutableStateOf("") }
     var totalMarksStr by remember { mutableStateOf("") }
@@ -36,9 +46,14 @@ fun CreateQuiz(
     var priceStr by remember { mutableStateOf("") }
     var discountedPriceStr by remember { mutableStateOf("") }
     var isPaid by remember { mutableStateOf(false) }
+    var isDemo by remember { mutableStateOf(false) }
     var selectedMedium by remember { mutableStateOf("English") }
     var selectedBaseLanguage by remember { mutableStateOf("English") }
+    var selectedBatchId by remember { mutableStateOf(batchId) }
     val isSaving = vmState.isSaving
+
+    val stateCategories = listOf("Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Jammu and Kashmir", "National")
+    val examCategories = listOf("SSC", "UPSC", "Banking", "Railway", "Defense", "State PSC", "Teaching", "Engineering", "Medical", "Law", "Management", "School", "Other")
 
     Column(
         modifier = Modifier
@@ -47,13 +62,58 @@ fun CreateQuiz(
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (!vmState.isLoadingBatches && vmState.availableBatches.isNotEmpty()) {
+            var expandedBatch by remember { mutableStateOf(false) }
+            val selectedBatchTitle = vmState.availableBatches.find { it.batchId == selectedBatchId }?.title ?: "Select Target Batch"
+
+            Box(modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { expandedBatch = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(selectedBatchTitle)
+                }
+                DropdownMenu(
+                    expanded = expandedBatch,
+                    onDismissRequest = { expandedBatch = false },
+                    modifier = Modifier.fillMaxWidth(0.9f)
+                ) {
+                    vmState.availableBatches.forEach { batch ->
+                        DropdownMenuItem(
+                            text = { Text(batch.title) },
+                            onClick = {
+                                selectedBatchId = batch.batchId
+                                expandedBatch = false
+                            }
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
         OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Test Title") }, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(value = state, onValueChange = { state = it }, label = { Text("State") }, modifier = Modifier.fillMaxWidth())
+        GroupedCategoryPicker(
+            selectedCategory = state,
+            onCategoryChanged = { state = it },
+            categories = stateCategories,
+            label = "State"
+        )
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(value = examName, onValueChange = { examName = it }, label = { Text("Exam Name") }, modifier = Modifier.fillMaxWidth())
+        GroupedCategoryPicker(
+            selectedCategory = examName,
+            onCategoryChanged = { examName = it },
+            categories = examCategories,
+            label = "Exam Category"
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        TargetExamTagPicker(
+            selectedExams = targetExams,
+            onExamsChanged = { targetExams = it }
+        )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(value = durationStr, onValueChange = { durationStr = it }, label = { Text("Duration (minutes)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(8.dp))
@@ -92,9 +152,15 @@ fun CreateQuiz(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = isPaid, onCheckedChange = { isPaid = it })
-            Text("Is Paid Test?")
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = isPaid, onCheckedChange = { isPaid = it })
+                Text("Is Paid Test?")
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = isDemo, onCheckedChange = { isDemo = it })
+                Text("Is Demo Test?")
+            }
         }
 
         if (isPaid) {
@@ -108,11 +174,11 @@ fun CreateQuiz(
 
         Button(
             onClick = {
-                val userId = GetSession.getUserId(context) ?: return@Button
+                val currentUserId = GetSession.getUserId(context) ?: return@Button
                 viewModel.submit(
-                    creatorId = userId,
+                    creatorId = currentUserId,
                     existingTestId = null,
-                    batchId = batchId,
+                    batchId = selectedBatchId,
                     title = title,
                     description = description,
                     stateField = state,
@@ -126,6 +192,8 @@ fun CreateQuiz(
                     discountedPrice = discountedPriceStr.toDoubleOrNull() ?: 0.0,
                     medium = selectedMedium,
                     baseLanguage = selectedBaseLanguage,
+                    targetExams = targetExams,
+                    isDemo = isDemo,
                     onSaved = onTestCreated,
                     onError = { e -> showMessage("Save failed: ${e.message ?: "unknown error"}") }
                 )

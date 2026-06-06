@@ -20,7 +20,8 @@ data class ManageQuizUiState(
     val workingOn: String? = null,
     val searchQuery: String = "",
     val selectedTestIds: Set<String> = emptySet(),
-    val isBulkDeleting: Boolean = false
+    val isBulkDeleting: Boolean = false,
+    val sortOrder: String = "Newest" // "Newest", "A-Z", "Most Attempts"
 )
 
 @HiltViewModel
@@ -52,6 +53,10 @@ class ManageQuizViewModel @Inject constructor(
 
     fun updateSearchQuery(query: String) {
         _state.update { it.copy(searchQuery = query) }
+    }
+
+    fun updateSortOrder(sortOrder: String) {
+        _state.update { it.copy(sortOrder = sortOrder) }
     }
 
     fun toggleTestSelection(testId: String) {
