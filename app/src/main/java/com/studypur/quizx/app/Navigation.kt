@@ -24,6 +24,7 @@ import com.studypur.quizx.creator.earnings.MyEarnings
 import com.studypur.quizx.creator.earnings.RequestPayout
 import com.studypur.quizx.creator.quiz.CreateQuiz
 import com.studypur.quizx.creator.quiz.ManageQuiz
+import com.studypur.quizx.creator.series.CreateSeries
 import com.studypur.quizx.notification.send.CreateAnnouncement
 import com.studypur.quizx.owner.content.ModerateContent
 import com.studypur.quizx.owner.dashboard.OwnerDashboard
@@ -570,6 +571,12 @@ fun Navigation(
         composable("add_question/{testId}") { backStackEntry ->
             val testId = backStackEntry.arguments?.getString("testId") ?: return@composable
             AddQuestion(testId = testId, onQuestionAdded = { navController.popBackStack() })
+        }
+
+        composable("create_series") {
+            CreateSeries(
+                onSeriesCreated = { navController.popBackStack() }
+            )
         }
         composable("manage_questions/{testId}") { backStackEntry ->
             val testId = backStackEntry.arguments?.getString("testId") ?: return@composable

@@ -27,6 +27,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.studypur.quizx.auth.session.GetSession
+import com.studypur.quizx.creator.components.GroupedCategoryPicker
+import com.studypur.quizx.creator.components.TargetExamTagPicker
 import com.studypur.quizx.ui.state.AppMessage
 import com.studypur.quizx.ui.state.EmptyState
 import com.studypur.quizx.ui.state.ErrorState
@@ -64,7 +66,7 @@ fun EditQuiz(
             EditQuizForm(
                 test = test,
                 isSaving = saveState.isSaving,
-                onSave = { title, desc, st, exam, dur, totalQ, totalM, negM, paid, price, disc ->
+                onSave = { title, desc, st, exam, dur, totalQ, totalM, negM, paid, price, disc, targetExams ->
                     val userId = GetSession.getUserId(context) ?: return@EditQuizForm
                     saveVm.submit(
                         creatorId = userId,
@@ -81,6 +83,9 @@ fun EditQuiz(
                         isPaid = paid,
                         price = price,
                         discountedPrice = disc,
+                        medium = test.medium,
+                        baseLanguage = test.baseLanguage,
+                        targetExams = targetExams,
                         onSaved = onTestUpdated,
                         onError = { e -> showMessage("Save failed: ${e.message ?: "unknown error"}") }
                     )
@@ -105,13 +110,15 @@ private fun EditQuizForm(
         negativeMarking: Double,
         isPaid: Boolean,
         price: Double,
-        discountedPrice: Double
+        discountedPrice: Double,
+        targetExams: List<String>
     ) -> Unit
 ) {
     var title by remember { mutableStateOf(test.title) }
     var description by remember { mutableStateOf(test.description) }
     var state by remember { mutableStateOf(test.state) }
     var examName by remember { mutableStateOf(test.examName) }
+    var targetExams by remember { mutableStateOf(test.targetExams) }
     var durationStr by remember { mutableStateOf(test.duration.toString()) }
     var totalQuestionsStr by remember { mutableStateOf(test.totalQuestions.toString()) }
     var totalMarksStr by remember {
@@ -128,6 +135,9 @@ private fun EditQuizForm(
         mutableStateOf(if (test.discountedPrice == 0.0) "" else test.discountedPrice.toString())
     }
 
+    val stateCategories = listOf("Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Jammu and Kashmir", "National")
+    val examCategories = listOf("SSC", "UPSC", "Banking", "Railway", "Defense", "State PSC", "Teaching", "Engineering", "Medical", "Law", "Management", "School", "Other")
+
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -136,9 +146,24 @@ private fun EditQuizForm(
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = state, onValueChange = { state = it }, label = { Text("State") }, modifier = Modifier.fillMaxWidth())
+        GroupedCategoryPicker(
+            selectedCategory = state,
+            onCategoryChanged = { state = it },
+            categories = stateCategories,
+            label = "State"
+        )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = examName, onValueChange = { examName = it }, label = { Text("Exam Name") }, modifier = Modifier.fillMaxWidth())
+        GroupedCategoryPicker(
+            selectedCategory = examName,
+            onCategoryChanged = { examName = it },
+            categories = examCategories,
+            label = "Exam Category"
+        )
+        Spacer(Modifier.height(8.dp))
+        TargetExamTagPicker(
+            selectedExams = targetExams,
+            onExamsChanged = { targetExams = it }
+        )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(value = durationStr, onValueChange = { durationStr = it }, label = { Text("Duration (minutes)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
@@ -173,7 +198,8 @@ private fun EditQuizForm(
                     negativeMarkingStr.toDoubleOrNull() ?: 0.0,
                     isPaid,
                     priceStr.toDoubleOrNull() ?: 0.0,
-                    discountedPriceStr.toDoubleOrNull() ?: 0.0
+                    discountedPriceStr.toDoubleOrNull() ?: 0.0,
+                    targetExams
                 )
             },
             enabled = !isSaving && title.isNotBlank() && durationStr.isNotBlank(),

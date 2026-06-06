@@ -52,6 +52,8 @@ import com.studypur.quizx.data.test.TestAttemptRepository
 import com.studypur.quizx.data.test.TestAttemptRepositoryImpl
 import com.studypur.quizx.data.test.TestRepository
 import com.studypur.quizx.data.test.TestRepositoryImpl
+import com.studypur.quizx.data.series.SeriesRepository
+import com.studypur.quizx.data.series.SeriesRepositoryImpl
 import com.studypur.quizx.data.user.UserRepository
 import com.studypur.quizx.data.user.UserRepositoryImpl
 import dagger.Binds
@@ -110,6 +112,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindTestAttemptRepository(impl: TestAttemptRepositoryImpl): TestAttemptRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSeriesRepository(impl: SeriesRepositoryImpl): SeriesRepository
 
     @Binds
     @Singleton
