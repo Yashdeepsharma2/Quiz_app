@@ -104,4 +104,61 @@ Example format:
     }
 }
 
-module.exports = { solveAIDoubt, generateAIQuestions };
+async function enhanceAIExplanation(userId, data) {
+    await requireRole(userId, ["CREATOR", "OWNER"]);
+    await enforceRateLimit({ action: "enhanceAIExplanation", userId, windowMs: 60000, maxPerWindow: 20 });
+
+    const { question, currentExplanation, topic } = data || {};
+    if (typeof question !== "string" || !question.trim()) {
+        throw new functions.https.HttpsError("invalid-argument", "Missing question text.");
+    }
+
+    const safeTopic = String(topic || "").slice(0, 200);
+    const safeQuestion = String(question).slice(0, 1000);
+    const safeExplanation = String(currentExplanation || "").slice(0, 1000);
+
+    const prompt = `You are an expert educator. Enhance the following explanation for a multiple-choice quiz question.
+Make it more detailed, clearer, and educational. Provide ONLY the new explanation text, with no introductory or conversational phrasing.
+
+Topic: ${safeTopic}
+Question: ${safeQuestion}
+Current Explanation (if any): ${safeExplanation}
+
+Enhanced Explanation:`;
+
+    try {
+        const model = getGenAI().getGenerativeModel({ model: "gemini-1.5-flash" });
+        const result = await model.generateContent(prompt);
+        return { text: result.response.text() || "" };
+    } catch (e) {
+        logger.error("enhanceAIExplanation failed", e);
+        throw new functions.https.HttpsError("internal", "AI request failed.");
+    }
+}
+
+async function translateQuestion(userId, data) {
+    await requireRole(userId, ["CREATOR", "OWNER"]);
+    await enforceRateLimit({ action: "translateQuestion", userId, windowMs: 60000, maxPerWindow: 50 });
+
+    const { questionPayload, targetLanguage } = data || {};
+    if (!questionPayload || typeof targetLanguage !== "string" || !targetLanguage.trim()) {
+        throw new functions.https.HttpsError("invalid-argument", "Missing questionPayload or targetLanguage.");
+    }
+
+    const prompt = `Translate the following quiz question content into ${targetLanguage}.
+Respond ONLY with a valid JSON object matching the exact structure of the input, replacing ONLY text values with their translated equivalents. Do not translate keys or IDs.
+
+Input JSON:
+${JSON.stringify(questionPayload, null, 2)}`;
+
+    try {
+        const model = getGenAI().getGenerativeModel({ model: "gemini-1.5-flash" });
+        const result = await model.generateContent(prompt);
+        return { rawText: result.response.text() || "" };
+    } catch (e) {
+        logger.error("translateQuestion failed", e);
+        throw new functions.https.HttpsError("internal", "AI request failed.");
+    }
+}
+
+module.exports = { solveAIDoubt, generateAIQuestions, enhanceAIExplanation, translateQuestion };

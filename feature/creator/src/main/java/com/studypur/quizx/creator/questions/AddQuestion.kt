@@ -101,6 +101,11 @@ fun ManualAddTab(
     var optionB by remember { mutableStateOf("") }
     var optionC by remember { mutableStateOf("") }
     var optionD by remember { mutableStateOf("") }
+    var imageUrl by remember { mutableStateOf("") }
+    var optionAImageUrl by remember { mutableStateOf("") }
+    var optionBImageUrl by remember { mutableStateOf("") }
+    var optionCImageUrl by remember { mutableStateOf("") }
+    var optionDImageUrl by remember { mutableStateOf("") }
     var correctAnswer by remember { mutableStateOf("A") }
     var explanation by remember { mutableStateOf("") }
 
@@ -117,6 +122,8 @@ fun ManualAddTab(
     var topic by remember { mutableStateOf("") }
 
     val questionTypes = listOf("MULTIPLE_CHOICE", "COLUMN_MATCH", "STATEMENT", "TRUE_FALSE")
+    val templates = listOf("Select Template", "Math Equation", "Code Snippet", "History Fact")
+    var selectedTemplate by remember { mutableStateOf(templates[0]) }
 
     val scrollState = rememberScrollState()
 
@@ -132,6 +139,47 @@ fun ManualAddTab(
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
+                GroupedCategoryPicker(
+                    selectedCategory = selectedTemplate,
+                    onCategoryChanged = { tpl ->
+                        selectedTemplate = tpl
+                        when (tpl) {
+                            "Math Equation" -> {
+                                questionType = "MULTIPLE_CHOICE"
+                                questionText = "Solve for x: \$\$2x + 5 = 15\$\$"
+                                optionA = "5"
+                                optionB = "10"
+                                optionC = "2.5"
+                                optionD = "15"
+                                correctAnswer = "A"
+                                explanation = "Subtract 5 from both sides to get 2x = 10. Divide by 2 to get x = 5."
+                            }
+                            "Code Snippet" -> {
+                                questionType = "MULTIPLE_CHOICE"
+                                questionText = "What will be the output of the following Kotlin code?\n\n```kotlin\nval x = listOf(1, 2, 3)\nprint(x.map { it * 2 })\n```"
+                                optionA = "[1, 2, 3]"
+                                optionB = "[2, 4, 6]"
+                                optionC = "Error"
+                                optionD = "None of the above"
+                                correctAnswer = "B"
+                                explanation = "The map function multiplies each element by 2."
+                            }
+                            "History Fact" -> {
+                                questionType = "MULTIPLE_CHOICE"
+                                questionText = "In which year did India gain independence?"
+                                optionA = "1945"
+                                optionB = "1947"
+                                optionC = "1950"
+                                optionD = "1942"
+                                correctAnswer = "B"
+                                explanation = "India gained independence on August 15, 1947."
+                            }
+                        }
+                    },
+                    categories = templates,
+                    label = "Load Question Template"
+                )
+                Spacer(modifier = Modifier.height(12.dp))
                 GroupedCategoryPicker(
                     selectedCategory = questionType,
                     onCategoryChanged = {
@@ -149,9 +197,11 @@ fun ManualAddTab(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(value = questionText, onValueChange = { questionText = it }, label = { Text("Question Text (Supports **bold**, [img=url], \$\$math\$\$)") }, modifier = Modifier.fillMaxWidth())
-                if (questionText.isNotBlank()) {
-                    Text("Preview:", style = MaterialTheme.typography.labelSmall)
-                    RichTextDisplay(text = questionText)
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(value = imageUrl, onValueChange = { imageUrl = it }, label = { Text("Question Image URL (Optional)") }, modifier = Modifier.weight(1f))
+                    if (imageUrl.isNotBlank()) {
+                        IconButton(onClick = { imageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear Image") }
+                    }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -208,14 +258,38 @@ fun ManualAddTab(
 
                 if (questionType == "MULTIPLE_CHOICE" || questionType == "TRUE_FALSE") {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = optionA, onValueChange = { optionA = it }, label = { Text("Option A") }, modifier = Modifier.weight(1f), readOnly = questionType == "TRUE_FALSE")
-                        OutlinedTextField(value = optionB, onValueChange = { optionB = it }, label = { Text("Option B") }, modifier = Modifier.weight(1f), readOnly = questionType == "TRUE_FALSE")
+                        Column(modifier = Modifier.weight(1f)) {
+                            OutlinedTextField(value = optionA, onValueChange = { optionA = it }, label = { Text("Option A") }, modifier = Modifier.fillMaxWidth(), readOnly = questionType == "TRUE_FALSE")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(value = optionAImageUrl, onValueChange = { optionAImageUrl = it }, label = { Text("Option A Image URL") }, modifier = Modifier.weight(1f))
+                                if (optionAImageUrl.isNotBlank()) IconButton(onClick = { optionAImageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            OutlinedTextField(value = optionB, onValueChange = { optionB = it }, label = { Text("Option B") }, modifier = Modifier.fillMaxWidth(), readOnly = questionType == "TRUE_FALSE")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(value = optionBImageUrl, onValueChange = { optionBImageUrl = it }, label = { Text("Option B Image URL") }, modifier = Modifier.weight(1f))
+                                if (optionBImageUrl.isNotBlank()) IconButton(onClick = { optionBImageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     if (questionType == "MULTIPLE_CHOICE") {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(value = optionC, onValueChange = { optionC = it }, label = { Text("Option C") }, modifier = Modifier.weight(1f))
-                            OutlinedTextField(value = optionD, onValueChange = { optionD = it }, label = { Text("Option D") }, modifier = Modifier.weight(1f))
+                            Column(modifier = Modifier.weight(1f)) {
+                                OutlinedTextField(value = optionC, onValueChange = { optionC = it }, label = { Text("Option C") }, modifier = Modifier.fillMaxWidth())
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(value = optionCImageUrl, onValueChange = { optionCImageUrl = it }, label = { Text("Option C Image URL") }, modifier = Modifier.weight(1f))
+                                    if (optionCImageUrl.isNotBlank()) IconButton(onClick = { optionCImageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                OutlinedTextField(value = optionD, onValueChange = { optionD = it }, label = { Text("Option D") }, modifier = Modifier.fillMaxWidth())
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(value = optionDImageUrl, onValueChange = { optionDImageUrl = it }, label = { Text("Option D Image URL") }, modifier = Modifier.weight(1f))
+                                    if (optionDImageUrl.isNotBlank()) IconButton(onClick = { optionDImageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
+                                }
+                            }
                         }
                     }
                 }
@@ -223,9 +297,87 @@ fun ManualAddTab(
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(value = correctAnswer, onValueChange = { correctAnswer = it }, label = { Text("Correct Answer ${if (questionType == "MULTIPLE_CHOICE" || questionType == "TRUE_FALSE") "(A/B/C/D)" else ""}") }, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(value = explanation, onValueChange = { explanation = it }, label = { Text("Explanation (Optional)") }, modifier = Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(value = explanation, onValueChange = { explanation = it }, label = { Text("Explanation (Optional)") }, modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (questionText.isNotBlank()) {
+                                viewModel.enhanceExplanation(
+                                    topic = topic,
+                                    question = questionText,
+                                    currentExplanation = explanation,
+                                    onEnhanced = { explanation = it },
+                                    onError = { /* show error */ }
+                                )
+                            }
+                        },
+                        enabled = !vmState.isEnhancingExplanation && questionText.isNotBlank()
+                    ) {
+                        Text(if (vmState.isEnhancingExplanation) "Enhancing..." else "AI Enhance")
+                    }
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(value = topic, onValueChange = { topic = it }, label = { Text("Topic Tag (For Analysis)") }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+
+        if (questionText.isNotBlank() || imageUrl.isNotBlank()) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Live Preview:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    if (imageUrl.isNotBlank()) {
+                        RichTextDisplay(text = "[img=$imageUrl]")
+                    }
+                    RichTextDisplay(text = questionText)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    if (questionType == "MULTIPLE_CHOICE" || questionType == "TRUE_FALSE") {
+                        if (optionA.isNotBlank() || optionAImageUrl.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("A. ", style = MaterialTheme.typography.bodyMedium)
+                                if (optionAImageUrl.isNotBlank()) RichTextDisplay(text = "[img=$optionAImageUrl]")
+                                RichTextDisplay(text = optionA)
+                            }
+                        }
+                        if (optionB.isNotBlank() || optionBImageUrl.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("B. ", style = MaterialTheme.typography.bodyMedium)
+                                if (optionBImageUrl.isNotBlank()) RichTextDisplay(text = "[img=$optionBImageUrl]")
+                                RichTextDisplay(text = optionB)
+                            }
+                        }
+                        if (optionC.isNotBlank() || optionCImageUrl.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("C. ", style = MaterialTheme.typography.bodyMedium)
+                                if (optionCImageUrl.isNotBlank()) RichTextDisplay(text = "[img=$optionCImageUrl]")
+                                RichTextDisplay(text = optionC)
+                            }
+                        }
+                        if (optionD.isNotBlank() || optionDImageUrl.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("D. ", style = MaterialTheme.typography.bodyMedium)
+                                if (optionDImageUrl.isNotBlank()) RichTextDisplay(text = "[img=$optionDImageUrl]")
+                                RichTextDisplay(text = optionD)
+                            }
+                        }
+                    }
+                    if (questionType == "COLUMN_MATCH") {
+                        matchPairs.forEach { (k, v) ->
+                            Text("• $k -> $v", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    if (questionType == "STATEMENT") {
+                        statements.forEachIndexed { i, s ->
+                            Text("${i + 1}. $s", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
             }
         }
 
@@ -242,6 +394,11 @@ fun ManualAddTab(
                     optionB = optionB,
                     optionC = optionC,
                     optionD = optionD,
+                    imageUrl = imageUrl,
+                    optionAImageUrl = optionAImageUrl,
+                    optionBImageUrl = optionBImageUrl,
+                    optionCImageUrl = optionCImageUrl,
+                    optionDImageUrl = optionDImageUrl,
                     topic = topic,
                     type = questionType,
                     matchPairs = matchPairs,

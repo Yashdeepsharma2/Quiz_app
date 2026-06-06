@@ -275,6 +275,16 @@ exports.generateAIQuestions = callable.onCall(async (data, context) => {
     return aiHandlers.generateAIQuestions(context.auth.uid, data);
 });
 
+exports.enhanceAIExplanation = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return aiHandlers.enhanceAIExplanation(context.auth.uid, data);
+});
+
+exports.translateQuestion = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return aiHandlers.translateQuestion(context.auth.uid, data);
+});
+
 exports.getAgoraToken = callable.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return agoraHandlers.getAgoraToken(context.auth.uid, data);
