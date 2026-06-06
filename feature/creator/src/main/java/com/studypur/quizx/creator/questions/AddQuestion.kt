@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.studypur.quizx.common.Logger
 import com.studypur.quizx.ui.state.AppMessage
+import com.studypur.quizx.creator.components.GroupedCategoryPicker
+import com.studypur.quizx.creator.components.RichTextDisplay
 import java.util.UUID
 import kotlinx.coroutines.launch
 
@@ -93,6 +95,7 @@ fun ManualAddTab(
     viewModel: AddQuestionViewModel
 ) {
     val vmState by viewModel.state.collectAsState()
+    var questionType by remember { mutableStateOf("MULTIPLE_CHOICE") }
     var questionText by remember { mutableStateOf("") }
     var optionA by remember { mutableStateOf("") }
     var optionB by remember { mutableStateOf("") }
@@ -100,8 +103,20 @@ fun ManualAddTab(
     var optionD by remember { mutableStateOf("") }
     var correctAnswer by remember { mutableStateOf("A") }
     var explanation by remember { mutableStateOf("") }
+
+    // For Match Type
+    var matchPairs by remember { mutableStateOf(mutableMapOf<String, String>()) }
+    var newMatchLeft by remember { mutableStateOf("") }
+    var newMatchRight by remember { mutableStateOf("") }
+
+    // For Statements
+    var statements by remember { mutableStateOf(listOf<String>()) }
+    var newStatement by remember { mutableStateOf("") }
+
     val isSaving = vmState.isSaving
     var topic by remember { mutableStateOf("") }
+
+    val questionTypes = listOf("MULTIPLE_CHOICE", "COLUMN_MATCH", "STATEMENT", "TRUE_FALSE")
 
     val scrollState = rememberScrollState()
 
@@ -117,21 +132,96 @@ fun ManualAddTab(
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                OutlinedTextField(value = questionText, onValueChange = { questionText = it }, label = { Text("Question Text") }, modifier = Modifier.fillMaxWidth())
+                GroupedCategoryPicker(
+                    selectedCategory = questionType,
+                    onCategoryChanged = {
+                        questionType = it
+                        if (it == "TRUE_FALSE") {
+                            optionA = "True"
+                            optionB = "False"
+                            optionC = ""
+                            optionD = ""
+                        }
+                    },
+                    categories = questionTypes,
+                    label = "Question Type"
+                )
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = optionA, onValueChange = { optionA = it }, label = { Text("Option A") }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = optionB, onValueChange = { optionB = it }, label = { Text("Option B") }, modifier = Modifier.weight(1f))
+                OutlinedTextField(value = questionText, onValueChange = { questionText = it }, label = { Text("Question Text (Supports **bold**, [img=url], \$\$math\$\$)") }, modifier = Modifier.fillMaxWidth())
+                if (questionText.isNotBlank()) {
+                    Text("Preview:", style = MaterialTheme.typography.labelSmall)
+                    RichTextDisplay(text = questionText)
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = optionC, onValueChange = { optionC = it }, label = { Text("Option C") }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = optionD, onValueChange = { optionD = it }, label = { Text("Option D") }, modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                when (questionType) {
+                    "COLUMN_MATCH" -> {
+                        Text("Match Pairs:", style = MaterialTheme.typography.titleSmall)
+                        matchPairs.forEach { (k, v) ->
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("$k -> $v", modifier = Modifier.weight(1f))
+                                IconButton(onClick = {
+                                    matchPairs = matchPairs.toMutableMap().apply { remove(k) }
+                                }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Remove")
+                                }
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(value = newMatchLeft, onValueChange = { newMatchLeft = it }, label = { Text("Column A") }, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = newMatchRight, onValueChange = { newMatchRight = it }, label = { Text("Column B") }, modifier = Modifier.weight(1f))
+                            IconButton(onClick = {
+                                if (newMatchLeft.isNotBlank() && newMatchRight.isNotBlank()) {
+                                    matchPairs = matchPairs.toMutableMap().apply { put(newMatchLeft, newMatchRight) }
+                                    newMatchLeft = ""
+                                    newMatchRight = ""
+                                }
+                            }) { Icon(Icons.Default.Add, contentDescription = "Add") }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                    "STATEMENT" -> {
+                        Text("Statements:", style = MaterialTheme.typography.titleSmall)
+                        statements.forEachIndexed { i, s ->
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("${i+1}. $s", modifier = Modifier.weight(1f))
+                                IconButton(onClick = {
+                                    statements = statements.toMutableList().apply { removeAt(i) }
+                                }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Remove")
+                                }
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(value = newStatement, onValueChange = { newStatement = it }, label = { Text("New Statement") }, modifier = Modifier.weight(1f))
+                            IconButton(onClick = {
+                                if (newStatement.isNotBlank()) {
+                                    statements = statements.toMutableList().apply { add(newStatement) }
+                                    newStatement = ""
+                                }
+                            }) { Icon(Icons.Default.Add, contentDescription = "Add") }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                }
+
+                if (questionType == "MULTIPLE_CHOICE" || questionType == "TRUE_FALSE") {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = optionA, onValueChange = { optionA = it }, label = { Text("Option A") }, modifier = Modifier.weight(1f), readOnly = questionType == "TRUE_FALSE")
+                        OutlinedTextField(value = optionB, onValueChange = { optionB = it }, label = { Text("Option B") }, modifier = Modifier.weight(1f), readOnly = questionType == "TRUE_FALSE")
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    if (questionType == "MULTIPLE_CHOICE") {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = optionC, onValueChange = { optionC = it }, label = { Text("Option C") }, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = optionD, onValueChange = { optionD = it }, label = { Text("Option D") }, modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(value = correctAnswer, onValueChange = { correctAnswer = it }, label = { Text("Correct Answer (A/B/C/D)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = correctAnswer, onValueChange = { correctAnswer = it }, label = { Text("Correct Answer ${if (questionType == "MULTIPLE_CHOICE" || questionType == "TRUE_FALSE") "(A/B/C/D)" else ""}") }, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(value = explanation, onValueChange = { explanation = it }, label = { Text("Explanation (Optional)") }, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(12.dp))
@@ -152,13 +242,17 @@ fun ManualAddTab(
                     optionB = optionB,
                     optionC = optionC,
                     optionD = optionD,
-                    topic = topic
+                    topic = topic,
+                    type = questionType,
+                    matchPairs = matchPairs,
+                    statements = statements
                 )
                 val privateQ = QuestionPrivate(
                     questionId = questionId,
                     testId = testId,
                     correctAnswer = correctAnswer.uppercase(),
-                    explanation = explanation
+                    explanation = explanation,
+                    type = questionType
                 )
 
                 viewModel.saveOne(

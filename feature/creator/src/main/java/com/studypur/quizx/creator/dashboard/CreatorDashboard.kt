@@ -23,6 +23,7 @@ fun CreatorDashboard(
     onReviewReportsClick: () -> Unit = {},
     onReviewCommentReportsClick: () -> Unit = {},
     onAnalyticsClick: () -> Unit = {},
+    onSeriesBuilderClick: () -> Unit,
     viewModel: CreatorDashboardViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -97,6 +98,10 @@ fun CreatorDashboard(
 
         Button(onClick = onManageBatchesClick) {
             Text("Manage Batches & Quizzes")
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(onClick = onSeriesBuilderClick) {
+            Text("Test Series Builder")
         }
         Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = onMyEarningsClick) {

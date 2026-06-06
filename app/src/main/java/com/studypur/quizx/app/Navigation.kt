@@ -420,7 +420,8 @@ fun Navigation(
                     onMyEarningsClick = { navController.navigate("my_earnings") },
                     onReviewReportsClick = { navController.navigate("review_reports") },
                     onReviewCommentReportsClick = { navController.navigate("review_comment_reports") },
-                    onAnalyticsClick = { navController.navigate("creator_analytics") }
+                    onAnalyticsClick = { navController.navigate("creator_analytics") },
+                    onSeriesBuilderClick = { navController.navigate("create_series") }
                 )
             } else {
                 LaunchedEffect(Unit) {

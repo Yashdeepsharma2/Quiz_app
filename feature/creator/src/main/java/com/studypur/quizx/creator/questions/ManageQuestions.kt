@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.studypur.quizx.ui.state.AppMessage
+import com.studypur.quizx.creator.components.RichTextDisplay
 import com.studypur.quizx.ui.state.EmptyState
 import com.studypur.quizx.ui.state.ErrorState
 import com.studypur.quizx.ui.state.LoadingState
@@ -77,15 +78,32 @@ fun ManageQuestions(
                         )
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = q.questionText,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
+                            RichTextDisplay(text = q.questionText)
                             Spacer(Modifier.height(8.dp))
-                            if (q.optionA.isNotBlank()) Text("A. ${q.optionA}")
-                            if (q.optionB.isNotBlank()) Text("B. ${q.optionB}")
-                            if (q.optionC.isNotBlank()) Text("C. ${q.optionC}")
-                            if (q.optionD.isNotBlank()) Text("D. ${q.optionD}")
+
+                            when (q.type) {
+                                "COLUMN_MATCH" -> {
+                                    q.matchPairs.forEach { (k, v) ->
+                                        Text("• $k -> $v", style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                                "STATEMENT" -> {
+                                    q.statements.forEachIndexed { i, s ->
+                                        Text("${i + 1}. $s", style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    if (q.optionA.isNotBlank()) Text("A. ${q.optionA}")
+                                    if (q.optionB.isNotBlank()) Text("B. ${q.optionB}")
+                                    if (q.optionC.isNotBlank()) Text("C. ${q.optionC}")
+                                    if (q.optionD.isNotBlank()) Text("D. ${q.optionD}")
+                                }
+                                else -> { // MULTIPLE_CHOICE or TRUE_FALSE
+                                    if (q.optionA.isNotBlank()) Text("A. ${q.optionA}")
+                                    if (q.optionB.isNotBlank()) Text("B. ${q.optionB}")
+                                    if (q.optionC.isNotBlank()) Text("C. ${q.optionC}")
+                                    if (q.optionD.isNotBlank()) Text("D. ${q.optionD}")
+                                }
+                            }
 
                             Spacer(Modifier.height(4.dp))
                             Row(
