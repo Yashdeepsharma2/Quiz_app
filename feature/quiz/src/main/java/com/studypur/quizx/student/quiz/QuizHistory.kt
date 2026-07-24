@@ -14,9 +14,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,8 +52,10 @@ import com.studypur.quizx.ui.state.LoadingState
  * - Errors flow through the same state object so we can use the shared
  *   `ErrorState` composable.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuizHistory(
+    onBackClick: () -> Unit,
     onResultClick: (String) -> Unit,
     viewModel: QuizHistoryViewModel = hiltViewModel()
 ) {
@@ -55,14 +64,19 @@ fun QuizHistory(
     LaunchedEffect(userId) { viewModel.load(userId) }
     val state by viewModel.state.collectAsState()
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Text(
-            "My Quiz History",
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(16.dp)
-        )
-
-        Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("My Quiz History") },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when {
                 state.isLoading -> LoadingState()
                 state.error != null -> ErrorState(
