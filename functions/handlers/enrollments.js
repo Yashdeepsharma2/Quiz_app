@@ -54,6 +54,18 @@ async function enrollFreeBatch(userId, data) {
             batchId,
             createdAt: admin.firestore.FieldValue.serverTimestamp()
         });
+
+        const studentNotifRef = db.collection("userNotifications").doc();
+        tx.set(studentNotifRef, {
+            notificationId: studentNotifRef.id,
+            userId,
+            title: "Batch Unlocked",
+            message: `You have successfully enrolled in batch ${batchId}. Content unlocked.`,
+            type: "PAYMENT",
+            isRead: false,
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+
         return { success: true, enrollmentId };
     });
 }
