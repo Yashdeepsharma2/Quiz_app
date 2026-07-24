@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -58,6 +59,7 @@ import com.studypur.quizx.ui.state.LoadingState
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TasksScreen(
+    onBackClick: () -> Unit,
     viewModel: TasksViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -70,7 +72,16 @@ fun TasksScreen(
     var deleting by remember { mutableStateOf<Task?>(null) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("To-Do Tasks") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("To-Do Tasks") },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = { creatingNew = true }) {
                 Icon(Icons.Default.Add, contentDescription = "Add Task")

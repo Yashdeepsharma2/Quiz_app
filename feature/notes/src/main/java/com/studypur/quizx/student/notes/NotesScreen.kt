@@ -23,9 +23,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,8 +46,10 @@ import com.studypur.quizx.ui.state.EmptyState
 import com.studypur.quizx.ui.state.ErrorState
 import com.studypur.quizx.ui.state.LoadingState
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotesScreen(
+    onBackClick: () -> Unit,
     viewModel: NotesViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -57,6 +62,16 @@ fun NotesScreen(
     var deleting by remember { mutableStateOf<Note?>(null) }
 
     Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("My Notes") },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = { creatingNew = true }) {
                 Icon(Icons.Default.Add, contentDescription = "Add note")

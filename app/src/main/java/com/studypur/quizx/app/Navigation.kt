@@ -666,16 +666,23 @@ fun Navigation(
             AnalysisScreen(attemptId = attemptId)
         }
         composable("quiz_history") {
-            QuizHistory(onResultClick = { attemptId -> navController.navigate("quiz_result/$attemptId") })
+            QuizHistory(
+                onBackClick = { navController.popBackStack() },
+                onResultClick = { attemptId -> navController.navigate("quiz_result/$attemptId") }
+            )
         }
         composable("bookmarks") {
             com.studypur.quizx.student.bookmarks.BookmarksScreen()
         }
         composable("notes") {
-            com.studypur.quizx.student.notes.NotesScreen()
+            com.studypur.quizx.student.notes.NotesScreen(
+                onBackClick = { navController.popBackStack() }
+            )
         }
         composable("tasks") {
-            com.studypur.quizx.student.tasks.TasksScreen()
+            com.studypur.quizx.student.tasks.TasksScreen(
+                onBackClick = { navController.popBackStack() }
+            )
         }
         composable("favourite_categories") {
             com.studypur.quizx.student.profile.FavouriteCategoriesScreen(
