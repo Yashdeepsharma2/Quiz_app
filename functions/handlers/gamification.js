@@ -85,6 +85,17 @@ async function claimReferralBonus(callerId, data) {
             });
         }
 
+        const callerNotifRef = db.collection("userNotifications").doc();
+        tx.set(callerNotifRef, {
+            notificationId: callerNotifRef.id,
+            userId: callerId,
+            title: "Referral Bonus",
+            message: `You successfully used a referral code. ${REFERRAL_REWARD} coins added!`,
+            type: "EARNING",
+            isRead: false,
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+
         // Referrer: +50 coins, create gamification doc if missing.
         if (refDoc.exists) {
             tx.update(referrerGamiRef, {
@@ -100,6 +111,17 @@ async function claimReferralBonus(callerId, data) {
                 badges: []
             });
         }
+
+        const referrerNotifRef = db.collection("userNotifications").doc();
+        tx.set(referrerNotifRef, {
+            notificationId: referrerNotifRef.id,
+            userId: referrerId,
+            title: "Referral Bonus",
+            message: `Someone used your referral code! ${REFERRAL_REWARD} coins added!`,
+            type: "EARNING",
+            isRead: false,
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
 
         return { success: true, reward: REFERRAL_REWARD };
     });

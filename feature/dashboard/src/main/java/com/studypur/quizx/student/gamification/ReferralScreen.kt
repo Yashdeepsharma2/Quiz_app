@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import android.content.ClipboardManager
+import android.content.ClipData
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -114,6 +117,17 @@ fun ReferralScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Button(onClick = {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val clip = ClipData.newPlainText("Referral Code", referralCode)
+                            clipboard.setPrimaryClip(clip)
+                            showMessage("Copied to clipboard!")
+                        }) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy")
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Copy")
+                        }
+
                         Button(onClick = {
                             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
