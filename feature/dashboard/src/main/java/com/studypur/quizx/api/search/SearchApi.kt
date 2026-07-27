@@ -300,6 +300,36 @@ object SearchApi {
         }
     }
 
+    suspend fun getFollowersCount(creatorId: String): Int {
+        if (creatorId.isBlank()) return 0
+        return try {
+            val snapshot = db.collection(CREATOR_FOLLOWS)
+                .whereEqualTo("creatorId", creatorId)
+                .count()
+                .get(com.google.firebase.firestore.AggregateSource.SERVER)
+                .await()
+            snapshot.count.toInt()
+        } catch (e: Exception) {
+            Logger.e("SearchApi", "getFollowersCount failed", e)
+            0
+        }
+    }
+
+    suspend fun getFollowingCount(userId: String): Int {
+        if (userId.isBlank()) return 0
+        return try {
+            val snapshot = db.collection(CREATOR_FOLLOWS)
+                .whereEqualTo("userId", userId)
+                .count()
+                .get(com.google.firebase.firestore.AggregateSource.SERVER)
+                .await()
+            snapshot.count.toInt()
+        } catch (e: Exception) {
+            Logger.e("SearchApi", "getFollowingCount failed", e)
+            0
+        }
+    }
+
     suspend fun setCreatorFollow(userId: String, creatorId: String, follow: Boolean): Boolean {
         if (userId.isBlank() || creatorId.isBlank() || userId == creatorId) return false
         return try {
