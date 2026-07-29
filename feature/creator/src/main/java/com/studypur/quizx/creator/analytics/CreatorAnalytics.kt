@@ -14,6 +14,7 @@ data class CreatorAnalytics(
     val totalAttempts: Int = 0,
     val totalRevenue: Double = 0.0,
     val last30dRevenue: Double = 0.0,
+    val totalFollowers: Int = 0,
     val topTests: List<TopTest> = emptyList(),
     val revenueByDay: Map<String, Double> = emptyMap()
 )

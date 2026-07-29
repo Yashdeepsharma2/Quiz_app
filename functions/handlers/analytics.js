@@ -107,12 +107,16 @@ async function getCreatorAnalytics(userId, _data) {
         }
     }
 
+    const followersSnap = await db.collection("creatorFollows").where("creatorId", "==", userId).count().get();
+    const totalFollowers = followersSnap.data().count;
+
     return {
         totalBatches,
         totalTests,
         totalAttempts,
         totalRevenue,
         last30dRevenue,
+        totalFollowers,
         topTests,
         revenueByDay
     };

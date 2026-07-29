@@ -32,9 +32,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+import com.studypur.quizx.api.search.SearchApi
+
 data class CreatorProfileUiState(
     val isLoading: Boolean = true,
     val batches: List<Batch> = emptyList(),
+    val followerCount: Int = 0,
     val error: String? = null
 )
 
@@ -50,7 +53,8 @@ class CreatorProfileViewModel @Inject constructor(
             _state.update { it.copy(isLoading = true, error = null) }
             try {
                 val list = batchRepo.getBatchesCreatedBy(creatorId)
-                _state.update { it.copy(isLoading = false, batches = list) }
+                val followers = SearchApi.getFollowersCount(creatorId)
+                _state.update { it.copy(isLoading = false, batches = list, followerCount = followers) }
             } catch (e: Exception) {
                 _state.update { it.copy(isLoading = false, error = e.message ?: "Failed to load creator batches") }
             }
@@ -90,11 +94,18 @@ fun CreatorProfileScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "Creator's Batches",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                Column {
+                    Text(
+                        "Creator's Batches",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "${state.followerCount} Followers",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 CreatorFollowButton(creatorId = creatorId)
             }
             Divider()

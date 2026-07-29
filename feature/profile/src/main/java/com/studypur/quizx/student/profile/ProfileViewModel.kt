@@ -38,7 +38,9 @@ data class ProfileUiState(
     val isEmailVerified: Boolean? = null,
     val isSendingVerification: Boolean = false,
     val verificationError: String? = null,
-    val verificationSentTick: Int = 0
+    val verificationSentTick: Int = 0,
+    val followerCount: Int = 0,
+    val followingCount: Int = 0
 )
 
 /**
@@ -82,12 +84,17 @@ class ProfileViewModel @Inject constructor(
                 val current = auth.currentUser
                 val verified = if (current?.email.isNullOrBlank()) null else current?.isEmailVerified
 
+                val followers = com.studypur.quizx.api.search.SearchApi.getFollowersCount(userId)
+                val following = com.studypur.quizx.api.search.SearchApi.getFollowingCount(userId)
+
                 _state.update {
                     it.copy(
                         isLoading = false,
                         user = user,
                         gamification = gami,
-                        isEmailVerified = verified
+                        isEmailVerified = verified,
+                        followerCount = followers,
+                        followingCount = following
                     )
                 }
             } catch (e: Exception) {

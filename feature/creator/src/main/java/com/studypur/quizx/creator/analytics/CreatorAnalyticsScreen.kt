@@ -82,6 +82,7 @@ class CreatorAnalyticsViewModel @Inject constructor(
                     totalAttempts = (raw["totalAttempts"] as? Number)?.toInt() ?: 0,
                     totalRevenue = (raw["totalRevenue"] as? Number)?.toDouble() ?: 0.0,
                     last30dRevenue = (raw["last30dRevenue"] as? Number)?.toDouble() ?: 0.0,
+                    totalFollowers = (raw["totalFollowers"] as? Number)?.toInt() ?: 0,
                     topTests = topTests,
                     revenueByDay = revenueByDay
                 )
@@ -139,6 +140,7 @@ private fun AnalyticsContent(a: CreatorAnalytics) {
                 StatCard(label = "Batches", value = a.totalBatches.toString(), modifier = Modifier.weight(1f))
                 StatCard(label = "Tests", value = a.totalTests.toString(), modifier = Modifier.weight(1f))
                 StatCard(label = "Attempts", value = a.totalAttempts.toString(), modifier = Modifier.weight(1f))
+                StatCard(label = "Followers", value = a.totalFollowers.toString(), modifier = Modifier.weight(1f))
             }
         }
         item {
