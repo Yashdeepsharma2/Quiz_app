@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.studypur.quizx.ui.state.AppMessage
 import com.studypur.quizx.creator.components.RichTextDisplay
+import com.studypur.quizx.creator.components.QuestionBuilderForm
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.studypur.quizx.ui.state.EmptyState
 import com.studypur.quizx.ui.state.ErrorState
 import com.studypur.quizx.ui.state.LoadingState
@@ -362,93 +365,43 @@ fun EditQuestionDialog(
     onDismiss: () -> Unit,
     onSave: (Question, QuestionPrivate?) -> Unit
 ) {
-    var text by remember { mutableStateOf(question.questionText) }
-    var optA by remember { mutableStateOf(question.optionA) }
-    var optB by remember { mutableStateOf(question.optionB) }
-    var optC by remember { mutableStateOf(question.optionC) }
-    var optD by remember { mutableStateOf(question.optionD) }
-    var section by remember { mutableStateOf(question.section) }
-    var type by remember { mutableStateOf(question.type) }
-
-    var correctAnswer by remember { mutableStateOf(privateQuestion?.correctAnswer ?: "") }
-    var explanation by remember { mutableStateOf(privateQuestion?.explanation ?: "") }
-
-    val scrollState = rememberScrollState()
-
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit Question") },
-        text = {
-            Column(modifier = Modifier.verticalScroll(scrollState).fillMaxWidth()) {
-                OutlinedTextField(
-                    value = section,
-                    onValueChange = { section = it },
-                    label = { Text("Section") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = type,
-                    onValueChange = { type = it },
-                    label = { Text("Type (MULTIPLE_CHOICE, TRUE_FALSE, etc.)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("Question Text") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 3
-                )
-                Spacer(Modifier.height(8.dp))
-
-                if (type == "MULTIPLE_CHOICE" || type == "TRUE_FALSE" || type == "STATEMENT") {
-                    OutlinedTextField(value = optA, onValueChange = { optA = it }, label = { Text("Option A") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = optB, onValueChange = { optB = it }, label = { Text("Option B") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = optC, onValueChange = { optC = it }, label = { Text("Option C") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = optD, onValueChange = { optD = it }, label = { Text("Option D") }, modifier = Modifier.fillMaxWidth())
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Top app bar for the edit screen
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Edit Question", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    }
                 }
-
-                Spacer(Modifier.height(16.dp))
-                Text("Answer Key", style = MaterialTheme.typography.titleSmall)
-                OutlinedTextField(
-                    value = correctAnswer,
-                    onValueChange = { correctAnswer = it },
-                    label = { Text("Correct Answer (A, B, C, D)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = explanation,
-                    onValueChange = { explanation = it },
-                    label = { Text("Explanation") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
-                )
+                
+                Box(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                    QuestionBuilderForm(
+                        initialPublic = question,
+                        initialPrivate = privateQuestion,
+                        isSaving = false, // VM handles the loading state via workingOn, so we keep this false to avoid blocking the dialog immediately
+                        isEnhancing = false, // Edit screen does not have VM connected for enhancing yet, but form supports it
+                        onSave = { updatedPublic, updatedPrivate ->
+                            onSave(updatedPublic, updatedPrivate)
+                        },
+                        onCancel = onDismiss,
+                        onEnhanceExplanation = { _, _, _, _ ->
+                            // Optional: Connect to ViewModel if we want AI enhance in Edit
+                        }
+                    )
+                }
             }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val updatedPublic = question.copy(
-                    questionText = text,
-                    optionA = optA,
-                    optionB = optB,
-                    optionC = optC,
-                    optionD = optD,
-                    section = section,
-                    type = type
-                )
-                val updatedPrivate = privateQuestion?.copy(
-                    correctAnswer = correctAnswer,
-                    explanation = explanation,
-                    section = section,
-                    type = type
-                )
-                onSave(updatedPublic, updatedPrivate)
-            }) { Text("Save") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    }
 }

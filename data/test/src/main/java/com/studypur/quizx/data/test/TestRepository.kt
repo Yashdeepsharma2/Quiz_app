@@ -5,6 +5,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.studypur.quizx.common.DbHelper
 import com.studypur.quizx.creator.quiz.TestModel
+import com.studypur.quizx.data.series.SeriesRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.tasks.await
@@ -34,6 +35,7 @@ interface TestRepository {
     suspend fun deleteTestWithQuestions(testId: String)
 
     suspend fun updateTestPinnedStatus(testId: String, isPinned: Boolean)
+    suspend fun updateTestDemoStatus(testId: String, isDemo: Boolean)
     suspend fun bulkDeleteTests(testIds: List<String>)
 
     /**
@@ -41,13 +43,43 @@ interface TestRepository {
      * IDs and the caller's userId. Returns the new testId. The clone
      * starts with `attemptCount = 0` so the original's popularity isn't
      * inherited.
+     *
+     * @param customTitle optional override for the cloned test's title;
+     *        defaults to `"<original> (Copy)"` when null.
      */
-    suspend fun duplicateTest(sourceTestId: String, callerUserId: String): String
+    suspend fun duplicateTest(
+        sourceTestId: String,
+        callerUserId: String,
+        customTitle: String? = null
+    ): String
+
+    /**
+     * Clones a test into a different batch. The clone gets a new testId
+     * with `batchId` overridden to [targetBatchId]. Questions are deep-
+     * copied. Returns the new testId.
+     */
+    suspend fun duplicateTestToBatch(
+        sourceTestId: String,
+        targetBatchId: String,
+        callerUserId: String
+    ): String
+
+    /**
+     * Clones a test and appends the new clone to an existing series.
+     * Combines [duplicateTest] + [SeriesRepository.addTestToSeries].
+     * Returns the new testId.
+     */
+    suspend fun cloneTestToSeries(
+        sourceTestId: String,
+        seriesId: String,
+        callerUserId: String
+    ): String
 }
 
 @Singleton
 class TestRepositoryImpl @Inject constructor(
-    private val firestore: FirebaseFirestore
+    private val firestore: FirebaseFirestore,
+    private val seriesRepository: SeriesRepository
 ) : TestRepository {
 
     override suspend fun getTest(testId: String): TestModel? {
@@ -141,10 +173,14 @@ class TestRepositoryImpl @Inject constructor(
         firestore.collection(DbHelper.Collection.TESTS).document(testId).delete().await()
     }
 
-    override suspend fun duplicateTest(sourceTestId: String, callerUserId: String): String {
+    override suspend fun duplicateTest(
+        sourceTestId: String,
+        callerUserId: String,
+        customTitle: String?
+    ): String {
         val src = getTest(sourceTestId) ?: error("Source test not found")
         val newTestId = java.util.UUID.randomUUID().toString()
-        val newTitle = "${src.title} (Copy)"
+        val newTitle = customTitle ?: "${src.title} (Copy)"
         val cloned = src.copy(
             testId = newTestId,
             title = newTitle,
@@ -154,8 +190,49 @@ class TestRepositoryImpl @Inject constructor(
             attemptCount = 0,
             title_lowercase = newTitle.lowercase()
         )
+        upsertTest(cloned)
+        cloneQuestions(sourceTestId, newTestId)
+        return newTestId
+    }
 
-        // Pull all questions for the source.
+    override suspend fun duplicateTestToBatch(
+        sourceTestId: String,
+        targetBatchId: String,
+        callerUserId: String
+    ): String {
+        val src = getTest(sourceTestId) ?: error("Source test not found")
+        val newTestId = java.util.UUID.randomUUID().toString()
+        val newTitle = src.title
+        val cloned = src.copy(
+            testId = newTestId,
+            title = newTitle,
+            batchId = targetBatchId,
+            createdBy = callerUserId,
+            createdAt = null,
+            attemptCount = 0,
+            title_lowercase = newTitle.lowercase()
+        )
+        upsertTest(cloned)
+        cloneQuestions(sourceTestId, newTestId)
+        return newTestId
+    }
+
+    override suspend fun cloneTestToSeries(
+        sourceTestId: String,
+        seriesId: String,
+        callerUserId: String
+    ): String {
+        val newTestId = duplicateTest(sourceTestId, callerUserId)
+        seriesRepository.addTestToSeries(seriesId, newTestId)
+        return newTestId
+    }
+
+    /**
+     * Deep-copies all public + private question docs from [sourceTestId]
+     * into [targetTestId] with fresh question IDs. Shared by duplicate,
+     * duplicateTestToBatch, and cloneTestToSeries.
+     */
+    private suspend fun cloneQuestions(sourceTestId: String, targetTestId: String) {
         val pubSnap = firestore.collection(DbHelper.Collection.QUESTIONS)
             .whereEqualTo(DbHelper.Field.TEST_ID, sourceTestId)
             .get().await()
@@ -171,18 +248,17 @@ class TestRepositoryImpl @Inject constructor(
 
         val cloneOps = pubByQid.keys.map { oldQid ->
             val newQid = java.util.UUID.randomUUID().toString()
-            val pub = pubByQid.getValue(oldQid).copy(questionId = newQid, testId = newTestId)
-            val priv = privByQid[oldQid]?.copy(questionId = newQid, testId = newTestId)
+            val pub = pubByQid.getValue(oldQid).copy(questionId = newQid, testId = targetTestId)
+            val priv = privByQid[oldQid]?.copy(questionId = newQid, testId = targetTestId)
                 ?: com.studypur.quizx.creator.questions.QuestionPrivate(
                     questionId = newQid,
-                    testId = newTestId
+                    testId = targetTestId
                 )
             Triple(newQid, pub, priv)
         }
 
-        // Write the new test first, then questions in chunks (each
-        // cloned question is 2 ops, so 225 questions = 450 ops max).
-        upsertTest(cloned)
+        // Each cloned question is 2 ops; cap at 225 to stay under
+        // Firestore's 500-op batch limit.
         cloneOps.chunked(225).forEach { chunk ->
             val batch = firestore.batch()
             chunk.forEach { (newQid, pub, priv) ->
@@ -191,12 +267,16 @@ class TestRepositoryImpl @Inject constructor(
             }
             batch.commit().await()
         }
-        return newTestId
     }
 
     override suspend fun updateTestPinnedStatus(testId: String, isPinned: Boolean) {
-        val testRef = firestore.collection("tests").document(testId)
+        val testRef = firestore.collection(DbHelper.Collection.TESTS).document(testId)
         testRef.update("isPinned", isPinned).await()
+    }
+
+    override suspend fun updateTestDemoStatus(testId: String, isDemo: Boolean) {
+        val testRef = firestore.collection(DbHelper.Collection.TESTS).document(testId)
+        testRef.update("isDemo", isDemo).await()
     }
 
     override suspend fun bulkDeleteTests(testIds: List<String>) {

@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.studypur.quizx.common.Logger
 import com.studypur.quizx.creator.questions.AIGenerator
 import com.studypur.quizx.creator.questions.ParsedQuestion
+import com.studypur.quizx.creator.series.SeriesModel
+import com.studypur.quizx.data.series.SeriesRepository
 import com.studypur.quizx.data.test.QuestionRepository
 import com.studypur.quizx.data.test.TestRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,6 +17,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Filter chips available on the ManageQuiz screen. */
+enum class QuizFilter { DEMO, PAID, PINNED }
+
 data class ManageQuizUiState(
     val isLoading: Boolean = true,
     val tests: List<TestModel> = emptyList(),
@@ -24,13 +29,16 @@ data class ManageQuizUiState(
     val searchQuery: String = "",
     val selectedTestIds: Set<String> = emptySet(),
     val isBulkDeleting: Boolean = false,
-    val sortOrder: String = "Newest" // "Newest", "A-Z", "Most Attempts"
+    val sortOrder: String = "Newest", // "Newest", "A-Z", "Most Attempts", "Least Attempts"
+    val activeFilters: Set<QuizFilter> = emptySet(),
+    val availableSeries: List<SeriesModel> = emptyList()
 )
 
 @HiltViewModel
 class ManageQuizViewModel @Inject constructor(
     private val repo: TestRepository,
-    private val questionRepo: QuestionRepository
+    private val questionRepo: QuestionRepository,
+    private val seriesRepo: SeriesRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ManageQuizUiState())
@@ -48,6 +56,18 @@ class ManageQuizViewModel @Inject constructor(
             } catch (e: Exception) {
                 Logger.e("ManageQuizVM", "load failed", e)
                 _state.update { it.copy(isLoading = false, error = e) }
+            }
+        }
+    }
+
+    /** Loads the creator's series list for the "Clone to Series" menu. */
+    fun loadSeries(userId: String) {
+        viewModelScope.launch {
+            try {
+                val series = seriesRepo.getSeriesCreatedBy(userId)
+                _state.update { it.copy(availableSeries = series) }
+            } catch (e: Exception) {
+                Logger.e("ManageQuizVM", "loadSeries failed", e)
             }
         }
     }
@@ -75,6 +95,24 @@ class ManageQuizViewModel @Inject constructor(
         }
     }
 
+    /** Selects all currently visible (filtered) test IDs. */
+    fun selectAll(visibleTestIds: List<String>) {
+        _state.update { it.copy(selectedTestIds = visibleTestIds.toSet()) }
+    }
+
+    /** Deselects all tests. */
+    fun deselectAll() {
+        _state.update { it.copy(selectedTestIds = emptySet()) }
+    }
+
+    fun toggleFilter(filter: QuizFilter) {
+        _state.update {
+            val current = it.activeFilters
+            val next = if (current.contains(filter)) current - filter else current + filter
+            it.copy(activeFilters = next)
+        }
+    }
+
     fun togglePin(testId: String, isPinned: Boolean) {
         viewModelScope.launch {
             try {
@@ -82,6 +120,17 @@ class ManageQuizViewModel @Inject constructor(
                 refresh()
             } catch (e: Exception) {
                 Logger.e("ManageQuizVM", "togglePin failed", e)
+            }
+        }
+    }
+
+    fun toggleDemo(testId: String, isDemo: Boolean) {
+        viewModelScope.launch {
+            try {
+                repo.updateTestDemoStatus(testId, isDemo)
+                refresh()
+            } catch (e: Exception) {
+                Logger.e("ManageQuizVM", "toggleDemo failed", e)
             }
         }
     }
@@ -112,11 +161,22 @@ class ManageQuizViewModel @Inject constructor(
         }
     }
 
-    /** Clones the test under a new id with the given creator. */
-    fun duplicate(sourceTestId: String, callerUserId: String) {
+    /**
+     * Clones the test under a new id with the given creator.
+     * @param customTitle optional override — defaults to "<original> (Copy)".
+     */
+    fun duplicate(sourceTestId: String, callerUserId: String, customTitle: String? = null) {
         runAction(sourceTestId) {
-            val newId = repo.duplicateTest(sourceTestId, callerUserId)
+            val newId = repo.duplicateTest(sourceTestId, callerUserId, customTitle)
             com.studypur.quizx.common.Analytics.quizDuplicated(sourceTestId, newId)
+        }
+    }
+
+    /** Clones a quiz and places the clone into the given series. */
+    fun cloneToSeries(sourceTestId: String, seriesId: String, callerUserId: String) {
+        runAction(sourceTestId) {
+            val newId = repo.cloneTestToSeries(sourceTestId, seriesId, callerUserId)
+            com.studypur.quizx.common.Analytics.quizClonedToSeries(sourceTestId, newId, seriesId)
         }
     }
 

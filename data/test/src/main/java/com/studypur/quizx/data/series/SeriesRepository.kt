@@ -13,6 +13,9 @@ interface SeriesRepository {
     suspend fun getSeriesCreatedBy(userId: String): List<SeriesModel>
     suspend fun upsertSeries(series: SeriesModel)
     suspend fun deleteSeries(seriesId: String)
+
+    /** Atomically appends [testId] to the series' `testIds` array. */
+    suspend fun addTestToSeries(seriesId: String, testId: String)
 }
 
 @Singleton
@@ -52,5 +55,11 @@ class SeriesRepositoryImpl @Inject constructor(
 
     override suspend fun deleteSeries(seriesId: String) {
         firestore.collection(DbHelper.Collection.SERIES).document(seriesId).delete().await()
+    }
+
+    override suspend fun addTestToSeries(seriesId: String, testId: String) {
+        firestore.collection(DbHelper.Collection.SERIES).document(seriesId)
+            .update("testIds", FieldValue.arrayUnion(testId))
+            .await()
     }
 }

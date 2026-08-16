@@ -24,7 +24,9 @@ data class Question(
     val topic: String = "",
     val type: String = "MULTIPLE_CHOICE",
     val matchPairs: Map<String, String> = emptyMap(),
-    val statements: List<String> = emptyList()
+    val statements: List<String> = emptyList(),
+    val section: String = "",
+    val orderIndex: Int = 0
 )
 
 /**
@@ -37,5 +39,7 @@ data class QuestionPrivate(
     val testId: String = "",
     val correctAnswer: String = "",
     val explanation: String = "",
-    val type: String = "MULTIPLE_CHOICE"
+    val type: String = "MULTIPLE_CHOICE",
+    val section: String = "",
+    val orderIndex: Int = 0
 )

@@ -17,6 +17,7 @@ import com.studypur.quizx.creator.components.GroupedCategoryPicker
 import com.studypur.quizx.creator.components.TargetExamTagPicker
 import com.studypur.quizx.ui.state.AppMessage
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateQuiz(
     batchId: String,
@@ -49,7 +50,8 @@ fun CreateQuiz(
     var isDemo by remember { mutableStateOf(false) }
     var selectedMedium by remember { mutableStateOf("English") }
     var selectedBaseLanguage by remember { mutableStateOf("English") }
-    var selectedBatchId by remember { mutableStateOf(batchId) }
+    // Multi-batch selection: start with the navigated-to batchId
+    var selectedBatchIds by remember { mutableStateOf(setOf(batchId)) }
     val isSaving = vmState.isSaving
 
     val stateCategories = listOf("Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Delhi", "Jammu and Kashmir", "National")
@@ -62,34 +64,36 @@ fun CreateQuiz(
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Multi-batch picker (chip-based)
         if (!vmState.isLoadingBatches && vmState.availableBatches.isNotEmpty()) {
-            var expandedBatch by remember { mutableStateOf(false) }
-            val selectedBatchTitle = vmState.availableBatches.find { it.batchId == selectedBatchId }?.title ?: "Select Target Batch"
-
-            Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = { expandedBatch = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(selectedBatchTitle)
-                }
-                DropdownMenu(
-                    expanded = expandedBatch,
-                    onDismissRequest = { expandedBatch = false },
-                    modifier = Modifier.fillMaxWidth(0.9f)
-                ) {
-                    vmState.availableBatches.forEach { batch ->
-                        DropdownMenuItem(
-                            text = { Text(batch.title) },
-                            onClick = {
-                                selectedBatchId = batch.batchId
-                                expandedBatch = false
+            Text(
+                "Place in Batches",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.align(Alignment.Start)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                vmState.availableBatches.forEach { batch ->
+                    FilterChip(
+                        selected = selectedBatchIds.contains(batch.batchId),
+                        onClick = {
+                            selectedBatchIds = if (selectedBatchIds.contains(batch.batchId)) {
+                                // Don't allow deselecting the last batch
+                                if (selectedBatchIds.size > 1) selectedBatchIds - batch.batchId
+                                else selectedBatchIds
+                            } else {
+                                selectedBatchIds + batch.batchId
                             }
-                        )
-                    }
+                        },
+                        label = { Text(batch.title) }
+                    )
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
         OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Test Title") }, modifier = Modifier.fillMaxWidth())
@@ -170,6 +174,15 @@ fun CreateQuiz(
             }
         }
 
+        if (selectedBatchIds.size > 1) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                "Quiz will be placed in ${selectedBatchIds.size} batches (independent copies)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
         Button(
@@ -178,7 +191,7 @@ fun CreateQuiz(
                 viewModel.submit(
                     creatorId = currentUserId,
                     existingTestId = null,
-                    batchId = selectedBatchId,
+                    batchIds = selectedBatchIds.toList(),
                     title = title,
                     description = description,
                     stateField = state,
@@ -198,7 +211,7 @@ fun CreateQuiz(
                     onError = { e -> showMessage("Save failed: ${e.message ?: "unknown error"}") }
                 )
             },
-            enabled = !isSaving && title.isNotBlank() && durationStr.isNotBlank() && (!isPaid || priceStr.isNotBlank()),
+            enabled = !isSaving && title.isNotBlank() && durationStr.isNotBlank() && selectedBatchIds.isNotEmpty() && (!isPaid || priceStr.isNotBlank()),
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(if (isSaving) "Saving..." else "Create Test")

@@ -43,6 +43,7 @@ object Analytics {
         const val NOTE_CREATE = "note_create"
         const val NOTE_DELETE = "note_delete"
         const val QUIZ_DUPLICATED = "quiz_duplicated"
+        const val QUIZ_CLONED_TO_SERIES = "quiz_cloned_to_series"
         const val QUIZ_DELETED = "quiz_deleted"
     }
 
@@ -217,6 +218,12 @@ object Analytics {
         Event.QUIZ_DUPLICATED,
         "source_test_id" to sourceTestId,
         "new_test_id" to newTestId
+    )
+    fun quizClonedToSeries(sourceTestId: String, newTestId: String, seriesId: String) = log(
+        Event.QUIZ_CLONED_TO_SERIES,
+        "source_test_id" to sourceTestId,
+        "new_test_id" to newTestId,
+        "series_id" to seriesId
     )
     fun quizDeleted(testId: String) = log(Event.QUIZ_DELETED, Param.ITEM_ID to testId)
 

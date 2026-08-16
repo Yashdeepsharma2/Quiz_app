@@ -71,7 +71,7 @@ fun EditQuiz(
                     saveVm.submit(
                         creatorId = userId,
                         existingTestId = testId,
-                        batchId = test.batchId,
+                        batchIds = listOf(test.batchId),
                         title = title,
                         description = desc,
                         stateField = st,

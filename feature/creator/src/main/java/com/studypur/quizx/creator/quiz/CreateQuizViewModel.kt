@@ -49,10 +49,17 @@ class CreateQuizViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Creates a quiz and optionally places copies in additional batches.
+     *
+     * @param batchIds list of batch IDs to place the quiz in. The first
+     *        batch gets the primary quiz; additional batches get independent
+     *        clones via [TestRepository.duplicateTestToBatch].
+     */
     fun submit(
         creatorId: String,
         existingTestId: String?,
-        batchId: String,
+        batchIds: List<String>,
         title: String,
         description: String,
         stateField: String,
@@ -78,6 +85,12 @@ class CreateQuizViewModel @Inject constructor(
             return
         }
 
+        val primaryBatchId = batchIds.firstOrNull()
+        if (primaryBatchId.isNullOrBlank()) {
+            onError(IllegalArgumentException("At least one batch must be selected"))
+            return
+        }
+
         _state.update { it.copy(isSaving = true) }
         val testId = existingTestId ?: UUID.randomUUID().toString()
         val keywords = (title.lowercase().split(Regex("\\W+")) +
@@ -88,7 +101,7 @@ class CreateQuizViewModel @Inject constructor(
             testId = testId,
             title = title,
             description = description,
-            batchId = batchId,
+            batchId = primaryBatchId,
             state = stateField,
             examName = examName,
             duration = duration,
@@ -111,6 +124,13 @@ class CreateQuizViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 tests.upsertTest(test)
+
+                // Clone to additional batches (if any)
+                val extraBatchIds = batchIds.drop(1)
+                for (extraBatchId in extraBatchIds) {
+                    tests.duplicateTestToBatch(testId, extraBatchId, creatorId)
+                }
+
                 onSaved()
             } catch (e: Exception) {
                 Logger.e("CreateQuizVM", "submit failed", e)
