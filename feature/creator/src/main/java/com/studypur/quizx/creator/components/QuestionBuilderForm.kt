@@ -18,6 +18,7 @@ import java.util.UUID
 
 @Composable
 fun QuestionBuilderForm(
+    testId: String,
     initialPublic: Question? = null,
     initialPrivate: QuestionPrivate? = null,
     isSaving: Boolean,
@@ -139,6 +140,7 @@ fun QuestionBuilderForm(
                 OutlinedTextField(value = questionText, onValueChange = { questionText = it }, label = { Text("Question Text (Supports **bold**, [img=url], \$\$math\$\$)") }, modifier = Modifier.fillMaxWidth())
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = imageUrl, onValueChange = { imageUrl = it }, label = { Text("Question Image URL (Optional)") }, modifier = Modifier.weight(1f))
+                    ImageUploadButton(testId = testId, onImageUploaded = { imageUrl = it })
                     if (imageUrl.isNotBlank()) {
                         IconButton(onClick = { imageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear Image") }
                     }
@@ -202,6 +204,7 @@ fun QuestionBuilderForm(
                             OutlinedTextField(value = optionA, onValueChange = { optionA = it }, label = { Text("Option A") }, modifier = Modifier.fillMaxWidth(), readOnly = questionType == "TRUE_FALSE")
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(value = optionAImageUrl, onValueChange = { optionAImageUrl = it }, label = { Text("Option A Image URL") }, modifier = Modifier.weight(1f))
+                                ImageUploadButton(testId = testId, onImageUploaded = { optionAImageUrl = it })
                                 if (optionAImageUrl.isNotBlank()) IconButton(onClick = { optionAImageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
                             }
                         }
@@ -209,6 +212,7 @@ fun QuestionBuilderForm(
                             OutlinedTextField(value = optionB, onValueChange = { optionB = it }, label = { Text("Option B") }, modifier = Modifier.fillMaxWidth(), readOnly = questionType == "TRUE_FALSE")
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(value = optionBImageUrl, onValueChange = { optionBImageUrl = it }, label = { Text("Option B Image URL") }, modifier = Modifier.weight(1f))
+                                ImageUploadButton(testId = testId, onImageUploaded = { optionBImageUrl = it })
                                 if (optionBImageUrl.isNotBlank()) IconButton(onClick = { optionBImageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
                             }
                         }
@@ -220,6 +224,7 @@ fun QuestionBuilderForm(
                                 OutlinedTextField(value = optionC, onValueChange = { optionC = it }, label = { Text("Option C") }, modifier = Modifier.fillMaxWidth())
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     OutlinedTextField(value = optionCImageUrl, onValueChange = { optionCImageUrl = it }, label = { Text("Option C Image URL") }, modifier = Modifier.weight(1f))
+                                    ImageUploadButton(testId = testId, onImageUploaded = { optionCImageUrl = it })
                                     if (optionCImageUrl.isNotBlank()) IconButton(onClick = { optionCImageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
                                 }
                             }
@@ -227,6 +232,7 @@ fun QuestionBuilderForm(
                                 OutlinedTextField(value = optionD, onValueChange = { optionD = it }, label = { Text("Option D") }, modifier = Modifier.fillMaxWidth())
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     OutlinedTextField(value = optionDImageUrl, onValueChange = { optionDImageUrl = it }, label = { Text("Option D Image URL") }, modifier = Modifier.weight(1f))
+                                    ImageUploadButton(testId = testId, onImageUploaded = { optionDImageUrl = it })
                                     if (optionDImageUrl.isNotBlank()) IconButton(onClick = { optionDImageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
                                 }
                             }

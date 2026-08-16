@@ -388,6 +388,7 @@ fun EditQuestionDialog(
                 
                 Box(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
                     QuestionBuilderForm(
+                        testId = question.testId,
                         initialPublic = question,
                         initialPrivate = privateQuestion,
                         isSaving = false, // VM handles the loading state via workingOn, so we keep this false to avoid blocking the dialog immediately

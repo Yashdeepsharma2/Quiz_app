@@ -98,6 +98,7 @@ fun ManualAddTab(
     val vmState by viewModel.state.collectAsState()
 
     QuestionBuilderForm(
+        testId = testId,
         initialPublic = null,
         initialPrivate = null,
         isSaving = vmState.isSaving,
