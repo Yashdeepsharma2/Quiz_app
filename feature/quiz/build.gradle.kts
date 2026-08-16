@@ -38,4 +38,7 @@ dependencies {
     // WorkManager for SyncManager — drains the cached
     // TestAttemptEntity rows when the network returns.
     implementation("androidx.work:work-runtime-ktx:2.9.0")
+    
+    // For AI Translation serialization
+    implementation("com.google.code.gson:gson:2.10.1")
 }

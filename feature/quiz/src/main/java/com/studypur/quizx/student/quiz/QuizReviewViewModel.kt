@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 /**
  * One row in the review screen — pairs the question with the server-issued
@@ -32,6 +33,7 @@ data class ReviewRow(
 
 data class QuizReviewUiState(
     val isLoading: Boolean = true,
+    val isTranslating: Boolean = false,
     val rows: List<ReviewRow> = emptyList(),
     val testTitle: String = "",
     val bookmarkedQuestionIds: Set<String> = emptySet(),
@@ -50,7 +52,12 @@ class QuizReviewViewModel @Inject constructor(
     private val _state = MutableStateFlow(QuizReviewUiState())
     val state: StateFlow<QuizReviewUiState> = _state.asStateFlow()
 
+    private var lastAttemptId: String? = null
+    private var lastUserId: String? = null
+
     fun load(attemptId: String, currentUserId: String?) {
+        lastAttemptId = attemptId
+        lastUserId = currentUserId
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
             try {
@@ -211,6 +218,67 @@ class QuizReviewViewModel @Inject constructor(
             } catch (e: Exception) {
                 Logger.e("QuizReviewVM", "submitReport failed", e)
                 onError(e)
+            }
+        }
+    }
+
+    fun translateReview(targetLanguage: String) {
+        if (targetLanguage == "English") {
+            val attemptId = lastAttemptId
+            if (attemptId != null) {
+                load(attemptId, lastUserId)
+            }
+            return
+        }
+
+        val currentRows = _state.value.rows
+        if (currentRows.isEmpty()) return
+
+        _state.update { it.copy(isTranslating = true) }
+        viewModelScope.launch {
+            try {
+                val gson = com.google.gson.Gson()
+                val translatedRows = mutableListOf<ReviewRow>()
+                
+                // Process in chunks to avoid overwhelming the LLM
+                for (chunk in currentRows.chunked(3)) {
+                    val jsonString = gson.toJson(chunk)
+                    val payloadList = gson.fromJson(jsonString, List::class.java)
+
+                    val payload = mapOf(
+                        "questionPayload" to payloadList,
+                        "targetLanguage" to targetLanguage
+                    )
+
+                    val result = com.google.firebase.functions.FirebaseFunctions.getInstance()
+                        .getHttpsCallable(com.studypur.quizx.config.FirebaseConfig.Function.TRANSLATE_QUESTION)
+                        .call(payload)
+                        .await()
+
+                    @Suppress("UNCHECKED_CAST")
+                    val data = result.data as? Map<String, Any?>
+                        ?: throw Exception("Empty response from AI translator")
+
+                    val rawText = (data["rawText"] as? String).orEmpty()
+                    if (rawText.isBlank()) throw Exception("AI returned no content.")
+
+                    val typeToken = object : com.google.gson.reflect.TypeToken<List<ReviewRow>>() {}.type
+                    val translatedChunk: List<ReviewRow> = gson.fromJson(rawText, typeToken)
+                    
+                    translatedRows.addAll(translatedChunk)
+                    
+                    _state.update { state -> 
+                        state.copy(
+                            rows = state.rows.map { existing -> 
+                                translatedChunk.find { t -> t.question.questionId == existing.question.questionId } ?: existing
+                            }
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                Logger.e("QuizReviewVM", "translateReview failed", e)
+            } finally {
+                _state.update { it.copy(isTranslating = false) }
             }
         }
     }

@@ -112,12 +112,32 @@ fun QuizReview(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(onClick = { reviewLanguage = "English" }) {
+                    Button(
+                        onClick = { 
+                            if (reviewLanguage != "English") {
+                                reviewLanguage = "English"
+                                viewModel.translateReview("English")
+                            }
+                        },
+                        enabled = !state.isTranslating
+                    ) {
                         Text("English")
                     }
-                    Button(onClick = { reviewLanguage = "Hindi" }) {
+                    Button(
+                        onClick = { 
+                            if (reviewLanguage != "Hindi") {
+                                reviewLanguage = "Hindi"
+                                viewModel.translateReview("Hindi")
+                            }
+                        },
+                        enabled = !state.isTranslating
+                    ) {
                         Text("Hindi")
                     }
+                }
+                if (state.isTranslating) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                 }
                 Text(
                     text = if (reviewLanguage == "Hindi") "रिव्यू सेक्शन" else "Review sections",
