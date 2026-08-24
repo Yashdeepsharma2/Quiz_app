@@ -62,4 +62,36 @@ class ViewSubjectsViewModel @Inject constructor(
             }
         }
     }
+
+    fun moveChapter(subjectId: String, chapterId: String, moveUp: Boolean) {
+        val chapters = _state.value.chaptersBySubject[subjectId]?.toMutableList() ?: return
+        val index = chapters.indexOfFirst { it.chapterId == chapterId }
+        if (index == -1) return
+
+        if (moveUp && index > 0) {
+            val prev = chapters[index - 1]
+            val currentOrder = chapters[index].orderIndex
+            chapters[index - 1] = chapters[index].copy(orderIndex = prev.orderIndex)
+            chapters[index] = prev.copy(orderIndex = currentOrder)
+        } else if (!moveUp && index < chapters.size - 1) {
+            val next = chapters[index + 1]
+            val currentOrder = chapters[index].orderIndex
+            chapters[index + 1] = chapters[index].copy(orderIndex = next.orderIndex)
+            chapters[index] = next.copy(orderIndex = currentOrder)
+        } else {
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                chapterRepo.updateChapterOrder(chapters)
+            } catch (e: Exception) {
+                Logger.e("ViewSubjectsVM", "updateChapterOrder failed", e)
+            }
+        }
+
+        val updatedMap = _state.value.chaptersBySubject.toMutableMap()
+        updatedMap[subjectId] = chapters.sortedBy { it.orderIndex }
+        _state.update { it.copy(chaptersBySubject = updatedMap) }
+    }
 }

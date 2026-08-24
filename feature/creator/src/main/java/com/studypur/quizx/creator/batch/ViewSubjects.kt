@@ -15,6 +15,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,7 +68,9 @@ fun ViewSubjects(
                             subject = subject,
                             chapters = state.chaptersBySubject[subject.subjectId].orEmpty(),
                             onAddChapterClick = onAddChapterClick,
-                            onManageContentClick = onManageContentClick
+                            onManageContentClick = onManageContentClick,
+                            onMoveChapterUp = { chapterId -> viewModel.moveChapter(subject.subjectId, chapterId, true) },
+                            onMoveChapterDown = { chapterId -> viewModel.moveChapter(subject.subjectId, chapterId, false) }
                         )
                     }
                 }
@@ -79,7 +84,9 @@ private fun SubjectCard(
     subject: Subject,
     chapters: List<Chapter>,
     onAddChapterClick: (String) -> Unit,
-    onManageContentClick: (String) -> Unit
+    onManageContentClick: (String) -> Unit,
+    onMoveChapterUp: (String) -> Unit,
+    onMoveChapterDown: (String) -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -94,15 +101,35 @@ private fun SubjectCard(
 
             if (chapters.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                chapters.forEach { chapter ->
+                chapters.forEachIndexed { index, chapter ->
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(text = "• ${chapter.name}")
-                        TextButton(onClick = { onManageContentClick(chapter.chapterId) }) {
-                            Text("Manage Content")
+                        Row {
+                            androidx.compose.material3.IconButton(
+                                onClick = { onMoveChapterUp(chapter.chapterId) },
+                                enabled = index > 0
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    androidx.compose.material.icons.Icons.Default.ArrowUpward,
+                                    contentDescription = "Move Up"
+                                )
+                            }
+                            androidx.compose.material3.IconButton(
+                                onClick = { onMoveChapterDown(chapter.chapterId) },
+                                enabled = index < chapters.size - 1
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    androidx.compose.material.icons.Icons.Default.ArrowDownward,
+                                    contentDescription = "Move Down"
+                                )
+                            }
+                            TextButton(onClick = { onManageContentClick(chapter.chapterId) }) {
+                                Text("Manage Content")
+                            }
                         }
                     }
                 }

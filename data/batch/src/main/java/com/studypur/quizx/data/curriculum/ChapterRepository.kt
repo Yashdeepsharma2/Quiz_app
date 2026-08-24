@@ -10,6 +10,7 @@ import kotlinx.coroutines.tasks.await
 interface ChapterRepository {
     suspend fun getChaptersForSubject(subjectId: String): List<Chapter>
     suspend fun addChapter(chapter: Chapter)
+    suspend fun updateChapterOrder(chapters: List<Chapter>)
 }
 
 @Singleton
@@ -29,5 +30,15 @@ class ChapterRepositoryImpl @Inject constructor(
             .document(chapter.chapterId)
             .set(chapter)
             .await()
+    }
+
+    override suspend fun updateChapterOrder(chapters: List<Chapter>) {
+        if (chapters.isEmpty()) return
+        val batch = firestore.batch()
+        chapters.forEach { chapter ->
+            val ref = firestore.collection(DbHelper.Collection.CHAPTERS).document(chapter.chapterId)
+            batch.update(ref, "orderIndex", chapter.orderIndex)
+        }
+        batch.commit().await()
     }
 }
