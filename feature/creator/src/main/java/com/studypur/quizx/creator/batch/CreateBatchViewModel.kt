@@ -65,7 +65,9 @@ class CreateBatchViewModel @Inject constructor(
             title_lowercase = title.lowercase(),
             examName_lowercase = examName.lowercase(),
             state_lowercase = stateField.lowercase(),
-            keywords = keywords
+            keywords = keywords,
+            folder = "",
+            orderIndex = 0
         )
 
         viewModelScope.launch {
