@@ -10,7 +10,9 @@ data class Coupon(
     val expiryDate: Long = 0L,
     val usageLimit: Int = 0,
     val usedCount: Int = 0,
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    val scope: String = "GLOBAL", // GLOBAL, BATCH, TEST
+    val targetId: String = ""
 )
 
 /**
@@ -53,11 +55,14 @@ object CouponMath {
         const val USAGE_LIMIT = "Coupon usage limit reached."
         const val MIN_AMOUNT_NOT_MET = "Minimum purchase amount not met."
         const val INVALID_DISCOUNT_TYPE = "Coupon has an unrecognised discount type."
+        const val INVALID_SCOPE = "Coupon is not valid for this item."
     }
 
     fun apply(
         coupon: Coupon,
         currentPrice: Double,
+        cartScope: String = "GLOBAL",
+        cartTargetId: String = "",
         now: Long = System.currentTimeMillis()
     ): Result {
         if (!coupon.isActive) {
@@ -71,6 +76,11 @@ object CouponMath {
         }
         if (currentPrice < coupon.minAmount) {
             return Result(false, Reason.MIN_AMOUNT_NOT_MET, currentPrice)
+        }
+        if (coupon.scope != "GLOBAL") {
+            if (coupon.scope != cartScope || coupon.targetId != cartTargetId) {
+                return Result(false, Reason.INVALID_SCOPE, currentPrice)
+            }
         }
 
         val discount = when (coupon.discountType) {

@@ -18,6 +18,7 @@ import kotlinx.coroutines.tasks.await
  */
 interface CouponRepository {
     suspend fun getAll(): List<Coupon>
+    suspend fun getActiveGlobalCoupons(): List<Coupon>
     suspend fun upsert(coupon: Coupon)
     suspend fun setActive(couponId: String, isActive: Boolean)
     suspend fun delete(couponId: String)
@@ -30,6 +31,14 @@ class CouponRepositoryImpl @Inject constructor(
 
     override suspend fun getAll(): List<Coupon> =
         firestore.collection(COLLECTION)
+            .get()
+            .await()
+            .toObjects(Coupon::class.java)
+
+    override suspend fun getActiveGlobalCoupons(): List<Coupon> =
+        firestore.collection(COLLECTION)
+            .whereEqualTo("isActive", true)
+            .whereEqualTo("scope", "GLOBAL")
             .get()
             .await()
             .toObjects(Coupon::class.java)

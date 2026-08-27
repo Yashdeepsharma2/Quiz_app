@@ -26,7 +26,7 @@ data class CouponResult(
  * server math owns that.
  */
 object ApplyCoupon {
-    suspend fun apply(code: String, currentPrice: Double): CouponResult {
+    suspend fun apply(code: String, currentPrice: Double, cartScope: String = "GLOBAL", cartTargetId: String = ""): CouponResult {
         val db = FirebaseFirestore.getInstance()
 
         return try {
@@ -46,7 +46,7 @@ object ApplyCoupon {
             // Discount math lives in `:data:payment#CouponMath` — pure
             // function so it has its own JVM unit test, and the server-side
             // `resolveDiscount` mirror keeps the same shape.
-            val math = CouponMath.apply(coupon, currentPrice)
+            val math = CouponMath.apply(coupon, currentPrice, cartScope, cartTargetId)
             if (math.valid) {
                 CouponResult(true, "Coupon applied successfully!", math.finalPrice, coupon)
             } else {

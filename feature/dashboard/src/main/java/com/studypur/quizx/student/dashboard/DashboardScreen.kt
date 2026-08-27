@@ -42,6 +42,7 @@ fun DashboardScreen(
     onProfileClick: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
     onLeaderboardClick: () -> Unit = {},
+    onOffersClick: () -> Unit = {},
     onCategoryClick: (String) -> Unit = {},
     onBatchClick: (String) -> Unit = {},
     onTestClick: (String) -> Unit = {},
@@ -140,6 +141,9 @@ fun DashboardScreen(
 
                 IconButton(onClick = ::triggerRefresh, enabled = !isRefreshing) {
                     Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.cd_refresh))
+                }
+                IconButton(onClick = onOffersClick) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.LocalOffer, contentDescription = "Offers", tint = MaterialTheme.colorScheme.primary)
                 }
                 IconButton(onClick = onLeaderboardClick) {
                     Icon(Icons.Filled.EmojiEvents, contentDescription = stringResource(R.string.cd_leaderboard), tint = Color(0xFFFFD700))

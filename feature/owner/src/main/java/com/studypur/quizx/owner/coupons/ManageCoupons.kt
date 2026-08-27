@@ -161,6 +161,9 @@ fun CreateCouponDialog(onDismiss: () -> Unit, onSaved: (Coupon) -> Unit) {
     var usageLimit by remember { mutableStateOf("") }
     var validityDays by remember { mutableStateOf("30") }
 
+    var scope by remember { mutableStateOf("GLOBAL") }
+    var targetId by remember { mutableStateOf("") }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Create New Coupon") },
@@ -183,6 +186,26 @@ fun CreateCouponDialog(onDismiss: () -> Unit, onSaved: (Coupon) -> Unit) {
                 OutlinedTextField(value = minAmount, onValueChange = { minAmount = it }, label = { Text("Min Order Amount (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 OutlinedTextField(value = usageLimit, onValueChange = { usageLimit = it }, label = { Text("Usage Limit (Total uses)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 OutlinedTextField(value = validityDays, onValueChange = { validityDays = it }, label = { Text("Validity (Days)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = scope == "GLOBAL", onClick = { scope = "GLOBAL" })
+                    Text("Global")
+                    Spacer(modifier = Modifier.width(8.dp))
+                    RadioButton(selected = scope == "BATCH", onClick = { scope = "BATCH" })
+                    Text("Batch")
+                    Spacer(modifier = Modifier.width(8.dp))
+                    RadioButton(selected = scope == "TEST", onClick = { scope = "TEST" })
+                    Text("Test")
+                }
+
+                if (scope != "GLOBAL") {
+                    OutlinedTextField(
+                        value = targetId,
+                        onValueChange = { targetId = it },
+                        label = { Text(if (scope == "BATCH") "Batch ID" else "Test ID") }
+                    )
+                }
             }
         },
         confirmButton = {
@@ -211,11 +234,13 @@ fun CreateCouponDialog(onDismiss: () -> Unit, onSaved: (Coupon) -> Unit) {
                         usageLimit = uLimit,
                         expiryDate = expiry,
                         usedCount = 0,
-                        isActive = true
+                        isActive = true,
+                        scope = scope,
+                        targetId = targetId
                     )
                     onSaved(newCoupon)
                 },
-                enabled = code.isNotBlank() && discountValue.isNotBlank()
+                enabled = code.isNotBlank() && discountValue.isNotBlank() && (scope == "GLOBAL" || targetId.isNotBlank())
             ) {
                 Text("Save")
             }

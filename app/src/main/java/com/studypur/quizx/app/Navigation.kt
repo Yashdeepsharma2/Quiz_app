@@ -334,6 +334,12 @@ fun Navigation(
             }
         }
 
+        composable("offers") {
+            com.studypur.quizx.student.offers.OffersScreen(
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
         composable("dashboard") {
             com.studypur.quizx.student.dashboard.StudentMainScreen(
                 onSearchClick = { navController.navigate("search_screen") },
@@ -341,6 +347,7 @@ fun Navigation(
                 onProfileClick = { navController.navigate("profile") },
                 onNotificationClick = { navController.navigate("notifications_list") },
                 onLeaderboardClick = { navController.navigate("leaderboard") },
+                onOffersClick = { navController.navigate("offers") },
                 onLinkEmailClick = { navController.navigate("link_email") },
                 onBecomeCreatorClick = { navController.navigate("creator_request") },
                 onAdminPanelClick = { navController.navigate("owner_dashboard") },
