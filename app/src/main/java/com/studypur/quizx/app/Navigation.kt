@@ -445,7 +445,8 @@ fun Navigation(
                     onCreateAnnouncementClick = { navController.navigate("create_announcement") },
                     onManageCouponsClick = { navController.navigate("manage_coupons") },
                     onManageUsersClick = { navController.navigate("manage_users") },
-                    onReportsClick = { navController.navigate("owner_reports") }
+                    onReportsClick = { navController.navigate("owner_reports") },
+                    onManageTargetExamPoolClick = { navController.navigate("manage_target_exam_pool") }
                 )
             } else {
                 LaunchedEffect(Unit) {
@@ -481,7 +482,15 @@ fun Navigation(
                 onAddQuestionClick = { testId -> navController.navigate("add_question/$testId") },
                 onHostLiveClick = { testId -> navController.navigate("live_create/$testId") },
                 onEditTestClick = { testId -> navController.navigate("edit_quiz/$testId") },
-                onManageQuestionsClick = { testId -> navController.navigate("manage_questions/$testId") }
+                onManageQuestionsClick = { testId -> navController.navigate("manage_questions/$testId") },
+                onManageAttemptsClick = { testId -> navController.navigate("manage_attempts/$testId") }
+            )
+        }
+        composable("manage_attempts/{testId}") { backStackEntry ->
+            val testId = backStackEntry.arguments?.getString("testId") ?: return@composable
+            com.studypur.quizx.creator.attempts.ManageAttemptsScreen(
+                testId = testId,
+                onBack = { navController.popBackStack() }
             )
         }
         composable("edit_quiz/{testId}") { backStackEntry ->
@@ -795,6 +804,11 @@ fun Navigation(
             com.studypur.quizx.live.LiveHostScreen(
                 sessionId = sessionId,
                 onClose = { navController.popBackStack(route = "creator_dashboard", inclusive = false) }
+            )
+        }
+        composable("manage_target_exam_pool") {
+            com.studypur.quizx.owner.pool.ManageTargetExamPoolScreen(
+                onBack = { navController.popBackStack() }
             )
         }
         composable("live_join") {

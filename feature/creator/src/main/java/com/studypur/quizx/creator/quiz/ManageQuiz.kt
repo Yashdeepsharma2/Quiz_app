@@ -58,6 +58,7 @@ fun ManageQuiz(
     onHostLiveClick: (String) -> Unit = {},
     onEditTestClick: (String) -> Unit = {},
     onManageQuestionsClick: (String) -> Unit = {},
+    onManageAttemptsClick: (String) -> Unit = {},
     viewModel: ManageQuizViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -227,6 +228,7 @@ fun ManageQuiz(
                             onAddQuestion = { onAddQuestionClick(test.testId) },
                             onManageQuestions = { onManageQuestionsClick(test.testId) },
                             onHostLive = { onHostLiveClick(test.testId) },
+                            onManageAttempts = { onManageAttemptsClick(test.testId) },
                             onEdit = { onEditTestClick(test.testId) },
                             onDuplicateRequest = {
                                 duplicateTitle = "${test.title} (Copy)"
@@ -331,6 +333,7 @@ private fun TestRow(
     onAddQuestion: () -> Unit,
     onManageQuestions: () -> Unit,
     onHostLive: () -> Unit,
+    onManageAttempts: () -> Unit,
     onEdit: () -> Unit,
     onDuplicateRequest: () -> Unit,
     onCloneToSeries: (String) -> Unit,
@@ -380,8 +383,13 @@ private fun TestRow(
                 OutlinedButton(onClick = onManageQuestions, modifier = Modifier.weight(1f)) { Text("Manage") }
             }
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(onClick = onHostLive, modifier = Modifier.fillMaxWidth()) {
-                Text("Host Live Quiz")
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onHostLive, modifier = Modifier.weight(1f)) {
+                    Text("Host Live")
+                }
+                OutlinedButton(onClick = onManageAttempts, modifier = Modifier.weight(1f)) {
+                    Text("Manage Attempts")
+                }
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

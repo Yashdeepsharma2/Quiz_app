@@ -20,7 +20,6 @@ fun StudentMainScreen(
     onProfileClick: () -> Unit,
     onNotificationClick: () -> Unit,
     onLeaderboardClick: () -> Unit,
-    onOffersClick: () -> Unit,
     onLinkEmailClick: () -> Unit,
     onBecomeCreatorClick: () -> Unit,
     onAdminPanelClick: () -> Unit,
@@ -70,7 +69,6 @@ fun StudentMainScreen(
                     onProfileClick = { selectedItem = 3 }, // Navigate to profile tab
                     onNotificationClick = onNotificationClick,
                     onLeaderboardClick = onLeaderboardClick,
-                        onOffersClick = onOffersClick,
                     onCategoryClick = onCategoryClick,
                     onBatchClick = onCourseClick,
                     onTestClick = onTestClick,

@@ -76,8 +76,7 @@ fun PaymentScreen(
             onClick = {
                 coroutineScope.launch {
                     isApplyingCoupon = true
-                    val cartScope = if (batchId.startsWith("test_")) "TEST" else "BATCH"
-                    val result = ApplyCoupon.apply(couponCode.trim(), initialPrice, cartScope, batchId)
+                    val result = ApplyCoupon.apply(couponCode.trim(), initialPrice)
                     val priceAfterCoupon = result.finalPrice
 
                     // Reapply coin discount if active

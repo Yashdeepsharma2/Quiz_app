@@ -22,7 +22,7 @@ const logger = require("firebase-functions/logger");
 // ---------------------------------------------------------------------------
 // resolveDiscount — coupon + coin-spend math, server-authoritative.
 // ---------------------------------------------------------------------------
-async function resolveDiscount({ userId, basePrice, couponCode, coinsToUse, cartScope = "GLOBAL", cartTargetId = "" }) {
+async function resolveDiscount({ userId, basePrice, couponCode, coinsToUse }) {
     let couponDiscount = 0;
     let appliedCouponId = null;
     let appliedCouponCode = null;
@@ -40,9 +40,7 @@ async function resolveDiscount({ userId, basePrice, couponCode, coinsToUse, cart
             const isExpired = c.expiryDate && Number(c.expiryDate) > 0 && Number(c.expiryDate) < now;
             const isExhausted = c.usageLimit && c.usageLimit > 0 && (c.usedCount || 0) >= c.usageLimit;
             const meetsMinAmount = (Number(c.minAmount) || 0) <= basePrice;
-            const scopeValid = (!c.scope || c.scope === "GLOBAL") ? true : (c.scope === cartScope && c.targetId === cartTargetId);
-
-            if (c.isActive !== false && !isExpired && !isExhausted && meetsMinAmount && scopeValid) {
+            if (c.isActive !== false && !isExpired && !isExhausted && meetsMinAmount) {
                 let discount = 0;
                 if (c.discountType === "PERCENT") {
                     discount = basePrice * (Number(c.discountValue) || 0) / 100;
@@ -141,13 +139,7 @@ async function createRazorpayOrder(userId, data) {
         ? itemData.discountedPrice
         : (itemData.price || 0);
 
-    // If it's a batch, we pass BATCH and the actualId for scope validation.
-    // Tests etc could use TEST and the actualId.
-    let cartScope = "GLOBAL";
-    if (parsed.type === "batch") cartScope = "BATCH";
-    if (parsed.type === "test") cartScope = "TEST";
-
-    const discount = await resolveDiscount({ userId, basePrice, couponCode, coinsToUse, cartScope, cartTargetId: actualId });
+    const discount = await resolveDiscount({ userId, basePrice, couponCode, coinsToUse });
     const finalPrice = discount.finalPrice;
 
     // Refuse if the client computed a different final price.

@@ -23,7 +23,8 @@ fun OwnerDashboard(
     onCreateAnnouncementClick: () -> Unit,
     onManageCouponsClick: () -> Unit = {},
     onManageUsersClick: () -> Unit = {},
-    onReportsClick: () -> Unit = {}
+    onReportsClick: () -> Unit = {},
+    onManageTargetExamPoolClick: () -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
     var analytics by remember { mutableStateOf<AdminAnalytics?>(null) }
@@ -68,6 +69,10 @@ fun OwnerDashboard(
         Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = onManageCouponsClick, modifier = Modifier.fillMaxWidth()) {
             Text("Manage Coupons (Sales/Offers)")
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(onClick = onManageTargetExamPoolClick, modifier = Modifier.fillMaxWidth()) {
+            Text("Manage Target Exam Pool")
         }
         Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = onPayoutsClick, modifier = Modifier.fillMaxWidth()) {

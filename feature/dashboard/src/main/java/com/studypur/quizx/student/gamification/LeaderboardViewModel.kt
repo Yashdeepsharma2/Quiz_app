@@ -54,13 +54,19 @@ class LeaderboardViewModel @Inject constructor(
                 val enrolled = if (batchIds.isEmpty()) emptyList()
                 else batches.getBatchesByIds(batchIds)
 
-                val firstBatchId = enrolled.firstOrNull()?.batchId
+                // Add batches created by the user (so creators can see leaderboards of their own batches)
+                val createdBatches = if (userId.isBlank()) emptyList()
+                else batches.getBatchesCreatedBy(userId)
+
+                val allRelevantBatches = (enrolled + createdBatches).distinctBy { it.batchId }
+
+                val firstBatchId = allRelevantBatches.firstOrNull()?.batchId
 
                 _state.update {
                     it.copy(
                         isLoading = false,
                         globalLeaders = global,
-                        enrolledBatches = enrolled,
+                        enrolledBatches = allRelevantBatches,
                         selectedBatchId = firstBatchId,
                         rankProfile = global.firstOrNull { row -> row.userId == userId }
                     )

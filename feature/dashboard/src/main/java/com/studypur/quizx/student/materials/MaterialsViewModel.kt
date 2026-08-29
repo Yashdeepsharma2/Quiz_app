@@ -10,6 +10,7 @@ import com.studypur.quizx.creator.batch.Chapter
 import com.studypur.quizx.creator.batch.Subject
 import com.studypur.quizx.creator.content.Content
 import com.studypur.quizx.data.content.ContentRepository
+import com.studypur.quizx.data.batch.BatchRepository
 import com.studypur.quizx.data.curriculum.ChapterRepository
 import com.studypur.quizx.data.curriculum.SubjectRepository
 import com.studypur.quizx.data.enrollments.EnrollmentRepository
@@ -43,6 +44,7 @@ class MaterialsViewModel @Inject constructor(
     private val chapters: ChapterRepository,
     private val contents: ContentRepository,
     private val enrollments: EnrollmentRepository,
+    private val batchRepo: BatchRepository,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
@@ -90,6 +92,7 @@ class MaterialsViewModel @Inject constructor(
             //    per-chapter waves out concurrently.
             try {
                 val enrolled = enrollments.isEnrolledIn(userId, batchId)
+                val batch = batchRepo.getBatch(batchId)
 
                 val serverSubjects = subjects.getSubjectsForBatch(batchId)
                     .sortedBy { it.orderIndex }
@@ -123,12 +126,20 @@ class MaterialsViewModel @Inject constructor(
                     }.awaitAll().toMap()
                 }
 
+                val processedContents = if (batch?.isDemo == true) {
+                    contentsByChapter.mapValues { entry ->
+                        entry.value.map { content ->
+                            content.copy(isFreePreview = true)
+                        }
+                    }
+                } else contentsByChapter
+
                 _state.update {
                     it.copy(
                         isLoading = false,
                         subjects = serverSubjects,
                         chaptersBySubject = chaptersBySubject,
-                        contentsByChapter = contentsByChapter,
+                        contentsByChapter = processedContents,
                         isEnrolled = enrolled
                     )
                 }

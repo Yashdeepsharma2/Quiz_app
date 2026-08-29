@@ -31,7 +31,8 @@ data class ParsedQuestion(
     val topic: String = "",
     val type: String = "MULTIPLE_CHOICE",
     val matchPairs: Map<String, String> = emptyMap(),
-    val statements: List<String> = emptyList()
+    val statements: List<String> = emptyList(),
+    val section: String = ""
 ) {
     fun toPublic(): Question = Question(
         questionId = questionId,
@@ -52,7 +53,8 @@ data class ParsedQuestion(
         topic = topic,
         type = type,
         matchPairs = matchPairs,
-        statements = statements
+        statements = statements,
+        section = section
     )
 
     fun toPrivate(): QuestionPrivate = QuestionPrivate(
@@ -60,7 +62,8 @@ data class ParsedQuestion(
         testId = testId,
         correctAnswer = correctAnswer,
         explanation = explanation,
-        type = type
+        type = type,
+        section = section
     )
 }
 

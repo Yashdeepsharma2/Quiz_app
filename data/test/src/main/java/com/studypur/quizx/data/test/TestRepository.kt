@@ -37,6 +37,7 @@ interface TestRepository {
     suspend fun updateTestPinnedStatus(testId: String, isPinned: Boolean)
     suspend fun updateTestDemoStatus(testId: String, isDemo: Boolean)
     suspend fun bulkDeleteTests(testIds: List<String>)
+    suspend fun updateTestFolder(testId: String, folder: String)
 
     /**
      * Clones a test (and all its public + private questions) under new
@@ -277,6 +278,11 @@ class TestRepositoryImpl @Inject constructor(
     override suspend fun updateTestDemoStatus(testId: String, isDemo: Boolean) {
         val testRef = firestore.collection(DbHelper.Collection.TESTS).document(testId)
         testRef.update("isDemo", isDemo).await()
+    }
+
+    override suspend fun updateTestFolder(testId: String, folder: String) {
+        val testRef = firestore.collection(DbHelper.Collection.TESTS).document(testId)
+        testRef.update("folder", folder).await()
     }
 
     override suspend fun bulkDeleteTests(testIds: List<String>) {

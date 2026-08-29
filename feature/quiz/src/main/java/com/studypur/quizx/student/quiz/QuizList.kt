@@ -106,7 +106,7 @@ fun QuizList(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         val isBought = state.accessedTestIds.contains(test.testId)
-                        val needsPurchase = test.isPaid && !isBought
+                        val needsPurchase = test.isPaid && !isBought && !test.isDemo
                         val displayPrice = if (test.discountedPrice > 0) test.discountedPrice else test.price
 
                         Button(

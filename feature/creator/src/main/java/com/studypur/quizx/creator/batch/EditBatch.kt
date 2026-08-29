@@ -71,7 +71,7 @@ fun EditBatch(
             batch = requireNotNull(loadState.batch),
             isSaving = saveState.isSaving,
             saveError = saveState.error?.message,
-            onSave = { title, desc, st, exam, price, disc ->
+            onSave = { title, desc, st, exam, price, disc, isDemo ->
                 val userId = GetSession.getUserId(context) ?: return@EditBatchForm
                 saveVm.submit(
                     creatorId = userId,
@@ -82,6 +82,7 @@ fun EditBatch(
                     examName = exam,
                     price = price,
                     discountedPrice = disc,
+                    isDemo = isDemo,
                     onSaved = onBatchUpdated,
                     onError = { /* state.error already populated */ }
                 )
@@ -101,7 +102,8 @@ private fun EditBatchForm(
         state: String,
         examName: String,
         price: Double,
-        discountedPrice: Double
+        discountedPrice: Double,
+        isDemo: Boolean
     ) -> Unit
 ) {
     var title by remember { mutableStateOf(batch.title) }
@@ -114,6 +116,7 @@ private fun EditBatchForm(
     var discountedPriceStr by remember {
         mutableStateOf(if (batch.discountedPrice == 0.0) "" else batch.discountedPrice.toString())
     }
+    var isDemo by remember { mutableStateOf(batch.isDemo) }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -142,6 +145,14 @@ private fun EditBatchForm(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
         )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(checked = isDemo, onCheckedChange = { isDemo = it })
+            Text("Is Demo Batch?")
+        }
         Spacer(Modifier.height(16.dp))
 
         Button(
@@ -152,7 +163,8 @@ private fun EditBatchForm(
                     state,
                     examName,
                     priceStr.toDoubleOrNull() ?: 0.0,
-                    discountedPriceStr.toDoubleOrNull() ?: 0.0
+                    discountedPriceStr.toDoubleOrNull() ?: 0.0,
+                    isDemo
                 )
             },
             enabled = !isSaving && title.isNotBlank() && description.isNotBlank() &&

@@ -31,6 +31,7 @@ fun CreateBatch(
     var examName by remember { mutableStateOf("") }
     var priceStr by remember { mutableStateOf("") }
     var discountedPriceStr by remember { mutableStateOf("") }
+    var isDemo by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -81,6 +82,14 @@ fun CreateBatch(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
         )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(checked = isDemo, onCheckedChange = { isDemo = it })
+            Text("Is Demo Batch?")
+        }
         Spacer(modifier = Modifier.height(16.dp))
 
         Button(
@@ -95,6 +104,7 @@ fun CreateBatch(
                     examName = examName,
                     price = priceStr.toDoubleOrNull() ?: 0.0,
                     discountedPrice = discountedPriceStr.toDoubleOrNull() ?: 0.0,
+                    isDemo = isDemo,
                     onSaved = onBatchCreated,
                     onError = { e -> showMessage("Save failed: ${e.message ?: "unknown error"}") }
                 )
