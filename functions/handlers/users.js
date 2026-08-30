@@ -257,11 +257,132 @@ async function deleteMyAccount(userId, _data, authTime = 0) {
     return { ok: true };
 }
 
+/**
+ * Admin block/unblock a user.
+ * Toggles Firestore `isBlocked` flag and Firebase Auth `disabled` state.
+ */
+async function adminBlockUser(callerId, data) {
+    await enforceRateLimit({ action: "adminBlockUser", userId: callerId, windowMs: 60000, maxPerWindow: 20 });
+    await requirePermission(callerId, "BLOCK_USERS");
+
+    const { targetUserId, isBlocked } = data || {};
+    if (!targetUserId || typeof isBlocked !== "boolean") {
+        throw new functions.https.HttpsError("invalid-argument", "Missing targetUserId or isBlocked.");
+    }
+
+    // Write audit log
+    await writeAuditLog({
+        actorId: callerId,
+        actorRole: "ADMIN",
+        action: isBlocked ? "USER_BLOCKED" : "USER_UNBLOCKED",
+        targetType: "USER",
+        targetId: targetUserId,
+        description: `User ${isBlocked ? "blocked" : "unblocked"}`,
+        metadata: { isBlocked }
+    });
+
+    try {
+        await db.collection("users").doc(targetUserId).update({
+            isBlocked,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+
+        await admin.auth().updateUser(targetUserId, { disabled: isBlocked });
+
+        return { success: true, message: `User ${isBlocked ? "blocked" : "unblocked"} successfully.` };
+    } catch (error) {
+        logger.error("Error toggling user block state:", error);
+        throw new functions.https.HttpsError("internal", "Failed to block/unblock user.");
+    }
+}
+
+/**
+ * Admin delete a user account with cascade logic.
+ */
+async function adminDeleteUser(callerId, data) {
+    await enforceRateLimit({ action: "adminDeleteUser", userId: callerId, windowMs: 60000, maxPerWindow: 10 });
+    await requirePermission(callerId, "DELETE_USERS");
+
+    const { targetUserId } = data || {};
+    if (!targetUserId) {
+        throw new functions.https.HttpsError("invalid-argument", "Missing targetUserId.");
+    }
+
+    const blocker = await hasBlockingContent(targetUserId);
+    if (blocker) {
+        throw new functions.https.HttpsError(
+            "failed-precondition",
+            `User still owns ${blocker}. Transfer or delete them before deleting the account.`
+        );
+    }
+
+    // Write audit log before deleting
+    await writeAuditLog({
+        actorId: callerId,
+        actorRole: "ADMIN",
+        action: "USER_DELETED",
+        targetType: "USER",
+        targetId: targetUserId,
+        description: "Admin deleted user account"
+    });
+
+    // 1. Scrub PII
+    await db.collection("users").doc(targetUserId).set({
+        userId: targetUserId,
+        deleted: true,
+        deletedAt: Date.now(),
+        phone: "",
+        email: "",
+        displayName: "",
+        avatarUrl: "",
+        fcmTokens: admin.firestore.FieldValue.delete(),
+        activeSessions: admin.firestore.FieldValue.delete()
+    }, { merge: true });
+
+    // 2. Delete user-owned ephemera
+    const ephemeralPurges = [
+        ["bookmarks", "userId"],
+        ["notes", "userId"],
+        ["userNotifications", "userId"],
+        ["creatorRequests", "userId"]
+    ];
+    for (const [col, field] of ephemeralPurges) {
+        try {
+            await purgeUserOwnedDocs(targetUserId, col, field);
+        } catch (e) {
+            logger.error(`purge ${col} failed for ${targetUserId}`, e);
+        }
+    }
+
+    await Promise.all([
+        db.collection("gamification").doc(targetUserId).delete().catch(() => {}),
+        db.collection("creatorPayoutDetails").doc(targetUserId).delete().catch(() => {}),
+        db.collection("battleQueue").doc(targetUserId).delete().catch(() => {})
+    ]);
+
+    // 3. Delete the auth user
+    try {
+        await admin.auth().deleteUser(targetUserId);
+    } catch (e) {
+        if (e.code !== "auth/user-not-found") {
+            logger.error("auth deleteUser failed", e);
+            throw new functions.https.HttpsError(
+                "internal",
+                "Account data scrubbed but auth deletion failed."
+            );
+        }
+    }
+
+    return { success: true, message: "User deleted successfully." };
+}
+
 module.exports = {
     updateUserRole,
     logoutOtherDevices,
     registerSession,
-    deleteMyAccount
+    deleteMyAccount,
+    adminBlockUser,
+    adminDeleteUser
 };
 
 /**

@@ -51,6 +51,20 @@ exports.updateUserRole = callable.onCall(async (data, context) => {
     return userHandlers.updateUserRole(context.auth.uid, data);
 });
 
+exports.adminBlockUser = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return userHandlers.adminBlockUser(context.auth.uid, data);
+});
+
+exports.adminDeleteUser = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return userHandlers.adminDeleteUser(context.auth.uid, data);
+});
+
 exports.updateStaffPermissions = callable.onCall(async (data, context) => {
     if (!context.auth) {
         throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");

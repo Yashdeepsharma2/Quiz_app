@@ -862,7 +862,7 @@ fun Navigation(
         }
         composable("manage_users") {
             val role = GetSession.getUserRole(context)
-            if (role.isOwner) {
+            if (role.isCreatorOrAbove) {
                 com.studypur.quizx.owner.users.ManageUsers(
                     onUserClick = { userId -> navController.navigate("user_details/$userId") }
                 )
