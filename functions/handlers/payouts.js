@@ -11,11 +11,11 @@
 //   2. Mid-flight crash could double-debit a creator's available
 //      balance because the settle math wasn't transactional.
 
-const { functions, admin, db, enforceRateLimit, requireRole } = require("../bootstrap");
+const { functions, admin, db, enforceRateLimit, requireRole, requirePermission } = require("../bootstrap");
 
 async function processPayoutApproval(callerId, data) {
     await enforceRateLimit({ action: "processPayoutApproval", userId: callerId, windowMs: 60000, maxPerWindow: 30 });
-    await requireRole(callerId, ["OWNER"]);
+    await requirePermission(callerId, "MANAGE_PAYOUTS");
 
     const { requestId, decision } = data || {};
     if (typeof requestId !== "string" || !requestId.trim()) {

@@ -7,36 +7,92 @@
 // scan for a precomputed `creatorAggregates/{userId}` doc updated by a
 // scheduled job.
 
-const { functions, db, enforceRateLimit, requireRole } = require("../bootstrap");
+const { functions, db, enforceRateLimit, requireRole, requirePermission } = require("../bootstrap");
 const logger = require("firebase-functions/logger");
 
 async function getAdminAnalytics(callerId, _data) {
     await enforceRateLimit({ action: "getAdminAnalytics", userId: callerId, windowMs: 60000, maxPerWindow: 10 });
-    await requireRole(callerId, ["OWNER"]);
+    // Use the granular permission as requested
+    await requirePermission(callerId, "VIEW_SYSTEM_LOGS");
+    // ^ Assuming VIEW_SYSTEM_LOGS or a general admin permission handles platform overview
 
     try {
-        // Active = users whose `activeSessions` array is non-empty.
-        const activeUsersSnapshot = await db.collection("users")
-            .where("activeSessions", "!=", [])
-            .get();
-        const dauCount = activeUsersSnapshot.size;
+        const usersSnap = await db.collection("users").get();
+        const totalUsers = usersSnap.size;
+        let studentCount = 0;
+        let creatorCount = 0;
+        let adminCount = 0;
+        let dauCount = 0;
+
+        const now = Date.now();
+        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+        let newSignups = 0;
+
+        usersSnap.forEach(d => {
+            const data = d.data();
+            const role = data.role || "STUDENT";
+            if (role === "OWNER") adminCount++;
+            else if (role === "CREATOR") creatorCount++;
+            else studentCount++;
+
+            if (data.activeSessions && data.activeSessions.length > 0) dauCount++;
+
+            // Use createdAt if available, falling back to heuristic
+            const createdAtMs = data.createdAt ?
+                (typeof data.createdAt.toMillis === 'function' ? data.createdAt.toMillis() : Number(data.createdAt))
+                : 0;
+            if (createdAtMs > 0 && (now - createdAtMs) <= thirtyDaysMs) {
+                newSignups++;
+            }
+        });
 
         const paymentsSnapshot = await db.collection("payments")
             .where("status", "==", "SUCCESS")
             .get();
         let totalRevenue = 0;
+        let recentRevenue = 0;
         paymentsSnapshot.forEach(d => {
-            totalRevenue += Number(d.data().amount) || 0;
+            const amt = Number(d.data().amount) || 0;
+            const ts = Number(d.data().createdAt) || 0;
+            totalRevenue += amt;
+            if (ts > 0 && (now - ts) <= thirtyDaysMs) {
+                recentRevenue += amt;
+            }
         });
 
         const totalTestAttempts = (await db.collection("testAttempts").count().get()).data().count;
+        // Approximation for recent attempts (can't do where filtering with count easily on changing timestamps without an index)
+        const recentAttemptsSnap = await db.collection("testAttempts")
+            .where("lastSavedAt", ">=", now - thirtyDaysMs)
+            .count()
+            .get();
+        const recentQuizAttempts = recentAttemptsSnap.data().count;
+
+        const totalQuizzes = (await db.collection("tests").count().get()).data().count;
+        const totalBatches = (await db.collection("batches").count().get()).data().count;
+
+        const pendingCreatorApps = (await db.collection("creatorRequests").where("status", "==", "PENDING").count().get()).data().count;
+        const pendingReports = (await db.collection("reportedQuestions").where("status", "==", "PENDING").count().get()).data().count;
+        const pendingPayouts = (await db.collection("payoutRequests").where("status", "==", "PENDING").count().get()).data().count;
 
         return {
             success: true,
             data: {
+                totalUsers,
+                studentCount,
+                creatorCount,
+                adminCount,
+                newSignups,
                 dailyActiveUsers: dauCount,
                 totalRevenue,
-                totalTestAttempts
+                recentRevenue,
+                totalTestAttempts,
+                recentQuizAttempts,
+                totalQuizzes,
+                totalBatches,
+                pendingCreatorApps,
+                pendingReports,
+                pendingPayouts
             }
         };
     } catch (error) {

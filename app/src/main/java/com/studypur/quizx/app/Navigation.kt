@@ -446,7 +446,9 @@ fun Navigation(
                     onManageCouponsClick = { navController.navigate("manage_coupons") },
                     onManageUsersClick = { navController.navigate("manage_users") },
                     onReportsClick = { navController.navigate("owner_reports") },
-                    onManageTargetExamPoolClick = { navController.navigate("manage_target_exam_pool") }
+                    onManageTargetExamPoolClick = { navController.navigate("manage_target_exam_pool") },
+                    onSystemLogsClick = { navController.navigate("system_logs") },
+                    onAccessMatrixClick = { navController.navigate("admin_access_matrix") }
                 )
             } else {
                 LaunchedEffect(Unit) {
@@ -808,6 +810,16 @@ fun Navigation(
         }
         composable("manage_target_exam_pool") {
             com.studypur.quizx.owner.pool.ManageTargetExamPoolScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable("admin_access_matrix") {
+            com.studypur.quizx.owner.users.AdminAccessMatrixScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable("system_logs") {
+            com.studypur.quizx.owner.logs.SystemLogsScreen(
                 onBack = { navController.popBackStack() }
             )
         }

@@ -4,7 +4,7 @@
 // the wrapper does — the role check is here, not in the wrapper, because
 // it requires reading the caller's user doc.
 
-const { functions, admin, db, enforceRateLimit, requireRole } = require("../bootstrap");
+const { functions, admin, db, enforceRateLimit, requireRole, requirePermission, writeAuditLog } = require("../bootstrap");
 const logger = require("firebase-functions/logger");
 
 /**
@@ -13,7 +13,7 @@ const logger = require("firebase-functions/logger");
  */
 async function updateUserRole(callerId, data) {
     await enforceRateLimit({ action: "updateUserRole", userId: callerId, windowMs: 60000, maxPerWindow: 30 });
-    await requireRole(callerId, ["OWNER"]);
+    await requirePermission(callerId, "CHANGE_USER_ROLES");
 
     const { targetUserId, newRole } = data || {};
     if (!targetUserId || !newRole) {
@@ -43,9 +43,36 @@ async function updateUserRole(callerId, data) {
     }
 
     try {
-        await db.collection("users").doc(targetUserId).update({
-            role: newRole,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        // 2. Commit role change + audit trail notification in a transaction.
+        const targetRef = db.collection("users").doc(targetUserId);
+        const notifRef = db.collection("userNotifications").doc();
+
+        // Also write an audit log
+        await writeAuditLog({
+            actorId: callerId,
+            actorRole: "OWNER/ADMIN",
+            action: "ROLE_CHANGED",
+            targetType: "USER",
+            targetId: targetUserId,
+            description: `Role changed to ${newRole}`,
+            metadata: { newRole }
+        });
+
+        await db.runTransaction(async (tx) => {
+            tx.update(targetRef, {
+                role: newRole,
+                updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            });
+
+            tx.set(notifRef, {
+                notificationId: notifRef.id,
+                userId: targetUserId,
+                title: "Account role updated",
+                message: `Your account role has been updated to ${newRole}.`,
+                type: "GENERAL",
+                isRead: false,
+                createdAt: admin.firestore.FieldValue.serverTimestamp()
+            });
         });
         return { success: true, message: `Role updated to ${newRole}` };
     } catch (error) {
@@ -236,3 +263,41 @@ module.exports = {
     registerSession,
     deleteMyAccount
 };
+
+/**
+ * Update staff granular permissions.
+ */
+async function updateStaffPermissions(callerId, data) {
+    await enforceRateLimit({ action: "updateStaffPermissions", userId: callerId, windowMs: 60000, maxPerWindow: 30 });
+    await requirePermission(callerId, "MANAGE_STAFF_PERMISSIONS");
+
+    const { targetUserId, permissions } = data || {};
+    if (!targetUserId || !Array.isArray(permissions)) {
+        throw new functions.https.HttpsError("invalid-argument", "Missing targetUserId or permissions array.");
+    }
+
+    // Write audit log
+    await writeAuditLog({
+        actorId: callerId,
+        actorRole: "OWNER",
+        action: "PERMISSIONS_CHANGED",
+        targetType: "STAFF",
+        targetId: targetUserId,
+        description: `Permissions updated`,
+        metadata: { permissions }
+    });
+
+    try {
+        await db.collection("staffPermissions").doc(targetUserId).set({
+            userId: targetUserId,
+            permissions,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        return { success: true, message: `Permissions updated.` };
+    } catch (error) {
+        logger.error("Error updating permissions:", error);
+        throw new functions.https.HttpsError("internal", "Failed to update permissions.");
+    }
+}
+
+module.exports.updateStaffPermissions = updateStaffPermissions;

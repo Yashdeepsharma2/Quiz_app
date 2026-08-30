@@ -51,6 +51,13 @@ exports.updateUserRole = callable.onCall(async (data, context) => {
     return userHandlers.updateUserRole(context.auth.uid, data);
 });
 
+exports.updateStaffPermissions = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return userHandlers.updateStaffPermissions(context.auth.uid, data);
+});
+
 exports.razorpayWebhook = functions.https.onRequest((req, res) => paymentHandlers.handleRazorpayWebhook(req, res));
 
 exports.requestRefund = callable.onCall(async (data, context) => {
@@ -354,3 +361,69 @@ exports.cleanupLiveSessions = functions.pubsub
     .schedule("every 1 hours")
     .timeZone("UTC")
     .onRun(async () => liveSessionHandlers.cleanupLiveSessions());
+
+exports.getSystemLogs = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+
+    // Quick inline handler for fetching system logs
+    const { functions, db, enforceRateLimit, requireRole, requirePermission } = require("./bootstrap");
+    await enforceRateLimit({ action: "getSystemLogs", userId: context.auth.uid, windowMs: 60000, maxPerWindow: 20 });
+    await requirePermission(context.auth.uid, "VIEW_SYSTEM_LOGS");
+
+    const { limit = 100 } = data || {};
+    const snap = await db.collection("systemLogs")
+        .orderBy("timestamp", "desc")
+        .limit(limit)
+        .get();
+
+    const logs = [];
+    snap.forEach(doc => {
+        const d = doc.data();
+        logs.push({
+            id: doc.id,
+            timestamp: d.timestamp ? d.timestamp.toMillis() : Date.now(),
+            actorId: d.actorId || "",
+            actorRole: d.actorRole || "",
+            action: d.action || "",
+            targetType: d.targetType || "",
+            targetId: d.targetId || "",
+            description: d.description || "",
+            metadata: d.metadata || {}
+        });
+    });
+
+    return { success: true, data: logs };
+});
+
+exports.getStaffPermissions = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+
+    const { functions, db, enforceRateLimit, requireRole, requirePermission } = require("./bootstrap");
+    await enforceRateLimit({ action: "getStaffPermissions", userId: context.auth.uid, windowMs: 60000, maxPerWindow: 20 });
+    await requirePermission(context.auth.uid, "MANAGE_STAFF_PERMISSIONS");
+
+    const snap = await db.collection("staffPermissions").get();
+
+    const permissions = [];
+    snap.forEach(doc => {
+        const d = doc.data();
+        permissions.push({
+            userId: doc.id,
+            permissions: d.permissions || []
+        });
+    });
+
+    return { success: true, data: permissions };
+});
+
+exports.getMyStaffPermissions = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+
+    const { functions, db, enforceRateLimit } = require("./bootstrap");
+    await enforceRateLimit({ action: "getMyStaffPermissions", userId: context.auth.uid, windowMs: 60000, maxPerWindow: 20 });
+
+    const snap = await db.collection("staffPermissions").doc(context.auth.uid).get();
+    const permissions = snap.exists ? (snap.data().permissions || []) : [];
+
+    return { success: true, data: { permissions } };
+});
