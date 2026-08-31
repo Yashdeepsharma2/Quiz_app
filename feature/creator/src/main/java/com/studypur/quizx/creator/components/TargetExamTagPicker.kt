@@ -26,15 +26,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.collectAsState
+import androidx.hilt.navigation.compose.hiltViewModel
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun TargetExamTagPicker(
     selectedExams: List<String>,
     onExamsChanged: (List<String>) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: TargetExamPoolViewModel = hiltViewModel()
 ) {
     var newTag by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+    val pool by viewModel.exams.collectAsState()
+    val availableTags = pool.filter { it.isEnabled }.map { it.name }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Text("Target Exams", style = MaterialTheme.typography.labelLarge)
@@ -65,29 +74,52 @@ fun TargetExamTagPicker(
         }
 
         Spacer(Modifier.height(8.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded }
         ) {
             OutlinedTextField(
                 value = newTag,
-                onValueChange = { newTag = it },
-                label = { Text("Add Exam Tag") },
-                modifier = Modifier.weight(1f),
-                singleLine = true
-            )
-            Button(
-                onClick = {
-                    if (newTag.isNotBlank() && !selectedExams.contains(newTag.trim())) {
-                        val updated = selectedExams.toMutableList().apply { add(newTag.trim()) }
-                        onExamsChanged(updated)
-                        newTag = ""
-                    }
+                onValueChange = {
+                    newTag = it
+                    expanded = true
                 },
-                enabled = newTag.isNotBlank()
+                label = { Text("Add Exam Tag") },
+                modifier = Modifier.fillMaxWidth().menuAnchor(),
+                singleLine = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
+            )
+
+            val filteredTags = availableTags.filter { it.contains(newTag, ignoreCase = true) && !selectedExams.contains(it) }
+
+            ExposedDropdownMenu(
+                expanded = expanded && (filteredTags.isNotEmpty() || newTag.isNotBlank()),
+                onDismissRequest = { expanded = false }
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add")
+                if (filteredTags.isNotEmpty()) {
+                    filteredTags.forEach { tag ->
+                        DropdownMenuItem(
+                            text = { Text(tag) },
+                            onClick = {
+                                val updated = selectedExams.toMutableList().apply { add(tag) }
+                                onExamsChanged(updated)
+                                newTag = ""
+                                expanded = false
+                            }
+                        )
+                    }
+                } else if (newTag.isNotBlank() && !selectedExams.contains(newTag.trim())) {
+                    DropdownMenuItem(
+                        text = { Text("Add custom: \"${newTag.trim()}\"") },
+                        onClick = {
+                            val updated = selectedExams.toMutableList().apply { add(newTag.trim()) }
+                            onExamsChanged(updated)
+                            newTag = ""
+                            expanded = false
+                        }
+                    )
+                }
             }
         }
     }

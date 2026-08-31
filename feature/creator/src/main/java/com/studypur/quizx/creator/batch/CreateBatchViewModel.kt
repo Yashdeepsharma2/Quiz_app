@@ -41,6 +41,7 @@ class CreateBatchViewModel @Inject constructor(
         examName: String,
         price: Double,
         discountedPrice: Double,
+        isDemo: Boolean = false,
         onSaved: () -> Unit,
         onError: (Throwable) -> Unit
     ) {
@@ -67,7 +68,8 @@ class CreateBatchViewModel @Inject constructor(
             state_lowercase = stateField.lowercase(),
             keywords = keywords,
             folder = "",
-            orderIndex = 0
+            orderIndex = 0,
+            isDemo = isDemo
         )
 
         viewModelScope.launch {

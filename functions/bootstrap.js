@@ -15,7 +15,9 @@ if (!admin.apps.length) admin.initializeApp();
 const db = admin.firestore();
 
 // All callable handlers require a valid Firebase App Check token.
-const callable = functions.runWith({ enforceAppCheck: true }).https;
+const callable = (typeof functions.runWith === "function")
+    ? functions.runWith({ enforceAppCheck: true }).https
+    : functions.https;
 
 /**
  * Writes a userNotifications row + (optionally) a routing payload that
@@ -159,6 +161,46 @@ async function requireRole(userId, roles) {
     return role;
 }
 
+/**
+ * Audit log entry structure.
+ */
+async function writeAuditLog({ actorId, actorRole, action, targetType, targetId, description, metadata = {} }) {
+    await db.collection("systemLogs").add({
+        timestamp: admin.firestore.FieldValue.serverTimestamp(),
+        actorId,
+        actorRole,
+        action,
+        targetType,
+        targetId,
+        description,
+        metadata
+    });
+}
+
+/**
+ * Asserts the caller has a specific granular permission.
+ * Bypassed completely if the user is OWNER.
+ */
+async function requirePermission(userId, permission) {
+    const snap = await db.collection("users").doc(userId).get();
+    const role = snap.exists ? (snap.data().role || "") : "";
+    if (role === "OWNER") return; // Super admin
+
+    if (role !== "CREATOR") {
+        throw new functions.https.HttpsError("permission-denied", "Requires elevated privileges.");
+    }
+
+    const staffSnap = await db.collection("staffPermissions").doc(userId).get();
+    const perms = staffSnap.exists ? (staffSnap.data().permissions || []) : [];
+
+    if (!perms.includes(permission)) {
+        throw new functions.https.HttpsError(
+            "permission-denied",
+            `Requires '${permission}' permission.`
+        );
+    }
+}
+
 module.exports = {
     functions,
     admin,
@@ -168,5 +210,7 @@ module.exports = {
     enforceRateLimit,
     parseItemId,
     requireAuth,
-    requireRole
+    requireRole,
+    requirePermission,
+    writeAuditLog
 };

@@ -15,7 +15,8 @@ const {
     db,
     enforceRateLimit,
     parseItemId,
-    requireRole
+    requireRole,
+    requirePermission
 } = require("../bootstrap");
 const logger = require("firebase-functions/logger");
 
@@ -475,7 +476,7 @@ async function requestRefund(userId, data) {
 // ---------------------------------------------------------------------------
 async function processRefund(callerId, data) {
     await enforceRateLimit({ action: "processRefund", userId: callerId, windowMs: 60000, maxPerWindow: 60 });
-    await requireRole(callerId, ["OWNER"]);
+    await requirePermission(callerId, "MANAGE_SETTLEMENTS");
 
     const { refundRequestId, action } = data || {};
     if (!refundRequestId || !action) {

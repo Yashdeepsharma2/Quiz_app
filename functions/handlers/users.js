@@ -4,7 +4,7 @@
 // the wrapper does — the role check is here, not in the wrapper, because
 // it requires reading the caller's user doc.
 
-const { functions, admin, db, enforceRateLimit, requireRole } = require("../bootstrap");
+const { functions, admin, db, enforceRateLimit, requireRole, requirePermission, writeAuditLog } = require("../bootstrap");
 const logger = require("firebase-functions/logger");
 
 /**
@@ -13,7 +13,7 @@ const logger = require("firebase-functions/logger");
  */
 async function updateUserRole(callerId, data) {
     await enforceRateLimit({ action: "updateUserRole", userId: callerId, windowMs: 60000, maxPerWindow: 30 });
-    await requireRole(callerId, ["OWNER"]);
+    await requirePermission(callerId, "CHANGE_USER_ROLES");
 
     const { targetUserId, newRole } = data || {};
     if (!targetUserId || !newRole) {
@@ -43,9 +43,36 @@ async function updateUserRole(callerId, data) {
     }
 
     try {
-        await db.collection("users").doc(targetUserId).update({
-            role: newRole,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        // 2. Commit role change + audit trail notification in a transaction.
+        const targetRef = db.collection("users").doc(targetUserId);
+        const notifRef = db.collection("userNotifications").doc();
+
+        // Also write an audit log
+        await writeAuditLog({
+            actorId: callerId,
+            actorRole: "OWNER/ADMIN",
+            action: "ROLE_CHANGED",
+            targetType: "USER",
+            targetId: targetUserId,
+            description: `Role changed to ${newRole}`,
+            metadata: { newRole }
+        });
+
+        await db.runTransaction(async (tx) => {
+            tx.update(targetRef, {
+                role: newRole,
+                updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            });
+
+            tx.set(notifRef, {
+                notificationId: notifRef.id,
+                userId: targetUserId,
+                title: "Account role updated",
+                message: `Your account role has been updated to ${newRole}.`,
+                type: "GENERAL",
+                isRead: false,
+                createdAt: admin.firestore.FieldValue.serverTimestamp()
+            });
         });
         return { success: true, message: `Role updated to ${newRole}` };
     } catch (error) {
@@ -230,9 +257,168 @@ async function deleteMyAccount(userId, _data, authTime = 0) {
     return { ok: true };
 }
 
+/**
+ * Admin block/unblock a user.
+ * Toggles Firestore `isBlocked` flag and Firebase Auth `disabled` state.
+ */
+async function adminBlockUser(callerId, data) {
+    await enforceRateLimit({ action: "adminBlockUser", userId: callerId, windowMs: 60000, maxPerWindow: 20 });
+    await requirePermission(callerId, "BLOCK_USERS");
+
+    const { targetUserId, isBlocked } = data || {};
+    if (!targetUserId || typeof isBlocked !== "boolean") {
+        throw new functions.https.HttpsError("invalid-argument", "Missing targetUserId or isBlocked.");
+    }
+
+    // Write audit log
+    await writeAuditLog({
+        actorId: callerId,
+        actorRole: "ADMIN",
+        action: isBlocked ? "USER_BLOCKED" : "USER_UNBLOCKED",
+        targetType: "USER",
+        targetId: targetUserId,
+        description: `User ${isBlocked ? "blocked" : "unblocked"}`,
+        metadata: { isBlocked }
+    });
+
+    try {
+        await db.collection("users").doc(targetUserId).update({
+            isBlocked,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+
+        await admin.auth().updateUser(targetUserId, { disabled: isBlocked });
+
+        return { success: true, message: `User ${isBlocked ? "blocked" : "unblocked"} successfully.` };
+    } catch (error) {
+        logger.error("Error toggling user block state:", error);
+        throw new functions.https.HttpsError("internal", "Failed to block/unblock user.");
+    }
+}
+
+/**
+ * Admin delete a user account with cascade logic.
+ */
+async function adminDeleteUser(callerId, data) {
+    await enforceRateLimit({ action: "adminDeleteUser", userId: callerId, windowMs: 60000, maxPerWindow: 10 });
+    await requirePermission(callerId, "DELETE_USERS");
+
+    const { targetUserId } = data || {};
+    if (!targetUserId) {
+        throw new functions.https.HttpsError("invalid-argument", "Missing targetUserId.");
+    }
+
+    const blocker = await hasBlockingContent(targetUserId);
+    if (blocker) {
+        throw new functions.https.HttpsError(
+            "failed-precondition",
+            `User still owns ${blocker}. Transfer or delete them before deleting the account.`
+        );
+    }
+
+    // Write audit log before deleting
+    await writeAuditLog({
+        actorId: callerId,
+        actorRole: "ADMIN",
+        action: "USER_DELETED",
+        targetType: "USER",
+        targetId: targetUserId,
+        description: "Admin deleted user account"
+    });
+
+    // 1. Scrub PII
+    await db.collection("users").doc(targetUserId).set({
+        userId: targetUserId,
+        deleted: true,
+        deletedAt: Date.now(),
+        phone: "",
+        email: "",
+        displayName: "",
+        avatarUrl: "",
+        fcmTokens: admin.firestore.FieldValue.delete(),
+        activeSessions: admin.firestore.FieldValue.delete()
+    }, { merge: true });
+
+    // 2. Delete user-owned ephemera
+    const ephemeralPurges = [
+        ["bookmarks", "userId"],
+        ["notes", "userId"],
+        ["userNotifications", "userId"],
+        ["creatorRequests", "userId"]
+    ];
+    for (const [col, field] of ephemeralPurges) {
+        try {
+            await purgeUserOwnedDocs(targetUserId, col, field);
+        } catch (e) {
+            logger.error(`purge ${col} failed for ${targetUserId}`, e);
+        }
+    }
+
+    await Promise.all([
+        db.collection("gamification").doc(targetUserId).delete().catch(() => {}),
+        db.collection("creatorPayoutDetails").doc(targetUserId).delete().catch(() => {}),
+        db.collection("battleQueue").doc(targetUserId).delete().catch(() => {})
+    ]);
+
+    // 3. Delete the auth user
+    try {
+        await admin.auth().deleteUser(targetUserId);
+    } catch (e) {
+        if (e.code !== "auth/user-not-found") {
+            logger.error("auth deleteUser failed", e);
+            throw new functions.https.HttpsError(
+                "internal",
+                "Account data scrubbed but auth deletion failed."
+            );
+        }
+    }
+
+    return { success: true, message: "User deleted successfully." };
+}
+
 module.exports = {
     updateUserRole,
     logoutOtherDevices,
     registerSession,
-    deleteMyAccount
+    deleteMyAccount,
+    adminBlockUser,
+    adminDeleteUser
 };
+
+/**
+ * Update staff granular permissions.
+ */
+async function updateStaffPermissions(callerId, data) {
+    await enforceRateLimit({ action: "updateStaffPermissions", userId: callerId, windowMs: 60000, maxPerWindow: 30 });
+    await requirePermission(callerId, "MANAGE_STAFF_PERMISSIONS");
+
+    const { targetUserId, permissions } = data || {};
+    if (!targetUserId || !Array.isArray(permissions)) {
+        throw new functions.https.HttpsError("invalid-argument", "Missing targetUserId or permissions array.");
+    }
+
+    // Write audit log
+    await writeAuditLog({
+        actorId: callerId,
+        actorRole: "OWNER",
+        action: "PERMISSIONS_CHANGED",
+        targetType: "STAFF",
+        targetId: targetUserId,
+        description: `Permissions updated`,
+        metadata: { permissions }
+    });
+
+    try {
+        await db.collection("staffPermissions").doc(targetUserId).set({
+            userId: targetUserId,
+            permissions,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        return { success: true, message: `Permissions updated.` };
+    } catch (error) {
+        logger.error("Error updating permissions:", error);
+        throw new functions.https.HttpsError("internal", "Failed to update permissions.");
+    }
+}
+
+module.exports.updateStaffPermissions = updateStaffPermissions;

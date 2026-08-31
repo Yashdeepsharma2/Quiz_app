@@ -7,6 +7,7 @@ import com.studypur.quizx.auth.session.GetSession
 import com.studypur.quizx.common.Logger
 import com.studypur.quizx.common.NetworkUtils
 import com.studypur.quizx.creator.quiz.TestModel
+import com.studypur.quizx.data.batch.BatchRepository
 import com.studypur.quizx.data.bookmarks.BookmarkRepository
 import com.studypur.quizx.data.enrollments.EnrollmentRepository
 import com.studypur.quizx.data.test.TestRepository
@@ -37,6 +38,7 @@ class QuizListViewModel @Inject constructor(
     private val tests: TestRepository,
     private val enrollments: EnrollmentRepository,
     private val bookmarks: BookmarkRepository,
+    private val batchRepo: BatchRepository,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
@@ -76,17 +78,23 @@ class QuizListViewModel @Inject constructor(
                 }
 
                 val userId = GetSession.getUserId(appContext)
+                val batch = batchId?.let { runCatching { batchRepo.getBatch(it) }.getOrNull() }
+                val processedTests = if (batch?.isDemo == true) {
+                    serverTests.map { it.copy(isDemo = true) }
+                } else serverTests
+
                 val accessIds = if (userId != null) {
                     runCatching { enrollments.getAccessedTestIds(userId) }
                         .getOrDefault(emptyList())
                         .toSet()
                 } else emptySet()
+
                 val bookmarkedIds = if (userId != null) {
                     runCatching {
                         bookmarks.getBookmarkedItemIds(
                             userId = userId,
                             type = BookmarkType.QUIZ,
-                            itemIds = serverTests.map { it.testId }
+                            itemIds = processedTests.map { it.testId }
                         )
                     }.getOrDefault(emptySet())
                 } else emptySet()
@@ -94,7 +102,7 @@ class QuizListViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        tests = serverTests,
+                        tests = processedTests,
                         accessedTestIds = accessIds,
                         bookmarkedTestIds = bookmarkedIds
                     )

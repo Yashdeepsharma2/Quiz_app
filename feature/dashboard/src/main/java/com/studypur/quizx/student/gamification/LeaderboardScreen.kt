@@ -43,6 +43,14 @@ fun LeaderboardScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var batchDropdownExpanded by remember { mutableStateOf(false) }
 
+    val userRole = GetSession.getUserRole(context)
+    // Only show download if looking at global (where Admin/Owner) or if looking at batch (where Admin/Owner or Creator of that batch)
+    val canDownload = if (selectedTab == 0) {
+        userRole.isOwner
+    } else {
+        userRole.isOwner || (userRole.isCreatorOrAbove && enrolledBatches.find { it.batchId == selectedBatchId }?.createdBy == userId)
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -53,8 +61,9 @@ fun LeaderboardScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        try {
+                    if (canDownload) {
+                        IconButton(onClick = {
+                            try {
                             val csvContent = buildString {
                                 append("Rank,User,Score\n")
                                 val currentList = if (selectedTab == 0) globalLeaders else batchLeaders
@@ -89,11 +98,12 @@ fun LeaderboardScreen(
                                 file.writeText(csvContent)
                                 Toast.makeText(context, "Leaderboard saved to App Downloads folder", Toast.LENGTH_LONG).show()
                             }
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "Download failed", Toast.LENGTH_SHORT).show()
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Download failed", Toast.LENGTH_SHORT).show()
+                            }
+                        }) {
+                            Icon(Icons.Filled.Download, contentDescription = "Download CSV")
                         }
-                    }) {
-                        Icon(Icons.Filled.Download, contentDescription = "Download CSV")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

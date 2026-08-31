@@ -60,6 +60,35 @@ class ManageQuizViewModel @Inject constructor(
         }
     }
 
+    fun renameFolder(oldFolder: String, newFolder: String) {
+        viewModelScope.launch {
+            try {
+                val testsToUpdate = _state.value.tests.filter { it.folder == oldFolder }
+                testsToUpdate.forEach { test ->
+                    testRepo.updateTestFolder(test.testId, newFolder)
+                }
+                _state.update { s ->
+                    s.copy(tests = s.tests.map { if (it.folder == oldFolder) it.copy(folder = newFolder) else it })
+                }
+            } catch (e: Exception) {
+                Logger.e("ManageQuizVM", "renameFolder failed", e)
+            }
+        }
+    }
+
+    fun updateTestFolder(testId: String, newFolder: String) {
+        viewModelScope.launch {
+            try {
+                testRepo.updateTestFolder(testId, newFolder)
+                _state.update { s ->
+                    s.copy(tests = s.tests.map { if (it.testId == testId) it.copy(folder = newFolder) else it })
+                }
+            } catch (e: Exception) {
+                Logger.e("ManageQuizVM", "updateTestFolder failed", e)
+            }
+        }
+    }
+
     /** Loads the creator's series list for the "Clone to Series" menu. */
     fun loadSeries(userId: String) {
         viewModelScope.launch {

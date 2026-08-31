@@ -29,7 +29,9 @@ data class User(
      * avatar. Uploaded via Firebase Storage at `avatars/{userId}.jpg`;
      * the URL is the result of `getDownloadUrl()` on that ref.
      */
-    val avatarUrl: String = ""
+    val avatarUrl: String = "",
+    val isBlocked: Boolean = false,
+    val deleted: Boolean = false
 ) {
     val roleEnum: UserRole get() = UserRole.parse(role)
 

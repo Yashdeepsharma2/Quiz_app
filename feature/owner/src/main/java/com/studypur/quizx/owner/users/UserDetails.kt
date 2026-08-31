@@ -80,6 +80,40 @@ class UserDetailsViewModel @Inject constructor(
             }
         }
     }
+
+    fun toggleBlockUser(targetUserId: String, isBlocked: Boolean) {
+        if (_state.value.isUpdating) return
+        _state.update { it.copy(isUpdating = true, error = null, message = null) }
+        viewModelScope.launch {
+            try {
+                functions.getHttpsCallable("adminBlockUser")
+                    .call(mapOf("targetUserId" to targetUserId, "isBlocked" to isBlocked))
+                    .await()
+                _state.update { it.copy(isUpdating = false, message = "User ${if (isBlocked) "blocked" else "unblocked"} successfully.") }
+                load(targetUserId)
+            } catch (e: Exception) {
+                Logger.e("UserDetailsVM", "toggleBlockUser failed", e)
+                _state.update { it.copy(isUpdating = false, error = e.message ?: "Failed to update block state") }
+            }
+        }
+    }
+
+    fun deleteUser(targetUserId: String) {
+        if (_state.value.isUpdating) return
+        _state.update { it.copy(isUpdating = true, error = null, message = null) }
+        viewModelScope.launch {
+            try {
+                functions.getHttpsCallable("adminDeleteUser")
+                    .call(mapOf("targetUserId" to targetUserId))
+                    .await()
+                _state.update { it.copy(isUpdating = false, message = "User deleted successfully.") }
+                load(targetUserId)
+            } catch (e: Exception) {
+                Logger.e("UserDetailsVM", "deleteUser failed", e)
+                _state.update { it.copy(isUpdating = false, error = e.message ?: "Failed to delete user") }
+            }
+        }
+    }
 }
 
 @Composable
@@ -106,7 +140,9 @@ fun UserDetails(
                     isUpdating = state.isUpdating,
                     errorMessage = state.error,
                     successMessage = state.message,
-                    onChangeRole = { newRole -> viewModel.updateRole(userId, newRole) }
+                    onChangeRole = { newRole -> viewModel.updateRole(userId, newRole) },
+                    onBlockUser = { isBlocked -> viewModel.toggleBlockUser(userId, isBlocked) },
+                    onDeleteUser = { viewModel.deleteUser(userId) }
                 )
             }
         }
@@ -119,10 +155,30 @@ private fun UserDetailsBody(
     isUpdating: Boolean,
     errorMessage: String?,
     successMessage: String?,
-    onChangeRole: (UserRole) -> Unit
+    onChangeRole: (UserRole) -> Unit,
+    onBlockUser: (Boolean) -> Unit,
+    onDeleteUser: () -> Unit
 ) {
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text(text = user.userId, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(text = user.userId, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (user.deleted) {
+                    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.small) {
+                        Text("DELETED", color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(4.dp))
+                    }
+                }
+                if (user.isBlocked) {
+                    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.small) {
+                        Text("BLOCKED", color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(4.dp))
+                    }
+                }
+            }
+        }
+
         if (user.phone.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
             Text(text = "Phone: ${user.phone}", style = MaterialTheme.typography.bodyMedium)
@@ -143,12 +199,39 @@ private fun UserDetailsBody(
         UserRole.values().forEach { candidate ->
             val isCurrent = candidate == user.roleEnum
             OutlinedButton(
-                enabled = !isUpdating && !isCurrent,
+                enabled = !isUpdating && !isCurrent && !user.deleted,
                 onClick = { onChangeRole(candidate) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
             ) {
                 Text(if (isCurrent) "${candidate.name} (current)" else "Set ${candidate.name}")
             }
+        }
+
+        Spacer(Modifier.height(24.dp))
+        Text("Moderation", style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedButton(
+            enabled = !isUpdating && !user.deleted,
+            onClick = { onBlockUser(!user.isBlocked) },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = if (user.isBlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            )
+        ) {
+            Text(if (user.isBlocked) "Unblock User" else "Block User")
+        }
+
+        Button(
+            enabled = !isUpdating && !user.deleted,
+            onClick = { showDeleteConfirm = true },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError
+            )
+        ) {
+            Text("Delete User")
         }
 
         if (errorMessage != null) {
@@ -158,6 +241,27 @@ private fun UserDetailsBody(
         if (successMessage != null) {
             Spacer(Modifier.height(12.dp))
             Text(successMessage, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+        }
+
+        if (showDeleteConfirm) {
+            AlertDialog(
+                onDismissRequest = { showDeleteConfirm = false },
+                title = { Text("Delete User") },
+                text = { Text("Are you sure you want to delete this user? This will scrub their PII, purge ephemeral data, and delete their Firebase Auth account. This action cannot be undone.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showDeleteConfirm = false
+                        onDeleteUser()
+                    }) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteConfirm = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
         }
     }
 }

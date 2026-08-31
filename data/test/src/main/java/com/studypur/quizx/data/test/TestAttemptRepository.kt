@@ -49,6 +49,12 @@ interface TestAttemptRepository {
      * [com.studypur.quizx.test_engine.StartTest] callback shape.
      */
     suspend fun startOrResumeAttempt(userId: String, testId: String): TestAttempt
+
+    /** Fetches recent attempts for a specific test (useful for Creator management tools). */
+    suspend fun getRecentAttemptsForTest(testId: String, limit: Int = 50): List<TestAttempt>
+
+    /** Deletes an attempt by its ID. */
+    suspend fun deleteAttempt(attemptId: String)
 }
 
 @Singleton
@@ -151,6 +157,23 @@ class TestAttemptRepositoryImpl @Inject constructor(
             )
             .await()
         return resumed
+    }
+
+    override suspend fun getRecentAttemptsForTest(testId: String, limit: Int): List<TestAttempt> {
+        val snap = firestore.collection(DbHelper.Collection.TEST_ATTEMPTS)
+            .whereEqualTo(DbHelper.Field.TEST_ID, testId)
+            .orderBy("lastSavedAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+            .limit(limit.toLong())
+            .get()
+            .await()
+        return snap.documents.mapNotNull { it.toObject(TestAttempt::class.java) }
+    }
+
+    override suspend fun deleteAttempt(attemptId: String) {
+        firestore.collection(DbHelper.Collection.TEST_ATTEMPTS)
+            .document(attemptId)
+            .delete()
+            .await()
     }
 
     override suspend fun startOrResumeAttempt(userId: String, testId: String): TestAttempt {

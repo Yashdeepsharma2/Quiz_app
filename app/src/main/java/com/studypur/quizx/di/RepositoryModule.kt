@@ -54,8 +54,12 @@ import com.studypur.quizx.data.test.TestRepository
 import com.studypur.quizx.data.test.TestRepositoryImpl
 import com.studypur.quizx.data.series.SeriesRepository
 import com.studypur.quizx.data.series.SeriesRepositoryImpl
+import com.studypur.quizx.data.test.pool.TargetExamPoolRepository
+import com.studypur.quizx.data.test.pool.TargetExamPoolRepositoryImpl
 import com.studypur.quizx.data.user.UserRepository
 import com.studypur.quizx.data.user.UserRepositoryImpl
+import com.studypur.quizx.data.admin.AdminRepository
+import com.studypur.quizx.data.admin.AdminRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -185,4 +189,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindRatingRepository(impl: RatingRepositoryImpl): RatingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindTargetExamPoolRepository(impl: TargetExamPoolRepositoryImpl): TargetExamPoolRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAdminRepository(impl: AdminRepositoryImpl): AdminRepository
 }

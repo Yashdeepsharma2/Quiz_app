@@ -102,7 +102,8 @@ class BatchRepositoryImpl @Inject constructor(
             "keywords" to batch.keywords,
             "purchaseCount" to batch.purchaseCount,
             "folder" to batch.folder,
-            "orderIndex" to batch.orderIndex
+            "orderIndex" to batch.orderIndex,
+            "isDemo" to batch.isDemo
         )
         if (isCreate) {
             payload["createdAt"] = FieldValue.serverTimestamp()

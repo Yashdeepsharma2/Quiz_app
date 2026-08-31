@@ -75,6 +75,7 @@ class CreateQuizViewModel @Inject constructor(
         baseLanguage: String,
         targetExams: List<String>,
         isDemo: Boolean,
+        folder: String = "",
         onSaved: () -> Unit,
         onError: (Throwable) -> Unit
     ) {
@@ -119,7 +120,8 @@ class CreateQuizViewModel @Inject constructor(
             medium = medium,
             baseLanguage = baseLanguage,
             targetExams = targetExams,
-            isDemo = isDemo
+            isDemo = isDemo,
+            folder = folder
         )
         viewModelScope.launch {
             try {

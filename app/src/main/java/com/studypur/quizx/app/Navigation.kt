@@ -334,6 +334,12 @@ fun Navigation(
             }
         }
 
+        composable("offers") {
+            com.studypur.quizx.student.offers.OffersScreen(
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
         composable("dashboard") {
             com.studypur.quizx.student.dashboard.StudentMainScreen(
                 onSearchClick = { navController.navigate("search_screen") },
@@ -341,6 +347,7 @@ fun Navigation(
                 onProfileClick = { navController.navigate("profile") },
                 onNotificationClick = { navController.navigate("notifications_list") },
                 onLeaderboardClick = { navController.navigate("leaderboard") },
+                onOffersClick = { navController.navigate("offers") },
                 onLinkEmailClick = { navController.navigate("link_email") },
                 onBecomeCreatorClick = { navController.navigate("creator_request") },
                 onAdminPanelClick = { navController.navigate("owner_dashboard") },
@@ -438,7 +445,10 @@ fun Navigation(
                     onCreateAnnouncementClick = { navController.navigate("create_announcement") },
                     onManageCouponsClick = { navController.navigate("manage_coupons") },
                     onManageUsersClick = { navController.navigate("manage_users") },
-                    onReportsClick = { navController.navigate("owner_reports") }
+                    onReportsClick = { navController.navigate("owner_reports") },
+                    onManageTargetExamPoolClick = { navController.navigate("manage_target_exam_pool") },
+                    onSystemLogsClick = { navController.navigate("system_logs") },
+                    onAccessMatrixClick = { navController.navigate("admin_access_matrix") }
                 )
             } else {
                 LaunchedEffect(Unit) {
@@ -474,7 +484,15 @@ fun Navigation(
                 onAddQuestionClick = { testId -> navController.navigate("add_question/$testId") },
                 onHostLiveClick = { testId -> navController.navigate("live_create/$testId") },
                 onEditTestClick = { testId -> navController.navigate("edit_quiz/$testId") },
-                onManageQuestionsClick = { testId -> navController.navigate("manage_questions/$testId") }
+                onManageQuestionsClick = { testId -> navController.navigate("manage_questions/$testId") },
+                onManageAttemptsClick = { testId -> navController.navigate("manage_attempts/$testId") }
+            )
+        }
+        composable("manage_attempts/{testId}") { backStackEntry ->
+            val testId = backStackEntry.arguments?.getString("testId") ?: return@composable
+            com.studypur.quizx.creator.attempts.ManageAttemptsScreen(
+                testId = testId,
+                onBack = { navController.popBackStack() }
             )
         }
         composable("edit_quiz/{testId}") { backStackEntry ->
@@ -790,6 +808,21 @@ fun Navigation(
                 onClose = { navController.popBackStack(route = "creator_dashboard", inclusive = false) }
             )
         }
+        composable("manage_target_exam_pool") {
+            com.studypur.quizx.owner.pool.ManageTargetExamPoolScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable("admin_access_matrix") {
+            com.studypur.quizx.owner.users.AdminAccessMatrixScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable("system_logs") {
+            com.studypur.quizx.owner.logs.SystemLogsScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
         composable("live_join") {
             com.studypur.quizx.live.LiveJoinScreen(
                 onJoined = { sessionId ->
@@ -829,7 +862,7 @@ fun Navigation(
         }
         composable("manage_users") {
             val role = GetSession.getUserRole(context)
-            if (role.isOwner) {
+            if (role.isCreatorOrAbove) {
                 com.studypur.quizx.owner.users.ManageUsers(
                     onUserClick = { userId -> navController.navigate("user_details/$userId") }
                 )

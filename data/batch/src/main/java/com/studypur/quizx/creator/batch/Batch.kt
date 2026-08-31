@@ -28,5 +28,6 @@ data class Batch(
     val keywords: List<String> = emptyList(),
     val purchaseCount: Int = 0,
     val folder: String = "",
-    val orderIndex: Int = 0
+    val orderIndex: Int = 0,
+    val isDemo: Boolean = false
 )

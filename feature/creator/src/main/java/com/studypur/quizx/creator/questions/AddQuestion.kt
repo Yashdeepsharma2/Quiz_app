@@ -136,6 +136,7 @@ fun RawTextAddTab(
     val vmState by viewModel.state.collectAsState()
     val isSaving = vmState.isSaving
     var rawText by remember { mutableStateOf("") }
+    var sectionName by remember { mutableStateOf("") }
     var parsedCount by remember { mutableStateOf(0) }
     val showMessage = AppMessage.show()
 
@@ -160,6 +161,13 @@ fun RawTextAddTab(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
+                    value = sectionName,
+                    onValueChange = { sectionName = it },
+                    label = { Text("Target Folder/Section (Optional)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
                     value = rawText,
                     onValueChange = {
                         rawText = it
@@ -177,7 +185,12 @@ fun RawTextAddTab(
 
         Button(
             onClick = {
-                val questions = QuestionParser.parseBulkText(rawText)
+                val parsed = QuestionParser.parseBulkText(rawText)
+                val questions = if (sectionName.isNotBlank()) {
+                    parsed.map { it.copy(section = sectionName.trim()) }
+                } else {
+                    parsed
+                }
                 if (questions.isEmpty()) {
                     showMessage("No questions found to parse.")
                     return@Button
@@ -331,6 +344,7 @@ fun ZipImportTab(
     // isSaving only covers the bulk Firestore write.
     var isProcessing by remember { mutableStateOf(false) }
     var selectedFileName by remember { mutableStateOf<String?>(null) }
+    var sectionName by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val showMessage = AppMessage.show()
@@ -345,7 +359,12 @@ fun ZipImportTab(
             isProcessing = true
             scope.launch {
                 try {
-                    val questions = ZipParser.parseZipAndUploadImages(context, uri, testId)
+                    val parsed = ZipParser.parseZipAndUploadImages(context, uri, testId)
+                    val questions = if (sectionName.isNotBlank()) {
+                        parsed.map { it.copy(section = sectionName.trim()) }
+                    } else {
+                        parsed
+                    }
                     if (questions.isEmpty()) {
                         showMessage("No valid questions found in the ZIP.")
                         isProcessing = false
@@ -393,6 +412,13 @@ fun ZipImportTab(
                     contentDescription = "ZIP File",
                     modifier = Modifier.size(64.dp),
                     tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = sectionName,
+                    onValueChange = { sectionName = it },
+                    label = { Text("Target Folder/Section (Optional)") },
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text("Upload a ZIP file containing questions (.txt, .json) and images (.png, .jpg).")

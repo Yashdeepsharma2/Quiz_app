@@ -33,5 +33,6 @@ data class TestModel(
     val medium: String = "",
     val baseLanguage: String = "English",
     val targetExams: List<String> = emptyList(),
-    val isDemo: Boolean = false
+    val isDemo: Boolean = false,
+    val folder: String = ""
 )

@@ -2,12 +2,12 @@
 // screen to push a notification to every user / batch-subscriber /
 // exam-subscriber.
 
-const { functions, admin, db, enforceRateLimit, requireRole } = require("../bootstrap");
+const { functions, admin, db, enforceRateLimit, requirePermission, writeAuditLog } = require("../bootstrap");
 const logger = require("firebase-functions/logger");
 
 async function sendTopicNotification(callerId, data) {
     await enforceRateLimit({ action: "sendTopicNotification", userId: callerId, windowMs: 60000, maxPerWindow: 5 });
-    await requireRole(callerId, ["OWNER"]);
+    await requirePermission(callerId, "BROADCAST_NOTIFICATIONS");
 
     const { title, message, topic, route, contentId, batchId, testId, attemptId, sessionId } = data || {};
     if (!title || !message || !topic) {
@@ -59,6 +59,30 @@ async function sendTopicNotification(callerId, data) {
     }
 
     try {
+        // Store broadcast in a central table so we have an audit trail
+        // and can display past announcements in the app if desired.
+        const ref = db.collection("announcements").doc();
+        await ref.set({
+            announcementId: ref.id,
+            title,
+            message,
+            topic,
+            routing: dataPayload,
+            createdBy: callerId,
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+
+        // Audit Log
+        await writeAuditLog({
+            actorId: callerId,
+            actorRole: "OWNER/ADMIN",
+            action: "BROADCAST_SENT",
+            targetType: "TOPIC",
+            targetId: topic,
+            description: `Sent broadcast notification to ${topic}`,
+            metadata: { title, message }
+        });
+
         const response = await admin.messaging().send({
             topic,
             notification: { title, body: message },
