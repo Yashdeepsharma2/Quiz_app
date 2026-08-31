@@ -65,6 +65,13 @@ exports.adminDeleteUser = callable.onCall(async (data, context) => {
     return userHandlers.adminDeleteUser(context.auth.uid, data);
 });
 
+exports.processCreatorRequest = callable.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    }
+    return userHandlers.processCreatorRequest(context.auth.uid, data);
+});
+
 exports.updateStaffPermissions = callable.onCall(async (data, context) => {
     if (!context.auth) {
         throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");

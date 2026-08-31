@@ -376,13 +376,92 @@ async function adminDeleteUser(callerId, data) {
     return { success: true, message: "User deleted successfully." };
 }
 
+/**
+ * Process a pending creator application (approve or reject).
+ */
+async function processCreatorRequest(callerId, data) {
+    await enforceRateLimit({ action: "processCreatorRequest", userId: callerId, windowMs: 60000, maxPerWindow: 20 });
+    await requirePermission(callerId, "CHANGE_USER_ROLES");
+
+    const { requestId, approve } = data || {};
+    if (!requestId || typeof approve !== "boolean") {
+        throw new functions.https.HttpsError("invalid-argument", "Missing requestId or approve status.");
+    }
+
+    try {
+        const reqRef = db.collection("creatorRequests").doc(requestId);
+        const reqSnap = await reqRef.get();
+
+        if (!reqSnap.exists) {
+            throw new functions.https.HttpsError("not-found", "Creator request not found.");
+        }
+
+        const reqData = reqSnap.data();
+        if (reqData.status !== "PENDING") {
+            throw new functions.https.HttpsError("failed-precondition", "Request is no longer pending.");
+        }
+
+        const targetUserId = reqData.userId;
+        const newStatus = approve ? "APPROVED" : "REJECTED";
+
+        await writeAuditLog({
+            actorId: callerId,
+            actorRole: "ADMIN",
+            action: `CREATOR_REQUEST_${newStatus}`,
+            targetType: "CREATOR_REQUEST",
+            targetId: requestId,
+            description: `Creator application ${newStatus.toLowerCase()}`,
+            metadata: { targetUserId }
+        });
+
+        await db.runTransaction(async (tx) => {
+            // Update request status
+            tx.update(reqRef, {
+                status: newStatus,
+                processedAt: admin.firestore.FieldValue.serverTimestamp(),
+                processedBy: callerId
+            });
+
+            // If approved, update user role
+            if (approve) {
+                const userRef = db.collection("users").doc(targetUserId);
+                tx.update(userRef, {
+                    role: "CREATOR",
+                    isCreatorApproved: true,
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                });
+            }
+
+            // Send notification
+            const notifRef = db.collection("userNotifications").doc();
+            tx.set(notifRef, {
+                notificationId: notifRef.id,
+                userId: targetUserId,
+                title: "Creator Application Update",
+                message: approve
+                    ? "Congratulations! Your application to become a Creator has been approved."
+                    : "Unfortunately, your application to become a Creator has been rejected at this time.",
+                type: "GENERAL",
+                isRead: false,
+                createdAt: admin.firestore.FieldValue.serverTimestamp()
+            });
+        });
+
+        return { success: true, message: `Application ${newStatus.toLowerCase()} successfully.` };
+    } catch (error) {
+        logger.error("Error processing creator request:", error);
+        throw new functions.https.HttpsError("internal", "Failed to process request.");
+    }
+}
+
 module.exports = {
     updateUserRole,
     logoutOtherDevices,
     registerSession,
     deleteMyAccount,
     adminBlockUser,
-    adminDeleteUser
+    adminDeleteUser,
+    processCreatorRequest
 };
 
 /**

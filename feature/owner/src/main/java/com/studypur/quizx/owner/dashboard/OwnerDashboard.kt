@@ -32,6 +32,7 @@ fun OwnerDashboard(
     onCreateAnnouncementClick: () -> Unit,
     onManageCouponsClick: () -> Unit = {},
     onManageUsersClick: () -> Unit = {},
+    onCreatorRequestsClick: () -> Unit = {},
     onReportsClick: () -> Unit = {},
     onManageTargetExamPoolClick: () -> Unit = {},
     onSystemLogsClick: () -> Unit = {},
@@ -110,6 +111,10 @@ fun OwnerDashboard(
                 AdminScope.USER_MANAGEMENT -> {
                     if (viewModel.hasPermission(AdminPermission.VIEW_USERS)) {
                         Button(onClick = onManageUsersClick, modifier = Modifier.fillMaxWidth()) { Text("Manage Users") }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    if (viewModel.hasPermission(AdminPermission.CHANGE_USER_ROLES)) {
+                        Button(onClick = onCreatorRequestsClick, modifier = Modifier.fillMaxWidth()) { Text("Creator Requests") }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
