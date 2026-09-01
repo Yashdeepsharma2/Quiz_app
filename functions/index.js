@@ -24,6 +24,7 @@ const aiHandlers = require("./handlers/ai");
 const agoraHandlers = require("./handlers/agora");
 const subscriptionHandlers = require("./handlers/subscriptions");
 const teamQuizHandlers = require("./handlers/team_quiz");
+const contentHandlers = require("./handlers/content");
 
 exports.createRazorpayOrder = callable.onCall(async (data, context) => {
     if (!context.auth) {
@@ -447,4 +448,14 @@ exports.getMyStaffPermissions = callable.onCall(async (data, context) => {
     const permissions = snap.exists ? (snap.data().permissions || []) : [];
 
     return { success: true, data: { permissions } };
+});
+
+exports.adminDeleteBatch = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return contentHandlers.adminDeleteBatch(context.auth.uid, data);
+});
+
+exports.adminDeleteTest = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return contentHandlers.adminDeleteTest(context.auth.uid, data);
 });

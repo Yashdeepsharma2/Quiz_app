@@ -13,6 +13,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Tab
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,34 +38,69 @@ fun ModerateContent(viewModel: ModerateContentViewModel = hiltViewModel()) {
             modifier = Modifier.padding(16.dp)
         )
 
+        TabRow(selectedTabIndex = state.selectedTab) {
+            Tab(selected = state.selectedTab == 0, onClick = { viewModel.selectTab(0) }, text = { Text("Batches") })
+            Tab(selected = state.selectedTab == 1, onClick = { viewModel.selectTab(1) }, text = { Text("Quizzes") })
+        }
+
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             when {
                 state.isLoading -> LoadingState()
-                state.error != null && state.batches.isEmpty() -> ErrorState(
-                    title = "Couldn't load batches",
+                state.error != null && state.batches.isEmpty() && state.tests.isEmpty() -> ErrorState(
+                    title = "Couldn't load content",
                     description = state.error?.message,
                     onRetry = { viewModel.load() }
                 )
-                state.batches.isEmpty() -> EmptyState(
-                    title = "No batches",
-                    description = "Nothing to moderate right now."
-                )
-                else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(state.batches, key = { it.batchId }) { batch ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(batch.title, style = MaterialTheme.typography.titleMedium)
-                                Text("Creator ID: ${batch.createdBy}")
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End
+                state.selectedTab == 0 -> {
+                    if (state.batches.isEmpty()) {
+                        EmptyState(title = "No batches", description = "Nothing to moderate right now.")
+                    } else {
+                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            items(state.batches, key = { it.batchId }) { batch ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
                                 ) {
-                                    TextButton(onClick = { viewModel.delete(batch.batchId) }) {
-                                        Text("Delete")
+                                    Column(modifier = Modifier.padding(16.dp)) {
+                                        Text(batch.title, style = MaterialTheme.typography.titleMedium)
+                                        Text("Creator ID: ${batch.createdBy}")
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.End
+                                        ) {
+                                            TextButton(onClick = { viewModel.deleteBatch(batch.batchId) }) {
+                                                Text("Delete")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                state.selectedTab == 1 -> {
+                    if (state.tests.isEmpty()) {
+                        EmptyState(title = "No quizzes", description = "Nothing to moderate right now.")
+                    } else {
+                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            items(state.tests, key = { it.testId }) { test ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                ) {
+                                    Column(modifier = Modifier.padding(16.dp)) {
+                                        Text(test.title, style = MaterialTheme.typography.titleMedium)
+                                        Text("Creator ID: ${test.createdBy}")
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.End
+                                        ) {
+                                            TextButton(onClick = { viewModel.deleteTest(test.testId) }) {
+                                                Text("Delete")
+                                            }
+                                        }
                                     }
                                 }
                             }
