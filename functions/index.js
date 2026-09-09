@@ -25,6 +25,7 @@ const agoraHandlers = require("./handlers/agora");
 const subscriptionHandlers = require("./handlers/subscriptions");
 const teamQuizHandlers = require("./handlers/team_quiz");
 const contentHandlers = require("./handlers/content");
+const homepageHandlers = require("./handlers/homepage");
 
 exports.createRazorpayOrder = callable.onCall(async (data, context) => {
     if (!context.auth) {
@@ -449,6 +450,10 @@ exports.getMyStaffPermissions = callable.onCall(async (data, context) => {
 
     return { success: true, data: { permissions } };
 });
+
+// Public homepage + search + Open Graph share cards (no auth; served to
+// social crawlers and anonymous visitors). See handlers/homepage.js.
+exports.homepage = functions.https.onRequest((req, res) => homepageHandlers.homepage(req, res));
 
 exports.adminDeleteBatch = callable.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");

@@ -21,7 +21,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import android.content.Intent
+import android.net.Uri
 import com.studypur.quizx.R
+import com.studypur.quizx.banner.HomepageBanner
 import com.studypur.quizx.auth.session.GetSession
 import com.studypur.quizx.student.purchases.CourseProgressTracker
 import kotlinx.coroutines.delay
@@ -240,6 +243,17 @@ fun DashboardScreen(
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
+            }
+        }
+
+        item {
+            // --- PROMO BANNER SLIDER (owner-managed marketing slots) ---
+            if (state.homepageBanners.isNotEmpty()) {
+                HomepagePromoCarousel(
+                    banners = state.homepageBanners,
+                    onBatchClick = onBatchClick,
+                    onTestClick = onTestClick
+                )
             }
         }
 
@@ -568,6 +582,134 @@ fun DashboardScreen(
     }
         if (isRefreshing) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter))
+        }
+    }
+}
+
+/**
+ * Auto-scrolling carousel of owner-curated [HomepageBanner]s. Image-first
+ * cards (unlike the announcement slider, which is text-first) because a
+ * promo banner is fundamentally a visual slot.
+ *
+ * Tapping a banner resolves its [HomepageBanner.linkType]:
+ *  - BATCH -> [onBatchClick]
+ *  - TEST  -> [onTestClick]
+ *  - URL   -> opened in the system browser
+ *  - NONE  -> no-op
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun HomepagePromoCarousel(
+    banners: List<HomepageBanner>,
+    onBatchClick: (String) -> Unit = {},
+    onTestClick: (String) -> Unit = {}
+) {
+    val context = LocalContext.current
+    val pagerState = rememberPagerState(pageCount = { banners.size })
+
+    LaunchedEffect(pagerState, banners.size) {
+        while (banners.size > 1) {
+            delay(3500)
+            val next = (pagerState.currentPage + 1) % banners.size
+            pagerState.animateScrollToPage(next)
+        }
+    }
+
+    fun handleTap(banner: HomepageBanner) {
+        when (banner.linkType) {
+            HomepageBanner.LINK_BATCH -> onBatchClick(banner.linkValue)
+            HomepageBanner.LINK_TEST -> onTestClick(banner.linkValue)
+            HomepageBanner.LINK_URL -> {
+                if (banner.linkValue.isNotBlank()) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(banner.linkValue))
+                        )
+                    }
+                }
+            }
+            else -> Unit // LINK_NONE
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(150.dp)
+                .padding(horizontal = 16.dp)
+        ) { page ->
+            val banner = banners[page]
+            Card(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { handleTap(banner) },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                if (banner.imageUrl.isNotBlank()) {
+                    coil.compose.AsyncImage(
+                        model = banner.imageUrl,
+                        contentDescription = banner.title.ifBlank { "Promo banner" },
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Column {
+                            Text(
+                                text = banner.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (banner.subtitle.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = banner.subtitle,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pager indicators.
+        Row(
+            modifier = Modifier
+                .wrapContentHeight()
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            repeat(pagerState.pageCount) { iteration ->
+                val color = if (pagerState.currentPage == iteration)
+                    MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                Box(
+                    modifier = Modifier
+                        .padding(2.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                        .size(8.dp)
+                )
+            }
         }
     }
 }

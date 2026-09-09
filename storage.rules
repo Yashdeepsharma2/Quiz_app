@@ -32,6 +32,20 @@ service firebase.storage {
         firestore.get(/databases/(default)/documents/tests/$(testId)).data.createdBy == request.auth.uid;
     }
 
+    // Homepage promo banner images uploaded by the owner via the
+    // ManageBanners screen. These are PUBLICLY readable so the web
+    // homepage carousel and social/OG crawlers (WhatsApp/Facebook) can
+    // fetch them without auth; only the OWNER may write them. Writes are
+    // gated to `image/*` under 10 MB (banners are wide but can be large).
+    match /homepage_banners/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null &&
+        firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)) &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "OWNER" &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+    }
+
     // Default-deny anything else.
     match /{allPaths=**} {
       allow read, write: if false;

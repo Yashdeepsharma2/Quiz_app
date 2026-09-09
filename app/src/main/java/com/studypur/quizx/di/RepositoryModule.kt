@@ -2,6 +2,8 @@ package com.studypur.quizx.di
 
 import com.studypur.quizx.data.announcements.AnnouncementRepository
 import com.studypur.quizx.data.announcements.AnnouncementRepositoryImpl
+import com.studypur.quizx.data.banners.HomepageBannerRepository
+import com.studypur.quizx.data.banners.HomepageBannerRepositoryImpl
 import com.studypur.quizx.data.batch.BatchRepository
 import com.studypur.quizx.data.batch.BatchRepositoryImpl
 import com.studypur.quizx.data.battle.BattleRepository
@@ -160,6 +162,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindCreatorRequestRepository(impl: CreatorRequestRepositoryImpl): CreatorRequestRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHomepageBannerRepository(impl: HomepageBannerRepositoryImpl): HomepageBannerRepository
 
     @Binds
     @Singleton

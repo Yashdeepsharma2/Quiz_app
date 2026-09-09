@@ -6,6 +6,34 @@
   "storage": {
     "rules": "storage.rules"
   },
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/s/batch/**",
+        "function": { "functionId": "homepage" }
+      },
+      {
+        "source": "/s/test/**",
+        "function": { "functionId": "homepage" }
+      },
+      {
+        "source": "/**",
+        "function": { "functionId": "homepage" }
+      }
+    ],
+    "headers": [
+      {
+        "source": "**/*.png",
+        "headers": [ { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" } ]
+      }
+    ]
+  },
   "functions": [
     {
       "source": "functions",
