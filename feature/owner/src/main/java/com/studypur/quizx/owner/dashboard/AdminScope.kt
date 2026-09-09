@@ -7,5 +7,6 @@ enum class AdminScope(val title: String) {
     FINANCE_PAYOUT("Finance / Payouts"),
     REPORTS("Reports"),
     SYSTEM_INFRASTRUCTURE("System / Infrastructure"),
-    LIVE_COMMUNITY("Live / Community")
+    LIVE_COMMUNITY("Live / Community"),
+    HOME_MARKETING("Homepage / Marketing")
 }

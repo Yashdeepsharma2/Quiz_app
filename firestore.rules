@@ -128,6 +128,16 @@ service cloud.firestore {
       allow write: if isOwner();
     }
 
+    // Owner-curated homepage promo banners. Readable by any signed-in
+    // user (students see the carousel on their home); the OWNER manages
+    // rows. The public homepage + OG crawlers never read Firestore
+    // directly — they go through `getPublicHomepage` / `shareCard`
+    // Cloud Functions which use the admin SDK.
+    match /homepage_banners/{bannerId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner();
+    }
+
     match /coupons/{couponId} {
       allow read: if isAuthenticated();
       allow write: if isOwner();

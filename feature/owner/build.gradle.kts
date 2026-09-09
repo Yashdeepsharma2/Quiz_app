@@ -26,9 +26,11 @@ dependencies {
     implementation(project(":data:batch"))
     implementation(project(":data:payment"))
     implementation(project(":data:gamification"))   // OperationsReportRepository
+    implementation(project(":data:engagement"))     // HomepageBannerRepository
 
     implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-functions")
+    implementation("com.google.firebase:firebase-storage") // banner image upload
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
 }

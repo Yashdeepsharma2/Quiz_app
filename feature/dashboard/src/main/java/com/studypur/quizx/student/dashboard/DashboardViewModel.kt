@@ -8,7 +8,9 @@ import com.studypur.quizx.common.Logger
 import com.studypur.quizx.creator.batch.Batch
 import com.studypur.quizx.creator.quiz.TestModel
 import com.studypur.quizx.api.discovery.DiscoveryApi
+import com.studypur.quizx.banner.HomepageBanner
 import com.studypur.quizx.data.announcements.AnnouncementRepository
+import com.studypur.quizx.data.banners.HomepageBannerRepository
 import com.studypur.quizx.data.batch.BatchRepository
 import com.studypur.quizx.data.enrollments.EnrollmentRepository
 import com.studypur.quizx.data.gamification.GamificationRepository
@@ -32,6 +34,8 @@ data class DashboardUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val announcements: List<Announcement> = emptyList(),
+    /** Owner-curated promo banners, filtered to those live "right now". */
+    val homepageBanners: List<HomepageBanner> = emptyList(),
     val recommendedBatches: List<Batch> = emptyList(),
     val popularTests: List<TestModel> = emptyList(),
     val enrolledBatches: List<Batch> = emptyList(),
@@ -59,6 +63,7 @@ class DashboardViewModel @Inject constructor(
     private val tests: TestRepository,
     private val enrollments: EnrollmentRepository,
     private val announcements: AnnouncementRepository,
+    private val homepageBanners: HomepageBannerRepository,
     private val gamification: GamificationRepository,
     private val liveSessions: LiveSessionRepository,
     @ApplicationContext private val appContext: Context
@@ -104,7 +109,7 @@ class DashboardViewModel @Inject constructor(
                 return@launch
             }
             try {
-                // Five independent fetches kicked off in parallel; the
+                // Six independent fetches kicked off in parallel; the
                 // whole block runs under a single PerfTracer trace so
                 // we can see end-to-end dashboard load latency in the
                 // Firebase Console (broken down by initial vs refresh
@@ -118,6 +123,10 @@ class DashboardViewModel @Inject constructor(
                         val recommendedAsync = async { DiscoveryApi.getRecommendedBatches(userId, limit = 5) }
                         val popularAsync = async { tests.getPopular(limit = 5) }
                         val announcementsAsync = async { announcements.getAll() }
+                        val bannersAsync = async {
+                            runCatching { homepageBanners.getAllActive() }
+                                .getOrDefault(emptyList())
+                        }
                         val gamiAsync = async {
                             runCatching { gamification.getForUser(userId) }
                                 .getOrDefault(null) ?: GamificationData(userId = userId)
@@ -128,6 +137,7 @@ class DashboardViewModel @Inject constructor(
                             recommended = recommendedAsync.await(),
                             popular = popularAsync.await(),
                             rawAnnouncements = announcementsAsync.await(),
+                            rawBanners = bannersAsync.await(),
                             gamification = gamiAsync.await()
                         )
                     }
@@ -147,11 +157,16 @@ class DashboardViewModel @Inject constructor(
                     }
                     .sortedByDescending { it.createdAt }
 
+                // Promo banners that are both owner-active AND inside their
+                // scheduling window right now (see HomepageBanner.isLiveNow).
+                val visibleBanners = results.rawBanners.filter { it.isLiveNow() }
+
                 _state.update {
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
                         announcements = visibleAnnouncements,
+                        homepageBanners = visibleBanners,
                         recommendedBatches = results.recommended,
                         popularTests = results.popular,
                         enrolledBatches = enrolledBatches,
@@ -185,6 +200,7 @@ class DashboardViewModel @Inject constructor(
         val recommended: List<Batch>,
         val popular: List<TestModel>,
         val rawAnnouncements: List<Announcement>,
+        val rawBanners: List<HomepageBanner>,
         val gamification: GamificationData
     )
 }

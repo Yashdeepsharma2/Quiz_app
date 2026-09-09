@@ -28,6 +28,7 @@ import com.studypur.quizx.creator.series.CreateSeries
 import com.studypur.quizx.notification.send.CreateAnnouncement
 import com.studypur.quizx.owner.content.ModerateContent
 import com.studypur.quizx.owner.dashboard.OwnerDashboard
+import com.studypur.quizx.owner.banners.ManageBanners
 import com.studypur.quizx.owner.payments.Payouts
 import com.studypur.quizx.payment.PaymentScreen
 import com.studypur.quizx.result.analysis.AnalysisScreen
@@ -449,7 +450,8 @@ fun Navigation(
                     onReportsClick = { navController.navigate("owner_reports") },
                     onManageTargetExamPoolClick = { navController.navigate("manage_target_exam_pool") },
                     onSystemLogsClick = { navController.navigate("system_logs") },
-                    onAccessMatrixClick = { navController.navigate("admin_access_matrix") }
+                    onAccessMatrixClick = { navController.navigate("admin_access_matrix") },
+                    onManageHomepageBannersClick = { navController.navigate("manage_homepage_banners") }
                 )
             } else {
                 LaunchedEffect(Unit) {
@@ -542,6 +544,9 @@ fun Navigation(
         }
         composable("moderate_content") {
             ModerateContent()
+        }
+        composable("manage_homepage_banners") {
+            ManageBanners(onBackClick = { navController.popBackStack() })
         }
         composable("review_reports") {
             com.studypur.quizx.creator.questions.ReviewReports()

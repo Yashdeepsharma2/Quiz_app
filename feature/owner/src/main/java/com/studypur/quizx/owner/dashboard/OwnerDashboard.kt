@@ -37,6 +37,7 @@ fun OwnerDashboard(
     onManageTargetExamPoolClick: () -> Unit = {},
     onSystemLogsClick: () -> Unit = {},
     onAccessMatrixClick: () -> Unit = {},
+    onManageHomepageBannersClick: () -> Unit = {},
     viewModel: OwnerDashboardViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -159,6 +160,17 @@ fun OwnerDashboard(
                         Button(onClick = onCreateAnnouncementClick, modifier = Modifier.fillMaxWidth()) { Text("Publish Announcement") }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
+                }
+                AdminScope.HOME_MARKETING -> {
+                    Button(onClick = onManageHomepageBannersClick, modifier = Modifier.fillMaxWidth()) { Text("Manage Homepage Banners") }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "Upload promo banner images, set their tap destination and scheduling window, "
+                            + "reorder the home carousel, and control visibility. Changes are reflected on "
+                            + "the student home and the public homepage.",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
                 }
             }
         }
