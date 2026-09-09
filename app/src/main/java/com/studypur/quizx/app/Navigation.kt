@@ -445,6 +445,7 @@ fun Navigation(
                     onCreateAnnouncementClick = { navController.navigate("create_announcement") },
                     onManageCouponsClick = { navController.navigate("manage_coupons") },
                     onManageUsersClick = { navController.navigate("manage_users") },
+                    onCreatorRequestsClick = { navController.navigate("manage_creator_requests") },
                     onReportsClick = { navController.navigate("owner_reports") },
                     onManageTargetExamPoolClick = { navController.navigate("manage_target_exam_pool") },
                     onSystemLogsClick = { navController.navigate("system_logs") },
@@ -866,6 +867,14 @@ fun Navigation(
                 com.studypur.quizx.owner.users.ManageUsers(
                     onUserClick = { userId -> navController.navigate("user_details/$userId") }
                 )
+            } else {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            }
+        }
+        composable("manage_creator_requests") {
+            val role = GetSession.getUserRole(context)
+            if (role.isCreatorOrAbove) {
+                com.studypur.quizx.owner.creatorrequests.ManageCreatorRequests()
             } else {
                 LaunchedEffect(Unit) { navController.popBackStack() }
             }
