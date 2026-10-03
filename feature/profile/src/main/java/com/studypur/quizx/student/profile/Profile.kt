@@ -26,10 +26,12 @@ fun Profile(
     onReferClick: () -> Unit = {},
     onBookmarksClick: () -> Unit = {},
     onNotesClick: () -> Unit = {},
+    onOffersClick: () -> Unit = {},
     onTasksClick: () -> Unit = {},
     onFavouriteCategoriesClick: () -> Unit = {},
     onStudentAnalyticsClick: () -> Unit = {},
     onQuizHistoryClick: () -> Unit = {},
+    onMyReportsClick: () -> Unit = {},
     onPrivacyClick: () -> Unit = {},
     onTermsClick: () -> Unit = {},
     onRefundPolicyClick: () -> Unit = {},
@@ -293,6 +295,22 @@ fun Profile(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Quiz Attempt History")
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = onMyReportsClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("My Reports & Replies")
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = onOffersClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.profile_offers))
             }
             Spacer(modifier = Modifier.height(8.dp))
 

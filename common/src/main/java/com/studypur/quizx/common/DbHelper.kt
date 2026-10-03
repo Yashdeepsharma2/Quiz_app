@@ -35,6 +35,8 @@ object DbHelper {
         const val GAMIFICATION = "gamification"
         const val CREATOR_REQUESTS = "creatorRequests"
         const val REPORTED_QUESTIONS = "reportedQuestions"
+        const val REPORTED_COMMENTS = "reportedComments"
+        const val DISCUSSION_COMMENTS = "discussion_comments"
         const val BOOKMARKS = "bookmarks"
         const val NOTES = "notes"
         const val BATTLE_QUEUE = "battleQueue"

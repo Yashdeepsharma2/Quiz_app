@@ -37,9 +37,10 @@
   "functions": [
     {
       "source": "functions",
-      "runtime": "nodejs18",
+      "runtime": "nodejs22",
       "ignore": [
         "node_modules",
+        "test",
         ".git",
         "firebase-debug.log",
         "firebase-debug.*.log",

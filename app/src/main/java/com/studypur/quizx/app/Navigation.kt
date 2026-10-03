@@ -369,6 +369,7 @@ fun Navigation(
                 onFavouriteCategoriesClick = { navController.navigate("favourite_categories") },
                 onStudentAnalyticsClick = { navController.navigate("student_analytics") },
                 onQuizHistoryClick = { navController.navigate("quiz_history") },
+                onMyReportsClick = { navController.navigate("my_reports") },
                 onBattleHistoryClick = { navController.navigate("battle_history") },
                 onMyPaymentsClick = { navController.navigate("my_payments") },
                 onMyDownloadsClick = { navController.navigate("my_downloads") },
@@ -396,26 +397,50 @@ fun Navigation(
             com.studypur.quizx.notification.receive.NotificationsList(
                 onBackClick = { navController.popBackStack() },
                 onNotificationClick = { notification ->
-                    when (notification.type) {
-                        "RESULT" -> navController.navigate("quiz_history")
-                        "PAYMENT" -> navController.navigate("dashboard") // Typically My Courses
-                        "EARNING" -> navController.navigate("my_earnings")
-                        "BATTLE" -> {
-                            val battleId = notification.message
-                                .substringAfter("battle_", "")
-                                .substringBefore(" ")
-                            if (battleId.isNotBlank()) {
-                                navController.navigate("battle_result/$battleId")
-                            } else {
-                                navController.navigate("battle_history")
+                    fun safeRouteId(key: String): String? = notification.routing[key]
+                        ?.takeIf { Regex("[A-Za-z0-9_-]{1,128}").matches(it) }
+
+                    val destination = when (notification.routing["route"]) {
+                        "batch_detail" -> safeRouteId("batchId")?.let { "batch_detail/$it" }
+                        "content_screen" -> safeRouteId("contentId")?.let { "content_screen/$it" }
+                        "take_quiz" -> safeRouteId("testId")?.let { "take_quiz/$it" }
+                        "notifications_list", "my_reports", "review_reports", "review_comment_reports",
+                        "my_payments", "my_downloads", "my_earnings", "battle_history", "live_join",
+                        "owner_dashboard", "owner_reports", "owner_payouts", "owner_refunds", "manage_creator_requests",
+                        "moderate_content", "system_logs" -> notification.routing["route"]
+                        else -> null
+                    }
+                    if (destination != null) {
+                        navController.navigate(destination)
+                    } else {
+                        when (notification.type) {
+                            "RESULT" -> navController.navigate("quiz_history")
+                            "PAYMENT" -> navController.navigate("dashboard")
+                            "EARNING", "REFUND_DEDUCTED" -> navController.navigate("my_earnings")
+                            "REFUND_APPROVED", "REFUND_REJECTED" -> navController.navigate("my_payments")
+                            "ADMIN_PAYMENT_RECEIVED", "ADMIN_SETTLEMENT" -> navController.navigate("system_logs")
+                            "ADMIN_MODERATION" -> navController.navigate("owner_reports")
+                            "REPORT_STATUS", "REPORT_REPLY" -> navController.navigate("my_reports")
+                            "BATTLE" -> {
+                                val battleId = notification.message
+                                    .substringAfter("battle_", "")
+                                    .substringBefore(" ")
+                                if (battleId.isNotBlank()) {
+                                    navController.navigate("battle_result/$battleId")
+                                } else {
+                                    navController.navigate("battle_history")
+                                }
                             }
+                            "BATCH" -> {
+                                val batchId = notification.message
+                                    .substringAfter("batch_", "")
+                                    .substringBefore(" ")
+                                if (Regex("[A-Za-z0-9_-]{1,128}").matches(batchId)) {
+                                    navController.navigate("batch_detail/$batchId")
+                                }
+                            }
+                            else -> Unit
                         }
-                        "BATCH" -> {
-                            // If targetId holds batchId, navigate to it
-                            val batchId = notification.message.substringAfter("batch_").substringBefore(" ") // Or parsed properly
-                            // navController.navigate("batch_detail/$batchId")
-                        }
-                        else -> {}
                     }
                 }
             )
@@ -451,7 +476,8 @@ fun Navigation(
                     onManageTargetExamPoolClick = { navController.navigate("manage_target_exam_pool") },
                     onSystemLogsClick = { navController.navigate("system_logs") },
                     onAccessMatrixClick = { navController.navigate("admin_access_matrix") },
-                    onManageHomepageBannersClick = { navController.navigate("manage_homepage_banners") }
+                    onManageHomepageBannersClick = { navController.navigate("manage_homepage_banners") },
+                    onFinanceDashboardClick = { navController.navigate("finance_management") }
                 )
             } else {
                 LaunchedEffect(Unit) {
@@ -546,7 +572,13 @@ fun Navigation(
             ModerateContent()
         }
         composable("manage_homepage_banners") {
-            ManageBanners(onBackClick = { navController.popBackStack() })
+            if (GetSession.getUserRole(context).isOwner) {
+                ManageBanners(onBackClick = { navController.popBackStack() })
+            } else {
+                LaunchedEffect(Unit) {
+                    navController.navigate("dashboard") { popUpTo(0) }
+                }
+            }
         }
         composable("review_reports") {
             com.studypur.quizx.creator.questions.ReviewReports()
@@ -693,6 +725,11 @@ fun Navigation(
             QuizHistory(
                 onBackClick = { navController.popBackStack() },
                 onResultClick = { attemptId -> navController.navigate("quiz_result/$attemptId") }
+            )
+        }
+        composable("my_reports") {
+            com.studypur.quizx.student.quiz.MyReportsScreen(
+                onBackClick = { navController.popBackStack() }
             )
         }
         composable("bookmarks") {
@@ -861,6 +898,70 @@ fun Navigation(
         composable("owner_payouts") {
             Payouts()
         }
+        composable("owner_refunds") {
+            if (GetSession.getUserRole(context).isOwner) {
+                com.studypur.quizx.owner.payments.RefundRequests()
+            } else {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            }
+        }
+        composable("finance_management") {
+            if (GetSession.getUserRole(context).isOwner) {
+                com.studypur.quizx.owner.finance.FinanceDashboardScreen(
+                    onBack = { navController.popBackStack() },
+                    onTransactions = { navController.navigate("finance_transactions") },
+                    onCreatorEarnings = { navController.navigate("creator_earnings_sheet") },
+                    onRevenueReports = { navController.navigate("revenue_reports") },
+                    onRawCsv = { navController.navigate("raw_csv_export") }
+                )
+            } else {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            }
+        }
+        composable("finance_transactions") {
+            if (GetSession.getUserRole(context).isOwner) {
+                com.studypur.quizx.owner.finance.FinanceTransactionsScreen(onBack = { navController.popBackStack() })
+            } else {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            }
+        }
+        composable("creator_earnings_sheet") {
+            if (GetSession.getUserRole(context).isOwner) {
+                com.studypur.quizx.owner.finance.CreatorEarningsScreen(
+                    onBack = { navController.popBackStack() },
+                    onCreatorClick = { creatorId -> navController.navigate("creator_earnings_sheet/$creatorId") }
+                )
+            } else {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            }
+        }
+        composable("creator_earnings_sheet/{creatorId}") { backStackEntry ->
+            val creatorId = backStackEntry.arguments?.getString("creatorId")
+                ?.takeIf { Regex("[A-Za-z0-9_-]{1,128}").matches(it) }
+                ?: return@composable
+            if (GetSession.getUserRole(context).isOwner) {
+                com.studypur.quizx.owner.finance.CreatorEarningsSheetScreen(
+                    creatorId = creatorId,
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            }
+        }
+        composable("revenue_reports") {
+            if (GetSession.getUserRole(context).isOwner) {
+                com.studypur.quizx.owner.finance.RevenueReportsScreen(onBack = { navController.popBackStack() })
+            } else {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            }
+        }
+        composable("raw_csv_export") {
+            if (GetSession.getUserRole(context).isOwner) {
+                com.studypur.quizx.owner.finance.RawCsvExportScreen(onBack = { navController.popBackStack() })
+            } else {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            }
+        }
         composable("manage_coupons") {
             com.studypur.quizx.owner.coupons.ManageCoupons(
                 onBackClick = { navController.popBackStack() }
@@ -897,10 +998,11 @@ fun Navigation(
             val role = GetSession.getUserRole(context)
             if (role.isOwner) {
                 com.studypur.quizx.owner.reports.Reports(
-                    onModerateContentClick = { navController.navigate("moderate_content") },
                     onReviewReportsClick = { navController.navigate("review_reports") },
                     onReviewCommentReportsClick = { navController.navigate("review_comment_reports") },
-                    onPayoutsClick = { navController.navigate("owner_payouts") }
+                    onCreatorRequestsClick = { navController.navigate("manage_creator_requests") },
+                    onPayoutsClick = { navController.navigate("owner_payouts") },
+                    onRefundsClick = { navController.navigate("owner_refunds") }
                 )
             } else {
                 LaunchedEffect(Unit) { navController.popBackStack() }
@@ -955,10 +1057,12 @@ fun Navigation(
                 onReferClick = { navController.navigate("referral_screen") },
                 onBookmarksClick = { navController.navigate("bookmarks") },
                 onNotesClick = { navController.navigate("notes") },
+                onOffersClick = { navController.navigate("offers") },
                 onTasksClick = { navController.navigate("tasks") },
                 onFavouriteCategoriesClick = { navController.navigate("favourite_categories") },
                 onStudentAnalyticsClick = { navController.navigate("student_analytics") },
                 onQuizHistoryClick = { navController.navigate("quiz_history") },
+                onMyReportsClick = { navController.navigate("my_reports") },
                 onBattleHistoryClick = { navController.navigate("battle_history") },
                 onMyPaymentsClick = { navController.navigate("my_payments") },
                 onMyDownloadsClick = { navController.navigate("my_downloads") },

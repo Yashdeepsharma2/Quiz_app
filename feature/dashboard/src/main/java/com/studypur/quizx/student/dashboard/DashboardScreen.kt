@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -620,11 +621,10 @@ fun HomepagePromoCarousel(
             HomepageBanner.LINK_BATCH -> onBatchClick(banner.linkValue)
             HomepageBanner.LINK_TEST -> onTestClick(banner.linkValue)
             HomepageBanner.LINK_URL -> {
-                if (banner.linkValue.isNotBlank()) {
+                val uri = Uri.parse(banner.linkValue.trim())
+                if (uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()) {
                     runCatching {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse(banner.linkValue))
-                        )
+                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
                     }
                 }
             }
@@ -656,12 +656,49 @@ fun HomepagePromoCarousel(
                 elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
                 if (banner.imageUrl.isNotBlank()) {
-                    coil.compose.AsyncImage(
-                        model = banner.imageUrl,
-                        contentDescription = banner.title.ifBlank { "Promo banner" },
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        coil.compose.AsyncImage(
+                            model = banner.imageUrl,
+                            contentDescription = if (banner.title.isBlank() && banner.subtitle.isBlank()) "Promo banner" else null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (banner.title.isNotBlank() || banner.subtitle.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))
+                                        )
+                                    )
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                if (banner.title.isNotBlank()) {
+                                    Text(
+                                        text = banner.title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (banner.subtitle.isNotBlank()) {
+                                    Text(
+                                        text = banner.subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.92f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
                 } else {
                     Box(
                         modifier = Modifier.fillMaxSize().padding(16.dp),

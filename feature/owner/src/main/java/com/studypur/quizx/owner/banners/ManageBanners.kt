@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
@@ -20,29 +21,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageMetadata
 import com.studypur.quizx.banner.HomepageBanner
 import com.studypur.quizx.common.Logger
 import com.studypur.quizx.ui.state.AppMessage
 import com.studypur.quizx.ui.state.EmptyState
 import com.studypur.quizx.ui.state.ErrorState
 import com.studypur.quizx.ui.state.LoadingState
+import java.net.URI
 import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
+private const val MAX_BANNER_IMAGE_BYTES = 10L * 1024L * 1024L
+private const val MILLIS_PER_DAY = 86_400_000L
+private const val MAX_SCHEDULE_DAYS = 3650L
+
 /**
- * Owner admin surface for "Homepage Banner Management" + "Promo Banner
- * Image Upload" (phrase 51 items 1 & 2). Each row is a [HomepageBanner]
- * stored in Firestore `homepage_banners`; the promo image bytes live in
- * Cloud Storage at `homepage_banners/{bannerId}.jpg` (public read so the
- * student home + public homepage can load it; write is OWNER-only via
- * `storage.rules`).
+ * Owner-only admin surface for homepage banners. Metadata is stored in
+ * Firestore `homepage_banners`; image bytes are uploaded to Cloud Storage.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,10 +58,17 @@ fun ManageBanners(
     LaunchedEffect(Unit) { viewModel.load() }
     val state by viewModel.state.collectAsState()
     val banners = state.banners
-    val isLoading = state.isLoading
-    // Non-null while the create/edit dialog is open. A freshly created row
-    // carries a pre-generated bannerId so the storage object path is stable.
+    val showMessage = AppMessage.show()
+    val showError = AppMessage.showError()
+    val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf<HomepageBanner?>(null) }
+    var pendingDelete by remember { mutableStateOf<HomepageBanner?>(null) }
+
+    LaunchedEffect(state.error) {
+        state.error?.let { error ->
+            showError(error.message?.takeIf(String::isNotBlank) ?: "Homepage banner operation failed.")
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -84,7 +96,7 @@ fun ManageBanners(
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             when {
-                isLoading -> LoadingState()
+                state.isLoading -> LoadingState()
                 state.error != null && banners.isEmpty() -> ErrorState(
                     title = "Couldn't load banners",
                     description = state.error?.message,
@@ -109,7 +121,7 @@ fun ManageBanners(
                                 onMove = { up -> viewModel.move(banner.bannerId, up) },
                                 onToggle = { viewModel.toggleActive(banner.bannerId, banner.isActive) },
                                 onEdit = { draft = banner },
-                                onDelete = { viewModel.delete(banner.bannerId) }
+                                onDelete = { pendingDelete = banner }
                             )
                         }
                     }
@@ -117,12 +129,68 @@ fun ManageBanners(
             }
 
             draft?.let { active ->
-                BannerEditorDialog(
-                    isNew = active.createdAt == 0L,
-                    initial = active,
-                    onDismiss = { draft = null },
-                    onSaved = { saved ->
-                        viewModel.save(saved) { draft = null }
+                key(active.bannerId) {
+                    BannerEditorDialog(
+                        isNew = active.createdAt == 0L,
+                        initial = active,
+                        onDismiss = { draft = null },
+                        onSaved = { saved, onError ->
+                            viewModel.save(
+                                banner = saved,
+                                onDone = {
+                                    draft = null
+                                    if (active.imageUrl.isNotBlank() && active.imageUrl != saved.imageUrl) {
+                                        scope.launch {
+                                            runCatching { deleteBannerImage(active.imageUrl) }
+                                                .onFailure { error ->
+                                                    Logger.w("ManageBanners", "old image cleanup failed", error)
+                                                    showError("Banner saved, but the previous image could not be removed.")
+                                                }
+                                        }
+                                    }
+                                },
+                                onError = onError
+                            )
+                        }
+                    )
+                }
+            }
+
+            pendingDelete?.let { banner ->
+                AlertDialog(
+                    onDismissRequest = { pendingDelete = null },
+                    title = { Text("Delete homepage banner?") },
+                    text = { Text("\"${banner.title.ifBlank { "Untitled banner" }}\" will be removed from the homepage.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            viewModel.delete(
+                                bannerId = banner.bannerId,
+                                onDone = {
+                                    pendingDelete = null
+                                    scope.launch {
+                                        if (banner.imageUrl.isNotBlank()) {
+                                            try {
+                                                deleteBannerImage(banner.imageUrl)
+                                            } catch (e: Exception) {
+                                                // The Firestore row has already been removed. Surface
+                                                // cleanup failure so the owner can remove an orphaned
+                                                // Storage object manually if necessary.
+                                                Logger.w("ManageBanners", "image cleanup failed", e)
+                                                showError("Banner deleted, but its image could not be removed.")
+                                                return@launch
+                                            }
+                                        }
+                                        showMessage("Banner deleted.")
+                                    }
+                                },
+                                onError = { pendingDelete = null }
+                            )
+                        }) {
+                            Text("Delete", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
                     }
                 )
             }
@@ -207,52 +275,62 @@ private fun BannerCard(
 }
 
 private fun linkDescription(banner: HomepageBanner): String {
-    val dest = when (banner.linkType) {
+    val destination = when (banner.linkType) {
         HomepageBanner.LINK_BATCH -> "Batch"
         HomepageBanner.LINK_TEST -> "Test"
-        HomepageBanner.LINK_URL -> "URL"
+        HomepageBanner.LINK_URL -> "Website"
         else -> "No link"
     }
-    val window = buildString {
-        if (banner.startsAt > 0L || banner.endsAt > 0L) {
-            append(" · scheduled")
-        }
-    }
-    return "Opens: $dest$window"
+    val window = if (banner.startsAt > 0L || banner.endsAt > 0L) " · scheduled" else ""
+    return "Opens: $destination$window"
 }
 
-/**
- * Create / edit dialog. Handles the promo image pick + Cloud Storage
- * upload (item 2 of the phrase) and the scheduling window.
- */
+/** Create/edit dialog including validated image upload and scheduling. */
 @Composable
 private fun BannerEditorDialog(
     isNew: Boolean,
     initial: HomepageBanner,
     onDismiss: () -> Unit,
-    onSaved: (HomepageBanner) -> Unit
+    onSaved: (HomepageBanner, onError: (Throwable) -> Unit) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val showMessage = AppMessage.show()
+    val context = LocalContext.current
+    val showError = AppMessage.showError()
 
-    var title by remember { mutableStateOf(initial.title) }
-    var subtitle by remember { mutableStateOf(initial.subtitle) }
-    var imageUrl by remember { mutableStateOf(initial.imageUrl) }
-    var linkType by remember { mutableStateOf(initial.linkType) }
-    var linkValue by remember { mutableStateOf(initial.linkValue) }
-    var isActive by remember { mutableStateOf(initial.isActive) }
-    var startsDays by remember { mutableStateOf("0") }
-    var endsDays by remember { mutableStateOf("0") }
-    var uploading by remember { mutableStateOf(false) }
+    var title by remember(initial.bannerId) { mutableStateOf(initial.title) }
+    var subtitle by remember(initial.bannerId) { mutableStateOf(initial.subtitle) }
+    var imageUrl by remember(initial.bannerId) { mutableStateOf(initial.imageUrl) }
+    var linkType by remember(initial.bannerId) { mutableStateOf(initial.linkType) }
+    var linkValue by remember(initial.bannerId) { mutableStateOf(initial.linkValue) }
+    var isActive by remember(initial.bannerId) { mutableStateOf(initial.isActive) }
+    var startsDays by remember(initial.bannerId) {
+        mutableStateOf(daysFromNow(initial.startsAt, System.currentTimeMillis()))
+    }
+    var endsDays by remember(initial.bannerId) {
+        mutableStateOf(daysFromNow(initial.endsAt, System.currentTimeMillis()))
+    }
+    var startsDaysChanged by remember(initial.bannerId) { mutableStateOf(false) }
+    var endsDaysChanged by remember(initial.bannerId) { mutableStateOf(false) }
+    var uploading by remember(initial.bannerId) { mutableStateOf(false) }
+    var saving by remember(initial.bannerId) { mutableStateOf(false) }
+    var cleaningUp by remember(initial.bannerId) { mutableStateOf(false) }
+    var temporaryImageUrl by remember(initial.bannerId) { mutableStateOf<String?>(null) }
 
-    // Re-seed schedule fields when editing an already-scheduled banner.
-    LaunchedEffect(initial) {
-        startsDays = if (initial.startsAt > 0L)
-            ((initial.startsAt - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0L).toString()
-        else "0"
-        endsDays = if (initial.endsAt > 0L)
-            ((initial.endsAt - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0L).toString()
-        else "0"
+    fun dismissEditor() {
+        if (uploading || saving || cleaningUp) return
+        val uncommittedImage = temporaryImageUrl
+        if (uncommittedImage.isNullOrBlank()) {
+            onDismiss()
+            return
+        }
+        cleaningUp = true
+        scope.launch {
+            runCatching { deleteBannerImage(uncommittedImage) }
+                .onFailure { error -> Logger.w("ManageBanners", "discarded image cleanup failed", error) }
+            // Keep the dialog in composition until the best-effort cleanup
+            // completes; otherwise rememberCoroutineScope is cancelled.
+            onDismiss()
+        }
     }
 
     val picker = rememberLauncherForActivityResult(
@@ -262,38 +340,86 @@ private fun BannerEditorDialog(
         uploading = true
         scope.launch {
             try {
-                // Stable object path per banner id; re-uploading on edit
-                // simply overwrites the old image.
+                val contentType = context.contentResolver.getType(uri)?.lowercase()
+                if (contentType == null || !contentType.startsWith("image/")) {
+                    showError("Choose a valid image file.")
+                    return@launch
+                }
+                val fileSize = runCatching {
+                    context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+                }.getOrNull() ?: -1L
+                if (fileSize >= MAX_BANNER_IMAGE_BYTES) {
+                    showError("Choose an image smaller than 10 MB.")
+                    return@launch
+                }
+
+                // Setting metadata explicitly is important: Storage rules
+                // reject uploads without an image/* content type.
+                val metadata = StorageMetadata.Builder()
+                    .setContentType(contentType)
+                    .build()
+                val extension = contentType.substringAfter('/').substringBefore(';')
+                    .lowercase().filter(Char::isLetterOrDigit).take(10).ifBlank { "img" }
                 val ref = FirebaseStorage.getInstance().reference
-                    .child("homepage_banners/${initial.bannerId}.jpg")
-                ref.putFile(uri).await()
+                    .child("homepage_banners/${initial.bannerId}_${UUID.randomUUID()}.$extension")
+                ref.putFile(uri, metadata).await()
+                val previousTemporaryImage = temporaryImageUrl
                 imageUrl = ref.downloadUrl.await().toString()
+                temporaryImageUrl = imageUrl
+                if (!previousTemporaryImage.isNullOrBlank()) {
+                    runCatching { deleteBannerImage(previousTemporaryImage) }
+                        .onFailure { error -> Logger.w("ManageBanners", "replaced temporary image cleanup failed", error) }
+                }
             } catch (e: Exception) {
                 Logger.e("ManageBanners", "image upload failed", e)
-                showMessage("Image upload failed: ${e.message}")
+                showError("Image upload failed: ${e.message ?: "please try again."}")
             } finally {
                 uploading = false
             }
         }
     }
 
+    val now = System.currentTimeMillis()
+    val startDaysValue = startsDays.toLongOrNull()
+    val endDaysValue = endsDays.toLongOrNull()
+    val daysValid = startDaysValue != null && endDaysValue != null &&
+        startDaysValue in 0..MAX_SCHEDULE_DAYS && endDaysValue in 0..MAX_SCHEDULE_DAYS
+    val startsAt = if (startsDaysChanged && startDaysValue != null) scheduleTimestamp(now, startDaysValue) else initial.startsAt
+    val endsAt = if (endsDaysChanged && endDaysValue != null) scheduleTimestamp(now, endDaysValue) else initial.endsAt
+    val scheduleError = when {
+        !daysValid -> "Enter a number of days from 0 to 3650."
+        startsAt > 0L && endsAt > 0L && endsAt <= startsAt -> "The end must be after the start."
+        else -> null
+    }
+    val destinationError = when (linkType) {
+        HomepageBanner.LINK_BATCH, HomepageBanner.LINK_TEST ->
+            if (!isValidResourceId(linkValue)) "Enter a valid ${if (linkType == HomepageBanner.LINK_BATCH) "batch" else "test"} ID." else null
+        HomepageBanner.LINK_URL -> if (!isValidHttpsUrl(linkValue)) "Enter a complete HTTPS URL." else null
+        HomepageBanner.LINK_NONE -> null
+        else -> "Choose a valid destination."
+    }
+
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { dismissEditor() },
         title = { Text(if (isNew) "New Banner" else "Edit Banner") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it },
+                    onValueChange = { title = it.take(120) },
                     label = { Text("Title (optional overlay)") },
-                    singleLine = true
+                    supportingText = { Text("${title.length}/120") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = subtitle,
-                    onValueChange = { subtitle = it },
+                    onValueChange = { subtitle = it.take(240) },
                     label = { Text("Subtitle (optional)") },
-                    minLines = 2
+                    supportingText = { Text("${subtitle.length}/240") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -303,27 +429,28 @@ private fun BannerEditorDialog(
                         HomepageBanner.LINK_NONE to "None",
                         HomepageBanner.LINK_BATCH to "Batch",
                         HomepageBanner.LINK_TEST to "Test",
-                        HomepageBanner.LINK_URL to "URL"
+                        HomepageBanner.LINK_URL to "Website"
                     ).forEach { (value, label) ->
                         RadioButton(selected = linkType == value, onClick = { linkType = value })
-                        Text(label)
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(label, style = MaterialTheme.typography.labelSmall)
+                        Spacer(modifier = Modifier.width(2.dp))
                     }
                 }
                 if (linkType != HomepageBanner.LINK_NONE) {
                     OutlinedTextField(
                         value = linkValue,
-                        onValueChange = { linkValue = it },
+                        onValueChange = { linkValue = it.take(2048) },
                         label = {
-                            Text(
-                                when (linkType) {
-                                    HomepageBanner.LINK_BATCH -> "Batch ID"
-                                    HomepageBanner.LINK_TEST -> "Test ID"
-                                    else -> "https:// URL"
-                                }
-                            )
+                            Text(when (linkType) {
+                                HomepageBanner.LINK_BATCH -> "Batch ID"
+                                HomepageBanner.LINK_TEST -> "Test ID"
+                                else -> "HTTPS URL"
+                            })
                         },
-                        singleLine = true
+                        singleLine = true,
+                        isError = destinationError != null,
+                        supportingText = { destinationError?.let { message -> Text(message) } },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 
@@ -335,19 +462,48 @@ private fun BannerEditorDialog(
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("Scheduling (0 = now / never ends)", style = MaterialTheme.typography.labelLarge)
+                Text("Schedule (0 = immediate / no end)", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "Changing a value counts from today; untouched values keep their original date.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = startsDays,
-                        onValueChange = { startsDays = it.filter { c -> c.isDigit() } },
+                        onValueChange = {
+                            startsDays = it.filter(Char::isDigit).take(4)
+                            startsDaysChanged = true
+                        },
                         label = { Text("Start in days") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = endsDays,
-                        onValueChange = { endsDays = it.filter { c -> c.isDigit() } },
-                        label = { Text("End after days") },
+                        onValueChange = {
+                            endsDays = it.filter(Char::isDigit).take(4)
+                            endsDaysChanged = true
+                        },
+                        label = { Text("End in days") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
                         modifier = Modifier.weight(1f)
+                    )
+                }
+                if (scheduleError != null) {
+                    Text(
+                        scheduleError,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                if (initial.endsAt > 0L && initial.endsAt < now && !endsDaysChanged) {
+                    Text(
+                        "This banner's existing end date has passed. Update the value to change it.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
 
@@ -376,29 +532,62 @@ private fun BannerEditorDialog(
         },
         confirmButton = {
             Button(
-                enabled = imageUrl.isNotBlank() && !uploading &&
-                    (linkType == HomepageBanner.LINK_NONE || linkValue.isNotBlank()),
+                enabled = imageUrl.isNotBlank() && !uploading && !saving && !cleaningUp &&
+                    destinationError == null && scheduleError == null,
                 onClick = {
-                    val startDays = startsDays.toLongOrNull() ?: 0L
-                    val endDays = endsDays.toLongOrNull() ?: 0L
-                    val now = System.currentTimeMillis()
                     val banner = initial.copy(
                         bannerId = initial.bannerId.ifBlank { UUID.randomUUID().toString() },
                         title = title.trim(),
                         subtitle = subtitle.trim(),
                         imageUrl = imageUrl,
                         linkType = linkType,
-                        linkValue = linkValue.trim(),
+                        linkValue = if (linkType == HomepageBanner.LINK_NONE) "" else linkValue.trim(),
                         isActive = isActive,
-                        startsAt = if (startDays > 0L) now + startDays * 86_400_000L else 0L,
-                        endsAt = if (endDays > 0L) now + endDays * 86_400_000L else 0L
+                        startsAt = startsAt,
+                        endsAt = endsAt
                     )
-                    onSaved(banner)
+                    saving = true
+                    onSaved(banner) {
+                        saving = false
+                    }
                 }
-            ) { Text("Save") }
+            ) {
+                if (saving) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(if (saving) "Saving…" else "Save")
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = { dismissEditor() }, enabled = !uploading && !saving && !cleaningUp) {
+                Text(if (cleaningUp) "Discarding…" else "Cancel")
+            }
         }
     )
+}
+
+private fun daysFromNow(timestamp: Long, now: Long): String {
+    if (timestamp <= now) return "0"
+    val days = kotlin.math.ceil((timestamp - now).toDouble() / MILLIS_PER_DAY)
+        .toLong()
+        .coerceIn(1L, MAX_SCHEDULE_DAYS)
+    return days.toString()
+}
+
+private fun scheduleTimestamp(now: Long, days: Long): Long =
+    if (days <= 0L) 0L else now + days * MILLIS_PER_DAY
+
+private fun isValidResourceId(value: String): Boolean =
+    value.trim().matches(Regex("[A-Za-z0-9_.-]{1,128}"))
+
+private fun isValidHttpsUrl(value: String): Boolean = runCatching {
+    val uri = URI(value.trim())
+    uri.scheme.equals("https", ignoreCase = true) &&
+        !uri.host.isNullOrBlank() && uri.userInfo == null
+}.getOrDefault(false)
+
+private suspend fun deleteBannerImage(imageUrl: String) {
+    if (imageUrl.isBlank()) return
+    FirebaseStorage.getInstance().getReferenceFromUrl(imageUrl).delete().await()
 }

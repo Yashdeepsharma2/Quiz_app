@@ -27,6 +27,8 @@ interface HomepageBannerRepository {
     suspend fun upsert(banner: HomepageBanner)
     suspend fun setActive(bannerId: String, isActive: Boolean)
     suspend fun updateSortOrder(bannerId: String, sortOrder: Int)
+    /** Atomically renumber visible carousel rows after an owner reorder. */
+    suspend fun updateSortOrders(sortOrders: Map<String, Int>)
     suspend fun delete(bannerId: String)
 }
 
@@ -40,7 +42,11 @@ class HomepageBannerRepositoryImpl @Inject constructor(
             .orderBy("sortOrder")
             .get()
             .await()
-            .toObjects(HomepageBanner::class.java)
+            .documents
+            .mapNotNull { snapshot ->
+                snapshot.toObject(HomepageBanner::class.java)?.copy(bannerId = snapshot.id)
+            }
+            .sortedWith(BANNER_ORDER)
 
     override suspend fun getAllActive(): List<HomepageBanner> =
         firestore.collection(COLLECTION)
@@ -48,7 +54,11 @@ class HomepageBannerRepositoryImpl @Inject constructor(
             .orderBy("sortOrder")
             .get()
             .await()
-            .toObjects(HomepageBanner::class.java)
+            .documents
+            .mapNotNull { snapshot ->
+                snapshot.toObject(HomepageBanner::class.java)?.copy(bannerId = snapshot.id)
+            }
+            .sortedWith(BANNER_ORDER)
 
     override suspend fun upsert(banner: HomepageBanner) {
         require(banner.bannerId.isNotBlank()) { "bannerId required" }
@@ -86,11 +96,33 @@ class HomepageBannerRepositoryImpl @Inject constructor(
             .await()
     }
 
+    override suspend fun updateSortOrders(sortOrders: Map<String, Int>) {
+        if (sortOrders.isEmpty()) return
+        // Firestore caps a WriteBatch at 500 operations. Leave headroom so
+        // future metadata writes can be added without crossing that limit.
+        sortOrders.entries.toList().chunked(MAX_BATCH_OPERATIONS).forEach { chunk ->
+            val now = System.currentTimeMillis()
+            val batch = firestore.batch()
+            chunk.forEach { (bannerId, sortOrder) ->
+                require(bannerId.isNotBlank()) { "bannerId required" }
+                batch.update(
+                    firestore.collection(COLLECTION).document(bannerId),
+                    mapOf("sortOrder" to sortOrder, "updatedAt" to now)
+                )
+            }
+            batch.commit().await()
+        }
+    }
+
     override suspend fun delete(bannerId: String) {
         firestore.collection(COLLECTION).document(bannerId).delete().await()
     }
 
     private companion object {
         const val COLLECTION = "homepage_banners"
+        const val MAX_BATCH_OPERATIONS = 450
+        val BANNER_ORDER = compareBy<HomepageBanner> { it.sortOrder }
+            .thenBy { it.createdAt }
+            .thenBy { it.bannerId }
     }
 }

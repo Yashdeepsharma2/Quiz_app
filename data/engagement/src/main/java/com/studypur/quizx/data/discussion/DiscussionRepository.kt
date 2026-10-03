@@ -10,6 +10,7 @@ import kotlinx.coroutines.tasks.await
 
 interface DiscussionRepository {
     suspend fun getComments(questionId: String): List<DiscussionComment>
+    suspend fun getCommentsByIds(commentIds: List<String>): List<DiscussionComment>
     suspend fun postComment(comment: DiscussionComment)
     suspend fun deleteComment(commentId: String)
     suspend fun toggleLike(commentId: String, userId: String)
@@ -27,6 +28,16 @@ class DiscussionRepositoryImpl @Inject constructor(
             .orderBy("timestamp", Query.Direction.ASCENDING)
             .get().await()
             .toObjects(DiscussionComment::class.java)
+    }
+
+    override suspend fun getCommentsByIds(commentIds: List<String>): List<DiscussionComment> {
+        if (commentIds.isEmpty()) return emptyList()
+        val byId = mutableMapOf<String, DiscussionComment>()
+        commentIds.distinct().chunked(30).forEach { chunk ->
+            val snapshot = coll.whereIn("commentId", chunk).get().await()
+            snapshot.toObjects(DiscussionComment::class.java).forEach { byId[it.commentId] = it }
+        }
+        return commentIds.mapNotNull { byId[it] }
     }
 
     override suspend fun postComment(comment: DiscussionComment) {

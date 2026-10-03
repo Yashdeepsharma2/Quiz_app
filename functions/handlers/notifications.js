@@ -34,7 +34,8 @@ async function sendTopicNotification(callerId, data) {
     // payload that the client might try to navigate to.
     const allowedRoutes = new Set([
         "content_screen", "batch_detail", "quiz_result", "live_student", "live_join",
-        "take_quiz", "notifications_list", "my_payments", "my_downloads",
+        "take_quiz", "notifications_list", "my_reports", "review_reports", "review_comment_reports",
+        "my_payments", "my_downloads",
         "battle_history"
     ]);
     const idChars = /^[A-Za-z0-9_\-]{1,128}$/;

@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.quiz
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -91,6 +94,17 @@ fun QuizList(
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.weight(1f)
                             )
+                            IconButton(onClick = {
+                                val shareUrl = "https://quizx.studypur.com/s/test/${Uri.encode(test.testId)}"
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Check out this mock test on QuizX")
+                                    putExtra(Intent.EXTRA_TEXT, "Try ${test.title} on QuizX: $shareUrl")
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, "Share test via"))
+                            }) {
+                                Icon(Icons.Default.Share, contentDescription = "Share test")
+                            }
                             val isBookmarked = state.bookmarkedTestIds.contains(test.testId)
                             IconButton(onClick = { viewModel.toggleBookmark(test) }) {
                                 Icon(

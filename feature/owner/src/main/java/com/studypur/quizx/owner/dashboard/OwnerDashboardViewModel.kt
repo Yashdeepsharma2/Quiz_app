@@ -55,7 +55,11 @@ class OwnerDashboardViewModel @Inject constructor(
         scopes.add(AdminScope.PLATFORM_OVERVIEW) // always visible base
         if (hasPermission(AdminPermission.VIEW_USERS)) scopes.add(AdminScope.USER_MANAGEMENT)
         if (hasPermission(AdminPermission.VIEW_ALL_CONTENT)) scopes.add(AdminScope.CONTENT_MODERATION)
-        if (hasPermission(AdminPermission.VIEW_TRANSACTIONS) || hasPermission(AdminPermission.VIEW_CREATOR_EARNINGS)) scopes.add(AdminScope.FINANCE_PAYOUT)
+        if (hasPermission(AdminPermission.VIEW_TRANSACTIONS) ||
+            hasPermission(AdminPermission.VIEW_CREATOR_EARNINGS) ||
+            hasPermission(AdminPermission.MANAGE_SETTLEMENTS) ||
+            hasPermission(AdminPermission.MANAGE_PAYOUTS) ||
+            hasPermission(AdminPermission.EXPORT_FINANCIAL_REPORTS)) scopes.add(AdminScope.FINANCE_PAYOUT)
         if (hasPermission(AdminPermission.VIEW_REPORTS)) scopes.add(AdminScope.REPORTS)
         if (hasPermission(AdminPermission.VIEW_SYSTEM_LOGS) || hasPermission(AdminPermission.MANAGE_STAFF_PERMISSIONS)) scopes.add(AdminScope.SYSTEM_INFRASTRUCTURE)
         if (hasPermission(AdminPermission.BROADCAST_NOTIFICATIONS) || hasPermission(AdminPermission.MANAGE_LIVE_QUIZZES)) scopes.add(AdminScope.LIVE_COMMUNITY)

@@ -403,7 +403,10 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                 sessionId?.takeIf { it.isNotBlank() }?.let { "live_student/$it" }
             "take_quiz" ->
                 testId?.takeIf { it.isNotBlank() }?.let { "take_quiz/$it" }
-            "notifications_list", "my_payments", "my_downloads", "battle_history", "live_join" ->
+            "notifications_list", "my_reports", "review_reports", "review_comment_reports",
+            "my_payments", "my_downloads", "my_earnings", "battle_history", "live_join",
+            "owner_dashboard", "owner_reports", "owner_payouts", "owner_refunds", "manage_creator_requests",
+            "moderate_content", "system_logs" ->
                 route
             else -> null
         }

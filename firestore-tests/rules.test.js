@@ -17,11 +17,19 @@ const {
     assertFails
 } = require("@firebase/rules-unit-testing");
 const {
+    collection,
     doc,
     setDoc,
     updateDoc,
     deleteDoc,
-    getDoc
+    getDoc,
+    getDocs,
+    query,
+    where,
+    orderBy,
+    serverTimestamp,
+    arrayUnion,
+    arrayRemove
 } = require("firebase/firestore");
 
 const PROJECT_ID = "demo-quizx";
@@ -139,6 +147,190 @@ describe("results collection", () => {
             });
         });
         await assertSucceeds(getDoc(doc(db, "results/r1")));
+    });
+});
+
+describe("report management collections", () => {
+    async function seedQuestionTestReferences() {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            const db = ctx.firestore();
+            await setDoc(doc(db, "tests/t1"), { testId: "t1", createdBy: "creator" });
+            await setDoc(doc(db, "questions/q1"), { questionId: "q1", testId: "t1" });
+        });
+    }
+
+    it("student can file and track their report; only its test owner can moderate it", async () => {
+        const studentDb = await dbAs("student", "STUDENT");
+        await dbAs("creator", "CREATOR");
+        await seedQuestionTestReferences();
+
+        const reportRef = doc(collection(studentDb, "reportedQuestions"));
+        await assertSucceeds(setDoc(reportRef, {
+            reportId: reportRef.id,
+            questionId: "q1",
+            testId: "t1",
+            testOwnerId: "creator",
+            reporterId: "student",
+            reason: "The marked answer seems incorrect.",
+            status: "PENDING",
+            timestamp: serverTimestamp()
+        }));
+        await assertSucceeds(getDoc(reportRef));
+        await assertFails(updateDoc(reportRef, { status: "RESOLVED" }));
+
+        const creatorDb = env.authenticatedContext("creator").firestore();
+        await assertSucceeds(getDoc(reportRef));
+        const queue = await assertSucceeds(getDocs(query(
+            collection(creatorDb, "reportedQuestions"),
+            where("status", "in", ["PENDING", "RE_EVALUATING"]),
+            where("testOwnerId", "==", "creator"),
+            orderBy("timestamp", "desc")
+        )));
+        assert.equal(queue.size, 1);
+
+        const otherDb = await dbAs("other", "STUDENT");
+        await assertFails(getDoc(reportRef));
+        await assertFails(getDocs(query(collection(otherDb, "reportedQuestions"), where("status", "==", "PENDING"))));
+    });
+
+    it("rejects forged question report ownership and backdated report timestamps", async () => {
+        const studentDb = await dbAs("student", "STUDENT");
+        await dbAs("creator", "CREATOR");
+        await seedQuestionTestReferences();
+
+        await assertFails(setDoc(doc(studentDb, "reportedQuestions/forged"), {
+            reportId: "forged", questionId: "q1", testId: "t1", testOwnerId: "attacker",
+            reporterId: "student", reason: "Wrong owner", status: "PENDING", timestamp: serverTimestamp()
+        }));
+        await assertFails(setDoc(doc(studentDb, "reportedQuestions/backdated"), {
+            reportId: "backdated", questionId: "q1", testId: "t1", testOwnerId: "creator",
+            reporterId: "student", reason: "Old report", status: "PENDING", timestamp: 1
+        }));
+    });
+
+    it("comment reports are visible to their reporter and test owner, but not directly editable", async () => {
+        const studentDb = await dbAs("student", "STUDENT");
+        await dbAs("creator", "CREATOR");
+        await seedQuestionTestReferences();
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), "discussion_comments/comment1"), {
+                commentId: "comment1", questionId: "q1", userId: "author", userName: "Author",
+                text: "Please review this comment", replyToCommentId: null,
+                likesCount: 0, votedUserIds: [], timestamp: Date.now()
+            });
+        });
+
+        const reportRef = doc(collection(studentDb, "reportedComments"));
+        await assertSucceeds(setDoc(reportRef, {
+            reportId: reportRef.id, commentId: "comment1", questionId: "q1",
+            testId: "t1", testOwnerId: "creator", reporterId: "student",
+            reason: "Spam", status: "PENDING", timestamp: serverTimestamp()
+        }));
+        await assertSucceeds(getDoc(reportRef));
+        await assertFails(updateDoc(reportRef, { status: "RESOLVED" }));
+
+        const creatorDb = env.authenticatedContext("creator").firestore();
+        await assertSucceeds(getDoc(reportRef));
+        const queue = await assertSucceeds(getDocs(query(
+            collection(creatorDb, "reportedComments"),
+            where("status", "==", "PENDING"),
+            where("testOwnerId", "==", "creator"),
+            orderBy("timestamp", "desc")
+        )));
+        assert.equal(queue.size, 1);
+    });
+
+    it("report conversation reads are limited to its reporter and test owner; clients cannot write replies", async () => {
+        await dbAs("student", "STUDENT");
+        const creatorDb = await dbAs("creator", "CREATOR");
+        const intruderDb = await dbAs("intruder", "STUDENT");
+        await seedQuestionTestReferences();
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            const db = ctx.firestore();
+            await setDoc(doc(db, "reportedQuestions/r1"), {
+                reportId: "r1", questionId: "q1", testId: "t1", testOwnerId: "creator",
+                reporterId: "student", reason: "Wrong answer", status: "PENDING", timestamp: Date.now()
+            });
+            await setDoc(doc(db, "reportedQuestions/r1/replies/reply1"), {
+                replyId: "reply1", senderId: "creator", message: "We are checking this."
+            });
+        });
+
+        const studentDb = env.authenticatedContext("student").firestore();
+        const replyRef = doc(studentDb, "reportedQuestions/r1/replies/reply1");
+        await assertSucceeds(getDoc(replyRef));
+        await assertSucceeds(getDoc(doc(creatorDb, "reportedQuestions/r1/replies/reply1")));
+        await assertFails(getDoc(doc(intruderDb, "reportedQuestions/r1/replies/reply1")));
+        await assertFails(setDoc(doc(studentDb, "reportedQuestions/r1/replies/new"), {
+            replyId: "new", senderId: "student", message: "Hello"
+        }));
+    });
+
+    it("discussion authors can post, users can only toggle their own like, and creators can remove comments", async () => {
+        const studentDb = await dbAs("student", "STUDENT");
+        const creatorDb = await dbAs("creator", "CREATOR");
+        await seedQuestionTestReferences();
+        const commentRef = doc(studentDb, "discussion_comments/comment2");
+        await assertSucceeds(setDoc(commentRef, {
+            commentId: "comment2", questionId: "q1", userId: "student", userName: "Student",
+            text: "A useful explanation", replyToCommentId: null,
+            likesCount: 0, votedUserIds: [], timestamp: Date.now()
+        }));
+        await assertSucceeds(updateDoc(commentRef, {
+            likesCount: 1, votedUserIds: arrayUnion("student")
+        }));
+        await assertSucceeds(updateDoc(commentRef, {
+            likesCount: 0, votedUserIds: arrayRemove("student")
+        }));
+        await assertFails(updateDoc(commentRef, { text: "Edited content" }));
+        await assertSucceeds(deleteDoc(doc(creatorDb, "discussion_comments/comment2")));
+    });
+});
+
+describe("payout request moderation", () => {
+    it("accepts a valid creator request but keeps decisions server-only", async () => {
+        const creatorDb = await dbAs("creator", "CREATOR");
+        const ownerDb = await dbAs("owner", "OWNER");
+        const requestRef = doc(creatorDb, "payoutRequests/payout-1");
+        await assertSucceeds(setDoc(requestRef, {
+            requestId: "payout-1",
+            creatorId: "creator",
+            amount: 125.5,
+            status: "PENDING",
+            createdAt: serverTimestamp()
+        }));
+        await assertFails(updateDoc(doc(ownerDb, "payoutRequests/payout-1"), { status: "APPROVED" }));
+        await assertFails(setDoc(doc(creatorDb, "payoutRequests/invalid"), {
+            requestId: "invalid",
+            creatorId: "creator",
+            amount: -1,
+            status: "PENDING",
+            createdAt: serverTimestamp()
+        }));
+    });
+});
+
+describe("settlement audit records", () => {
+    it("are owner-readable and server-write-only", async () => {
+        const ownerDb = await dbAs("owner", "OWNER");
+        const studentDb = await dbAs("student", "STUDENT");
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), "settlementAudits/payout-1_approved"), {
+                auditId: "payout-1_approved",
+                requestId: "payout-1",
+                creatorId: "creator",
+                decision: "APPROVED",
+                amount: 125.5,
+                settlementStatus: "SETTLED"
+            });
+        });
+
+        const auditRef = doc(ownerDb, "settlementAudits/payout-1_approved");
+        await assertSucceeds(getDoc(auditRef));
+        await assertFails(getDoc(doc(studentDb, "settlementAudits/payout-1_approved")));
+        await assertFails(setDoc(doc(ownerDb, "settlementAudits/forged"), {
+            auditId: "forged", decision: "APPROVED", amount: 999999
+        }));
     });
 });
 
