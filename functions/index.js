@@ -18,6 +18,7 @@ const battleHandlers = require("./handlers/battles");
 const liveSessionHandlers = require("./handlers/live_sessions");
 const notificationHandlers = require("./handlers/notifications");
 const analyticsHandlers = require("./handlers/analytics");
+const financeHandlers = require("./handlers/finance");
 const gamificationHandlers = require("./handlers/gamification");
 const payoutHandlers = require("./handlers/payouts");
 const aiHandlers = require("./handlers/ai");
@@ -26,6 +27,8 @@ const subscriptionHandlers = require("./handlers/subscriptions");
 const teamQuizHandlers = require("./handlers/team_quiz");
 const contentHandlers = require("./handlers/content");
 const homepageHandlers = require("./handlers/homepage");
+const reportManagementHandlers = require("./handlers/report_management");
+const adminNotificationHandlers = require("./handlers/admin_notifications");
 
 exports.createRazorpayOrder = callable.onCall(async (data, context) => {
     if (!context.auth) {
@@ -37,6 +40,19 @@ exports.createRazorpayOrder = callable.onCall(async (data, context) => {
 exports.sendTopicNotification = callable.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return notificationHandlers.sendTopicNotification(context.auth.uid, data);
+});
+
+// Report moderation actions are server-authorized and atomically create the
+// in-app notification. Successful status/reply changes then dispatch a best-
+// effort FCM push to the other participant.
+exports.updateReportStatus = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return reportManagementHandlers.updateReportStatus(context.auth.uid, data);
+});
+
+exports.replyToReport = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return reportManagementHandlers.replyToReport(context.auth.uid, data);
 });
 
 exports.verifyPayment = callable.onCall(async (data, context) => {
@@ -134,6 +150,36 @@ exports.enrollFreeBatch = callable.onCall(async (data, context) => {
 exports.getAdminAnalytics = callable.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return analyticsHandlers.getAdminAnalytics(context.auth.uid, data);
+});
+
+exports.getFinanceDashboard = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return financeHandlers.getFinanceDashboard(context.auth.uid, data);
+});
+
+exports.getFinanceTransactions = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return financeHandlers.getFinanceTransactions(context.auth.uid, data);
+});
+
+exports.getCreatorEarnings = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return financeHandlers.getCreatorEarnings(context.auth.uid, data);
+});
+
+exports.getCreatorEarningsSheet = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return financeHandlers.getCreatorEarningsSheet(context.auth.uid, data);
+});
+
+exports.getRevenueReport = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return financeHandlers.getRevenueReport(context.auth.uid, data);
+});
+
+exports.exportFinanceTransactions = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return financeHandlers.exportFinanceTransactions(context.auth.uid, data);
 });
 
 // ---------------------------------------------------------------------------
@@ -281,6 +327,16 @@ exports.claimReferralBonus = callable.onCall(async (data, context) => {
 exports.processPayoutApproval = callable.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return payoutHandlers.processPayoutApproval(context.auth.uid, data);
+});
+
+exports.markPayoutPaid = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return payoutHandlers.markPayoutPaid(context.auth.uid, data);
+});
+
+exports.revertPayoutPaid = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return payoutHandlers.revertPayoutPaid(context.auth.uid, data);
 });
 
 exports.checkAndUpdateStreak = callable.onCall(async (data, context) => {
@@ -454,6 +510,81 @@ exports.getMyStaffPermissions = callable.onCall(async (data, context) => {
 // Public homepage + search + Open Graph share cards (no auth; served to
 // social crawlers and anonymous visitors). See handlers/homepage.js.
 exports.homepage = functions.https.onRequest((req, res) => homepageHandlers.homepage(req, res));
+
+// Event-triggered notification fan-out. The in-app row is written with a
+// deterministic ID before best-effort FCM delivery, so retries do not create
+// duplicate alerts. The longer timeout supports creators with large follower
+// lists while the handler paginates those lists in bounded chunks.
+const notificationTrigger = functions.runWith({ timeoutSeconds: 540, memory: "512MB" });
+
+exports.notifyAdminsOnQuestionReport = notificationTrigger.firestore
+    .document("reportedQuestions/{reportId}")
+    .onCreate((snapshot, context) => adminNotificationHandlers.onReportCreated(
+        "QUESTION", context.params.reportId, snapshot.data(), context.eventId
+    ));
+exports.notifyAdminsOnQuestionReportStatus = notificationTrigger.firestore
+    .document("reportedQuestions/{reportId}")
+    .onUpdate((change, context) => adminNotificationHandlers.onReportUpdated(
+        "QUESTION", context.params.reportId, change.before.data(), change.after.data(), context.eventId
+    ));
+exports.notifyAdminsOnCommentReport = notificationTrigger.firestore
+    .document("reportedComments/{reportId}")
+    .onCreate((snapshot, context) => adminNotificationHandlers.onReportCreated(
+        "COMMENT", context.params.reportId, snapshot.data(), context.eventId
+    ));
+exports.notifyAdminsOnCommentReportStatus = notificationTrigger.firestore
+    .document("reportedComments/{reportId}")
+    .onUpdate((change, context) => adminNotificationHandlers.onReportUpdated(
+        "COMMENT", context.params.reportId, change.before.data(), change.after.data(), context.eventId
+    ));
+exports.notifyAdminsOnCreatorRequest = notificationTrigger.firestore
+    .document("creatorRequests/{requestId}")
+    .onCreate((snapshot, context) => adminNotificationHandlers.onCreatorRequestCreated(
+        context.params.requestId, snapshot.data()
+    ));
+exports.notifyAdminsOnPayoutRequest = notificationTrigger.firestore
+    .document("payoutRequests/{requestId}")
+    .onCreate((snapshot, context) => adminNotificationHandlers.onPayoutRequestCreated(
+        context.params.requestId, snapshot.data()
+    ));
+exports.notifyAdminsOnRefundRequest = notificationTrigger.firestore
+    .document("refundRequests/{requestId}")
+    .onCreate((snapshot, context) => adminNotificationHandlers.onRefundRequestCreated(
+        context.params.requestId, snapshot.data()
+    ));
+exports.notifyAdminsOnPaymentReceived = notificationTrigger.firestore
+    .document("payments/{paymentId}")
+    .onWrite((change, context) => adminNotificationHandlers.onPaymentWritten(
+        context.params.paymentId,
+        change.before.exists ? change.before.data() : null,
+        change.after.exists ? change.after.data() : null,
+        context.eventId
+    ));
+exports.notifyAdminsOnSettlementAudit = notificationTrigger.firestore
+    .document("settlementAudits/{auditId}")
+    .onCreate((snapshot, context) => adminNotificationHandlers.onSettlementAuditCreated(
+        context.params.auditId, snapshot.data()
+    ));
+
+function creatorPublicationTrigger(collectionName, idParameter) {
+    return (change, context) => adminNotificationHandlers.onCreatorContentWritten(
+        collectionName,
+        context.params[idParameter],
+        change.before.exists ? change.before.data() : null,
+        change.after.exists ? change.after.data() : null,
+        context.eventId
+    );
+}
+
+exports.notifyFollowersOnBatchPublish = notificationTrigger.firestore
+    .document("batches/{batchId}")
+    .onWrite(creatorPublicationTrigger("batches", "batchId"));
+exports.notifyFollowersOnTestPublish = notificationTrigger.firestore
+    .document("tests/{testId}")
+    .onWrite(creatorPublicationTrigger("tests", "testId"));
+exports.notifyFollowersOnContentPublish = notificationTrigger.firestore
+    .document("contents/{contentId}")
+    .onWrite(creatorPublicationTrigger("contents", "contentId"));
 
 exports.adminDeleteBatch = callable.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");

@@ -18,6 +18,8 @@ import com.studypur.quizx.data.creatorrequests.CreatorRequestRepository
 import com.studypur.quizx.data.creatorrequests.CreatorRequestRepositoryImpl
 import com.studypur.quizx.data.earnings.EarningsRepository
 import com.studypur.quizx.data.earnings.EarningsRepositoryImpl
+import com.studypur.quizx.data.finance.FinanceRepository
+import com.studypur.quizx.data.finance.FinanceRepositoryImpl
 import com.studypur.quizx.data.curriculum.ChapterRepository
 import com.studypur.quizx.data.curriculum.ChapterRepositoryImpl
 import com.studypur.quizx.data.curriculum.SubjectRepository
@@ -28,6 +30,8 @@ import com.studypur.quizx.data.gamification.GamificationRepository
 import com.studypur.quizx.data.gamification.GamificationRepositoryImpl
 import com.studypur.quizx.data.notifications.NotificationRepository
 import com.studypur.quizx.data.notifications.NotificationRepositoryImpl; import com.studypur.quizx.data.reports.OperationsReportRepository; import com.studypur.quizx.data.reports.OperationsReportRepositoryImpl; import com.studypur.quizx.data.reports.ReportedQuestionRepository; import com.studypur.quizx.data.reports.ReportedQuestionRepositoryImpl
+import com.studypur.quizx.data.reports.ReportReplyRepository
+import com.studypur.quizx.data.reports.ReportReplyRepositoryImpl
 import com.studypur.quizx.data.live.LiveSessionRepository
 import com.studypur.quizx.data.live.LiveSessionRepositoryImpl
 import com.studypur.quizx.data.team.TeamQuizRepository
@@ -149,11 +153,19 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
+    abstract fun bindReportReplyRepository(impl: ReportReplyRepositoryImpl): ReportReplyRepository
+
+    @Binds
+    @Singleton
     abstract fun bindAnnouncementRepository(impl: AnnouncementRepositoryImpl): AnnouncementRepository
 
     @Binds
     @Singleton
     abstract fun bindEarningsRepository(impl: EarningsRepositoryImpl): EarningsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFinanceRepository(impl: FinanceRepositoryImpl): FinanceRepository
 
     @Binds
     @Singleton
@@ -172,7 +184,6 @@ abstract class RepositoryModule {
     abstract fun bindOperationsReportRepository(impl: OperationsReportRepositoryImpl): OperationsReportRepository
 
     @Binds
-    @Singleton
     @Singleton
     abstract fun bindTeamQuizRepository(impl: TeamQuizRepositoryImpl): TeamQuizRepository
 

@@ -171,7 +171,7 @@ firestore-tests/     Mocha + @firebase/rules-unit-testing suite (~40 tests)
 
 - **android** — lint + JVM unit tests, uploads reports as artifacts
 - **firestore-rules** — boots the Firestore emulator, runs the Mocha suite
-- **functions** — `node --check index.js` syntax verification
+- **functions** — syntax-checks all Cloud Function JS files and runs the homepage handler unit tests (Node.js 22)
 
 CI does NOT build a signed release APK (no keystore in CI by default). Add a separate manually-triggered workflow with secrets when you're ready to ship.
 

@@ -84,10 +84,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Node 18
+      - name: Set up Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 22
           cache: npm
           cache-dependency-path: firestore-tests/package.json
 
@@ -111,10 +111,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Node 18
+      - name: Set up Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 22
           cache: npm
           cache-dependency-path: functions/package.json
 
@@ -122,11 +122,8 @@ jobs:
         run: npm install
         working-directory: functions
 
-      # Functions handler tests live under firestore-tests/handlers.test.js
-      # and run inside the firestore-rules job. Here we do parser-level
-      # syntax checks on every JS file so a stray typo in any handler
-      # module surfaces fast (the mocha emulator run is slower and only
-      # exercises the entry-point of each module).
+      # Homepage handler tests use Node's built-in test runner and need no
+      # emulator; syntax-check every deployed JS module as a separate fast gate.
       - name: Syntax check (all functions JS)
         run: |
           set -e
@@ -134,4 +131,8 @@ jobs:
             echo "checking $f"
             node --check "$f"
           done
+        working-directory: functions
+
+      - name: Homepage handler tests
+        run: npm test
         working-directory: functions

@@ -36,15 +36,13 @@ interface EarningsRepository {
     suspend fun getEarnedEntriesForCreator(creatorId: String): List<EarningsLedger>
     /** Sum of `creatorShare` across EARNED entries. */
     suspend fun getEarnedTotalForCreator(creatorId: String): Double
-    /** Marks ledger entries SETTLED in batch. Used by owner Payouts approval. */
-    suspend fun markEntriesSettled(entryIds: List<String>)
-
     // --- Payout requests ---
     suspend fun getPayoutRequestsForCreator(creatorId: String): List<PayoutRequest>
     suspend fun getPendingPayoutRequests(): List<PayoutRequest>
+    /** All payout request statuses for the owner settlement-management view. */
+    suspend fun getAllPayoutRequests(): List<PayoutRequest>
     suspend fun hasPendingPayoutRequest(creatorId: String): Boolean
     suspend fun createPayoutRequest(creatorId: String, amount: Double): String
-    suspend fun setPayoutRequestStatus(requestId: String, newStatus: String)
 
     // --- Creator payout details ---
     suspend fun getPayoutDetails(creatorId: String): CreatorPayoutDetails?
@@ -78,20 +76,6 @@ class EarningsRepositoryImpl @Inject constructor(
         return entries.sumOf { it.creatorShare }
     }
 
-    override suspend fun markEntriesSettled(entryIds: List<String>) {
-        if (entryIds.isEmpty()) return
-        // Batched writes are capped at 500 operations per WriteBatch in
-        // Firestore; chunk to be safe even though typical payout batches
-        // are < 100 entries.
-        entryIds.chunked(400).forEach { chunk ->
-            val batch = firestore.batch()
-            chunk.forEach { id ->
-                batch.update(firestore.collection(LEDGER).document(id), "status", "SETTLED")
-            }
-            batch.commit().await()
-        }
-    }
-
     override suspend fun getPayoutRequestsForCreator(creatorId: String): List<PayoutRequest> =
         firestore.collection(REQUESTS)
             .whereEqualTo("creatorId", creatorId)
@@ -103,6 +87,13 @@ class EarningsRepositoryImpl @Inject constructor(
     override suspend fun getPendingPayoutRequests(): List<PayoutRequest> =
         firestore.collection(REQUESTS)
             .whereEqualTo("status", "PENDING")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .get()
+            .await()
+            .toObjects(PayoutRequest::class.java)
+
+    override suspend fun getAllPayoutRequests(): List<PayoutRequest> =
+        firestore.collection(REQUESTS)
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .get()
             .await()
@@ -133,13 +124,6 @@ class EarningsRepositoryImpl @Inject constructor(
             )
         ).await()
         return ref.id
-    }
-
-    override suspend fun setPayoutRequestStatus(requestId: String, newStatus: String) {
-        require(newStatus in setOf("PENDING", "APPROVED", "PAID", "REJECTED")) {
-            "Invalid status $newStatus"
-        }
-        firestore.collection(REQUESTS).document(requestId).update("status", newStatus).await()
     }
 
     override suspend fun getPayoutDetails(creatorId: String): CreatorPayoutDetails? {

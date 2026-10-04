@@ -39,9 +39,11 @@ import com.studypur.quizx.ui.state.LoadingState
  */
 @Composable
 fun Reports(
-    onModerateContentClick: () -> Unit,
     onReviewReportsClick: () -> Unit,
+    onReviewCommentReportsClick: () -> Unit,
+    onCreatorRequestsClick: () -> Unit,
     onPayoutsClick: () -> Unit,
+    onRefundsClick: () -> Unit,
     viewModel: ReportsViewModel = hiltViewModel()
 ) {
     LaunchedEffect(Unit) { viewModel.load() }
@@ -69,9 +71,11 @@ fun Reports(
                         Column {
                             ReportRows(
                                 counts = counts,
-                                onModerateContentClick = onModerateContentClick,
                                 onReviewReportsClick = onReviewReportsClick,
-                                onPayoutsClick = onPayoutsClick
+                                onReviewCommentReportsClick = onReviewCommentReportsClick,
+                                onCreatorRequestsClick = onCreatorRequestsClick,
+                                onPayoutsClick = onPayoutsClick,
+                                onRefundsClick = onRefundsClick
                             )
                         }
                     }
@@ -84,15 +88,24 @@ fun Reports(
 @Composable
 private fun ReportRows(
     counts: PendingCounts,
-    onModerateContentClick: () -> Unit,
     onReviewReportsClick: () -> Unit,
-    onPayoutsClick: () -> Unit
+    onReviewCommentReportsClick: () -> Unit,
+    onCreatorRequestsClick: () -> Unit,
+    onPayoutsClick: () -> Unit,
+    onRefundsClick: () -> Unit
 ) {
     ReportRow(
         title = "Reported questions",
         description = "Student-reported questions awaiting creator/owner review.",
         count = counts.pendingReports,
         onAction = onReviewReportsClick,
+        actionLabel = "Open queue"
+    )
+    ReportRow(
+        title = "Reported comments",
+        description = "Comments awaiting creator/owner moderation.",
+        count = counts.pendingCommentReports,
+        onAction = onReviewCommentReportsClick,
         actionLabel = "Open queue"
     )
     ReportRow(
@@ -106,15 +119,15 @@ private fun ReportRows(
         title = "Creator approval requests",
         description = "Students who requested CREATOR access.",
         count = counts.pendingCreatorRequests,
-        onAction = onModerateContentClick,
-        actionLabel = "Open"
+        onAction = onCreatorRequestsClick,
+        actionLabel = "Review requests"
     )
     ReportRow(
         title = "Pending refunds",
         description = "Refund requests waiting on owner action.",
         count = counts.pendingRefunds,
-        onAction = onPayoutsClick,
-        actionLabel = "Open"
+        onAction = onRefundsClick,
+        actionLabel = "Review refunds"
     )
 }
 

@@ -24,16 +24,23 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.studypur.quizx.auth.session.GetSession
+import com.studypur.quizx.ui.reports.ReportReplyThreadDialog
+import com.studypur.quizx.ui.reports.ReportReplyUiItem
 import com.studypur.quizx.ui.state.EmptyState
 import com.studypur.quizx.ui.state.ErrorState
 import com.studypur.quizx.ui.state.LoadingState
@@ -41,8 +48,18 @@ import com.studypur.quizx.ui.state.LoadingState
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewReports(viewModel: ReviewReportsViewModel = hiltViewModel()) {
-    LaunchedEffect(Unit) { viewModel.load() }
+    val context = LocalContext.current
+    val currentUserId = GetSession.getUserId(context).orEmpty()
+    val isOwner = GetSession.getUserRole(context).name == "OWNER"
+    LaunchedEffect(currentUserId, isOwner) {
+        if (currentUserId.isNotBlank()) viewModel.load(currentUserId, isOwner)
+    }
     val state by viewModel.state.collectAsState()
+    var threadReport by remember { mutableStateOf<ReportedQuestion?>(null) }
+
+    LaunchedEffect(threadReport?.reportId) {
+        threadReport?.reportId?.let(viewModel::observeThread)
+    }
 
     Scaffold(
         topBar = {
@@ -61,7 +78,7 @@ fun ReviewReports(viewModel: ReviewReportsViewModel = hiltViewModel()) {
                 state.error != null && state.reports.isEmpty() -> ErrorState(
                     title = "Couldn't load reports",
                     description = state.error?.message,
-                    onRetry = { viewModel.load() }
+                    onRetry = { viewModel.load(currentUserId, isOwner) }
                 )
                 state.reports.isEmpty() -> EmptyState(
                     title = "All clear",
@@ -75,12 +92,10 @@ fun ReviewReports(viewModel: ReviewReportsViewModel = hiltViewModel()) {
                     items(state.reports, key = { it.reportId }) { report ->
                         ReportCard(
                             report = report,
-                            onStatusChange = { newStatus ->
-                                viewModel.setStatus(report.reportId, newStatus)
-                            },
-                            onReevaluate = {
-                                viewModel.requestReevaluation(report.reportId)
-                            }
+                            question = state.questionsById[report.questionId],
+                            onReply = { threadReport = report },
+                            onStatusChange = { newStatus -> viewModel.setStatus(report.reportId, newStatus) },
+                            onReevaluate = { viewModel.requestReevaluation(report.reportId) }
                         )
                     }
                     if (!state.endReached) {
@@ -91,9 +106,7 @@ fun ReviewReports(viewModel: ReviewReportsViewModel = hiltViewModel()) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (state.isLoadingMore) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.height(20.dp)
-                                    )
+                                    CircularProgressIndicator(modifier = Modifier.height(20.dp))
                                 } else {
                                     OutlinedButton(onClick = { viewModel.loadMore() }) {
                                         Text(stringResource(com.studypur.quizx.R.string.pagination_load_older_reports))
@@ -106,11 +119,38 @@ fun ReviewReports(viewModel: ReviewReportsViewModel = hiltViewModel()) {
             }
         }
     }
+
+    threadReport?.let { report ->
+        ReportReplyThreadDialog(
+            reportLabel = "Question ${report.questionId.take(8)} · ${report.reportId.take(8)}",
+            currentUserId = currentUserId,
+            replies = state.threadReplies.map { reply ->
+                ReportReplyUiItem(
+                    replyId = reply.replyId,
+                    senderId = reply.senderId,
+                    senderName = reply.senderName,
+                    senderRole = reply.senderRole,
+                    message = reply.message,
+                    createdAtMillis = reply.createdAt?.time
+                )
+            },
+            isLoading = state.isThreadLoading,
+            isSending = state.isSendingReply,
+            error = state.threadError,
+            onSend = { message -> viewModel.sendReply(report.reportId, message) },
+            onDismiss = {
+                threadReport = null
+                viewModel.clearThread()
+            }
+        )
+    }
 }
 
 @Composable
 private fun ReportCard(
     report: ReportedQuestion,
+    question: Question?,
+    onReply: () -> Unit,
     onStatusChange: (String) -> Unit,
     onReevaluate: () -> Unit
 ) {
@@ -127,19 +167,35 @@ private fun ReportCard(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text("Question ID: ${report.questionId}", style = MaterialTheme.typography.titleSmall)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                "Question: ${question?.questionText?.ifBlank { "Question text unavailable" } ?: "Question text unavailable"}",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            question?.let { item ->
+                listOf("A" to item.optionA, "B" to item.optionB, "C" to item.optionC, "D" to item.optionD)
+                    .filter { it.second.isNotBlank() }
+                    .forEach { (label, option) ->
+                        Text("$label. $option", style = MaterialTheme.typography.bodySmall)
+                    }
+            }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 "Reason: ${report.reason}",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(16.dp))
-
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(onClick = onReply, modifier = Modifier.fillMaxWidth()) {
+                Text("Open creator–student conversation")
+            }
+            Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Button(
                     onClick = onReevaluate,
+                    enabled = report.status == "PENDING",
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
-                ) { Text("Re-evaluate") }
+                ) { Text(if (report.status == "RE_EVALUATING") "Under review" else "Re-evaluate") }
                 Button(
                     onClick = { onStatusChange("RESOLVED") },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)

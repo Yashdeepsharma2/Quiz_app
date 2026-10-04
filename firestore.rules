@@ -33,6 +33,12 @@ service cloud.firestore {
         get(/databases/$(database)/documents/tests/$(testId)).data.createdBy == request.auth.uid;
     }
 
+    function ownsQuestion(questionId) {
+      return isAuthenticated() && questionId is string &&
+        exists(/databases/$(database)/documents/questions/$(questionId)) &&
+        ownsTest(get(/databases/$(database)/documents/questions/$(questionId)).data.testId);
+    }
+
     match /users/{userId} {
       allow read: if isAuthenticated() &&
         (request.auth.uid == userId || isOwner() || resource.data.role in ["CREATOR", "OWNER"]);
@@ -131,8 +137,8 @@ service cloud.firestore {
     // Owner-curated homepage promo banners. Readable by any signed-in
     // user (students see the carousel on their home); the OWNER manages
     // rows. The public homepage + OG crawlers never read Firestore
-    // directly — they go through `getPublicHomepage` / `shareCard`
-    // Cloud Functions which use the admin SDK.
+    // directly — they go through the `homepage` HTTP Function using the
+    // Admin SDK.
     match /homepage_banners/{bannerId} {
       allow read: if isAuthenticated();
       allow write: if isOwner();
@@ -164,15 +170,24 @@ service cloud.firestore {
     match /payoutRequests/{requestId} {
       allow read: if isAuthenticated() &&
         (resource.data.creatorId == request.auth.uid || isOwner());
-      allow create: if isCreator() && request.resource.data.creatorId == request.auth.uid &&
-        request.resource.data.status == "PENDING";
-      // Owner can update directly (rare admin override), but the canonical
-      // approval flow goes through `processPayoutApproval` Cloud Function
-      // which atomically settles ledger entries inside a transaction.
-      // Allowing direct OWNER update here is an escape hatch; we could
-      // tighten to `if false` once the UI fully migrates.
-      allow update: if isOwner();
-      allow delete: if false;
+      allow create: if isCreator() &&
+        request.resource.data.keys().hasOnly(['requestId', 'creatorId', 'amount', 'status', 'createdAt']) &&
+        request.resource.data.requestId == requestId &&
+        request.resource.data.creatorId == request.auth.uid &&
+        request.resource.data.amount is number && request.resource.data.amount > 0 &&
+        request.resource.data.status == "PENDING" &&
+        request.resource.data.createdAt == request.time;
+      // Every status transition uses an authorized payout Cloud Function
+      // (processPayoutApproval, markPayoutPaid, or revertPayoutPaid) so ledger
+      // movement and settlement audit writes stay server-controlled.
+      allow update, delete: if false;
+    }
+
+    // Immutable settlement evidence is written by payout Cloud Function
+    // transactions. Owners can inspect it; no client can create or mutate it.
+    match /settlementAudits/{auditId} {
+      allow read: if isOwner();
+      allow write: if false;
     }
 
     match /creatorRequests/{requestId} {
@@ -200,15 +215,111 @@ service cloud.firestore {
         resource.data.userId == request.auth.uid;
     }
 
+    // Report creation is client-facing, but all moderation/status changes and
+    // replies are server-only through report_management Cloud Functions.
     match /reportedQuestions/{reportId} {
       allow read: if isAuthenticated() &&
-        (resource.data.reporterId == request.auth.uid || ownsTest(resource.data.testId) || isOwner());
+        (resource.data.reporterId == request.auth.uid || resource.data.testOwnerId == request.auth.uid || ownsTest(resource.data.testId) || isOwner());
       allow create: if isAuthenticated() &&
+        request.resource.data.keys().hasOnly([
+          'reportId', 'questionId', 'testId', 'testOwnerId', 'reporterId', 'reason', 'status', 'timestamp'
+        ]) &&
+        request.resource.data.reportId == reportId &&
         request.resource.data.reporterId == request.auth.uid &&
-        request.resource.data.status == "PENDING";
+        request.resource.data.questionId is string &&
+        request.resource.data.testId is string &&
+        request.resource.data.testId == get(/databases/$(database)/documents/questions/$(request.resource.data.questionId)).data.testId &&
+        exists(/databases/$(database)/documents/tests/$(request.resource.data.testId)) &&
+        request.resource.data.testOwnerId == get(/databases/$(database)/documents/tests/$(request.resource.data.testId)).data.createdBy &&
+        request.resource.data.reason is string &&
+        request.resource.data.reason.size() > 0 && request.resource.data.reason.size() <= 500 &&
+        request.resource.data.status == "PENDING" &&
+        request.resource.data.timestamp == request.time;
+      allow update, delete: if false;
+
+      match /replies/{replyId} {
+        allow read: if isAuthenticated() &&
+          (get(/databases/$(database)/documents/reportedQuestions/$(reportId)).data.reporterId == request.auth.uid ||
+           get(/databases/$(database)/documents/reportedQuestions/$(reportId)).data.testOwnerId == request.auth.uid ||
+           ownsTest(get(/databases/$(database)/documents/reportedQuestions/$(reportId)).data.testId) ||
+           isOwner());
+        allow write: if false;
+      }
+    }
+
+    match /reportedComments/{reportId} {
+      allow read: if isAuthenticated() &&
+        (resource.data.reporterId == request.auth.uid || resource.data.testOwnerId == request.auth.uid || ownsQuestion(resource.data.questionId) || isOwner());
+      allow create: if isAuthenticated() &&
+        request.resource.data.keys().hasOnly([
+          'reportId', 'commentId', 'questionId', 'testId', 'testOwnerId', 'reporterId', 'reason', 'status', 'timestamp'
+        ]) &&
+        request.resource.data.reportId == reportId &&
+        request.resource.data.reporterId == request.auth.uid &&
+        request.resource.data.commentId is string &&
+        request.resource.data.questionId is string &&
+        exists(/databases/$(database)/documents/discussion_comments/$(request.resource.data.commentId)) &&
+        get(/databases/$(database)/documents/discussion_comments/$(request.resource.data.commentId)).data.questionId == request.resource.data.questionId &&
+        request.resource.data.testId == get(/databases/$(database)/documents/questions/$(request.resource.data.questionId)).data.testId &&
+        exists(/databases/$(database)/documents/tests/$(request.resource.data.testId)) &&
+        request.resource.data.testOwnerId == get(/databases/$(database)/documents/tests/$(request.resource.data.testId)).data.createdBy &&
+        request.resource.data.reason is string &&
+        request.resource.data.reason.size() > 0 && request.resource.data.reason.size() <= 500 &&
+        request.resource.data.status == "PENDING" &&
+        request.resource.data.timestamp == request.time;
+      allow update, delete: if false;
+
+      match /replies/{replyId} {
+        allow read: if isAuthenticated() &&
+          (get(/databases/$(database)/documents/reportedComments/$(reportId)).data.reporterId == request.auth.uid ||
+           get(/databases/$(database)/documents/reportedComments/$(reportId)).data.testOwnerId == request.auth.uid ||
+           ownsQuestion(get(/databases/$(database)/documents/reportedComments/$(reportId)).data.questionId) ||
+           isOwner());
+        allow write: if false;
+      }
+    }
+
+    // Student discussion comments are public to signed-in users. The author
+    // can create/delete their own comments; likes may only add/remove the
+    // caller's own vote and move the count by exactly one.
+    match /discussion_comments/{commentId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        request.resource.data.keys().hasOnly([
+          'commentId', 'questionId', 'userId', 'userName', 'text', 'replyToCommentId',
+          'likesCount', 'votedUserIds', 'timestamp'
+        ]) &&
+        request.resource.data.commentId == commentId &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.questionId is string &&
+        exists(/databases/$(database)/documents/questions/$(request.resource.data.questionId)) &&
+        request.resource.data.userName is string &&
+        request.resource.data.userName.size() <= 100 &&
+        request.resource.data.text is string &&
+        request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000 &&
+        (request.resource.data.replyToCommentId == null ||
+          (request.resource.data.replyToCommentId is string &&
+           exists(/databases/$(database)/documents/discussion_comments/$(request.resource.data.replyToCommentId)) &&
+           get(/databases/$(database)/documents/discussion_comments/$(request.resource.data.replyToCommentId)).data.questionId == request.resource.data.questionId)) &&
+        request.resource.data.likesCount == 0 &&
+        request.resource.data.votedUserIds is list && request.resource.data.votedUserIds.size() == 0 &&
+        request.resource.data.timestamp is int;
       allow update: if isAuthenticated() &&
-        (ownsTest(resource.data.testId) || isOwner());
-      allow delete: if false;
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'votedUserIds']) &&
+        resource.data.likesCount is int && request.resource.data.likesCount is int &&
+        resource.data.votedUserIds is list && request.resource.data.votedUserIds is list &&
+        ((!(request.auth.uid in resource.data.votedUserIds) &&
+          request.auth.uid in request.resource.data.votedUserIds &&
+          request.resource.data.votedUserIds.size() == resource.data.votedUserIds.size() + 1 &&
+          request.resource.data.votedUserIds.hasAll(resource.data.votedUserIds) &&
+          request.resource.data.likesCount == resource.data.likesCount + 1) ||
+         ((request.auth.uid in resource.data.votedUserIds) &&
+          !(request.auth.uid in request.resource.data.votedUserIds) &&
+          request.resource.data.votedUserIds.size() == resource.data.votedUserIds.size() - 1 &&
+          resource.data.votedUserIds.hasAll(request.resource.data.votedUserIds) &&
+          request.resource.data.likesCount == resource.data.likesCount - 1));
+      allow delete: if isAuthenticated() &&
+        (resource.data.userId == request.auth.uid || ownsQuestion(resource.data.questionId) || isOwner());
     }
 
     match /payments/{paymentId} {

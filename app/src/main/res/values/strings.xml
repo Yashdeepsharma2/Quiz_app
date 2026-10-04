@@ -49,6 +49,7 @@
 
     <!-- Profile -->
     <string name="profile_my_bookmarks">My Bookmarks</string>
+    <string name="profile_offers">Offers</string>
     <string name="profile_my_notes">My Notes</string>
     <string name="profile_refer_earn">Refer &amp; Earn Rewards</string>
     <string name="profile_link_email">Link Email / Setup Recovery</string>

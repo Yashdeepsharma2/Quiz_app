@@ -345,24 +345,26 @@ async function verifyPayment(userId, data) {
 
         const creatorNotifRef = db.collection("userNotifications").doc();
         batch.set(creatorNotifRef, {
-            id: creatorNotifRef.id,
+            notificationId: creatorNotifRef.id,
             userId: creatorId,
-            title: "New Earning!",
+            title: "New earning",
             message: `You earned ₹${creatorShare.toFixed(2)} from a recent purchase.`,
             type: "EARNING",
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            read: false
+            isRead: false,
+            routing: { route: "my_earnings" }
         });
 
         const studentNotifRef = db.collection("userNotifications").doc();
         batch.set(studentNotifRef, {
-            id: studentNotifRef.id,
+            notificationId: studentNotifRef.id,
             userId,
-            title: "Payment Successful",
+            title: "Payment successful",
             message: `Your payment of ₹${actualPaidAmount.toFixed(2)} was successful. Content unlocked.`,
             type: "PAYMENT",
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            read: false
+            isRead: false,
+            routing: { route: "my_payments" }
         });
 
         // Deterministic enrollment / access ids prevent duplicate docs even
@@ -479,8 +481,11 @@ async function processRefund(callerId, data) {
     await requirePermission(callerId, "MANAGE_SETTLEMENTS");
 
     const { refundRequestId, action } = data || {};
-    if (!refundRequestId || !action) {
-        throw new functions.https.HttpsError("invalid-argument", "Missing refundRequestId or action.");
+    if (typeof refundRequestId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(refundRequestId)) {
+        throw new functions.https.HttpsError("invalid-argument", "Missing or invalid refundRequestId.");
+    }
+    if (action !== "APPROVE" && action !== "REJECT") {
+        throw new functions.https.HttpsError("invalid-argument", "action must be APPROVE or REJECT.");
     }
 
     const requestDoc = await db.collection("refundRequests").doc(refundRequestId).get();
@@ -494,22 +499,56 @@ async function processRefund(callerId, data) {
 
     const batch = db.batch();
     const requestRef = db.collection("refundRequests").doc(refundRequestId);
+    const auditId = `refund_${refundRequestId}_${action.toLowerCase()}`;
+    const auditRef = db.collection("settlementAudits").doc(auditId);
+    const systemLogRef = db.collection("systemLogs").doc(`${auditId}_log`);
 
     try {
         if (action === "REJECT") {
+            const processedAt = admin.firestore.FieldValue.serverTimestamp();
+            const amount = Number(requestData.amount) || 0;
             batch.update(requestRef, {
                 status: "REJECTED",
-                updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                updatedAt: processedAt,
+                processedBy: callerId
+            });
+            batch.set(auditRef, {
+                auditId,
+                auditType: "REFUND",
+                refundRequestId,
+                requestId: refundRequestId,
+                paymentId: requestData.paymentId || "",
+                userId: requestData.userId || "",
+                itemId: requestData.itemId || "",
+                amount,
+                currency: "INR",
+                decision: "REJECTED",
+                settlementStatus: "REJECTED",
+                processedBy: callerId,
+                processedAt,
+                createdAt: processedAt,
+                ledgerEntryIds: []
+            });
+            batch.set(systemLogRef, {
+                timestamp: processedAt,
+                actorId: callerId,
+                actorRole: "OWNER/ADMIN",
+                action: "REFUND_REJECTED",
+                targetType: "REFUND_REQUEST",
+                targetId: refundRequestId,
+                description: `Rejected refund request of ₹${amount.toFixed(2)}.`,
+                metadata: { refundRequestId, paymentId: requestData.paymentId || "", amount }
             });
             const notifRef = db.collection("userNotifications").doc();
             batch.set(notifRef, {
-                id: notifRef.id,
+                notificationId: notifRef.id,
                 userId: requestData.userId,
-                title: "Refund Request Rejected",
+                title: "Refund request rejected",
                 message: `Your refund request for item ${requestData.itemId} was rejected.`,
                 type: "REFUND_REJECTED",
-                createdAt: admin.firestore.FieldValue.serverTimestamp(),
-                read: false
+                createdAt: processedAt,
+                isRead: false,
+                routing: { route: "my_payments", requestId: refundRequestId }
             });
         } else if (action === "APPROVE") {
             const paymentId = requestData.paymentId;
@@ -548,26 +587,30 @@ async function processRefund(callerId, data) {
                 );
             }
 
+            const processedAt = admin.firestore.FieldValue.serverTimestamp();
             batch.update(requestRef, {
                 status: "APPROVED",
                 refundId: refundResp && refundResp.id ? refundResp.id : null,
-                updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                updatedAt: processedAt,
+                processedBy: callerId
             });
             batch.update(paymentRef, {
                 status: "REFUNDED",
                 refundId: refundResp && refundResp.id ? refundResp.id : null,
-                updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                updatedAt: processedAt
             });
 
-            // Revert earnings ledger.
+            // Revert earnings ledger and retain the exact rows affected.
             const ledgerSnapshot = await db.collection("earningsLedger")
                 .where("paymentId", "==", paymentId).get();
             let creatorId = null;
+            const ledgerEntryIds = [];
             ledgerSnapshot.forEach(doc => {
                 creatorId = doc.data().creatorId;
+                ledgerEntryIds.push(doc.id);
                 batch.update(doc.ref, {
                     status: "REFUNDED",
-                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                    updatedAt: processedAt
                 });
             });
 
@@ -587,32 +630,70 @@ async function processRefund(callerId, data) {
                 accessSnapshot.forEach(doc => batch.delete(doc.ref));
             }
 
+            const refundAmount = Number(paymentData.amount) || Number(requestData.amount) || 0;
+            batch.set(auditRef, {
+                auditId,
+                auditType: "REFUND",
+                refundRequestId,
+                requestId: refundRequestId,
+                paymentId,
+                userId,
+                creatorId: creatorId || "",
+                itemId,
+                refundId: refundResp && refundResp.id ? refundResp.id : "",
+                amount: refundAmount,
+                currency: "INR",
+                decision: "REFUNDED",
+                settlementStatus: "REFUNDED",
+                processedBy: callerId,
+                processedAt,
+                createdAt: processedAt,
+                ledgerEntryIds
+            });
+            batch.set(systemLogRef, {
+                timestamp: processedAt,
+                actorId: callerId,
+                actorRole: "OWNER/ADMIN",
+                action: "REFUND_PROCESSED",
+                targetType: "REFUND_REQUEST",
+                targetId: refundRequestId,
+                description: `Processed refund of ₹${refundAmount.toFixed(2)}.`,
+                metadata: { refundRequestId, paymentId, itemId, creatorId: creatorId || "", amount: refundAmount, ledgerEntryIds }
+            });
+
             const userNotifRef = db.collection("userNotifications").doc();
             batch.set(userNotifRef, {
-                id: userNotifRef.id,
+                notificationId: userNotifRef.id,
                 userId,
-                title: "Refund Processed",
-                message: `Your refund for ₹${requestData.amount} has been approved. Access revoked.`,
+                title: "Refund processed",
+                message: `Your refund for ₹${refundAmount.toFixed(2)} has been approved. Access revoked.`,
                 type: "REFUND_APPROVED",
-                createdAt: admin.firestore.FieldValue.serverTimestamp(),
-                read: false
+                createdAt: processedAt,
+                isRead: false,
+                routing: { route: "my_payments", requestId: refundRequestId }
             });
             if (creatorId) {
                 const creatorNotifRef = db.collection("userNotifications").doc();
                 batch.set(creatorNotifRef, {
-                    id: creatorNotifRef.id,
+                    notificationId: creatorNotifRef.id,
                     userId: creatorId,
-                    title: "Earnings Deducted (Refund)",
+                    title: "Earnings adjusted for refund",
                     message: `A refund was processed for a purchase of item ${itemId}. Earnings have been reverted.`,
                     type: "REFUND_DEDUCTED",
-                    createdAt: admin.firestore.FieldValue.serverTimestamp(),
-                    read: false
+                    createdAt: processedAt,
+                    isRead: false,
+                    routing: { route: "my_earnings" }
                 });
             }
         }
 
         await batch.commit();
-        return { success: true, message: `Refund request ${action.toLowerCase()}ed successfully.` };
+        return {
+            success: true,
+            message: action === "APPROVE"
+                ? "Refund request approved successfully."
+                : "Refund request rejected successfully."
+        };
     } catch (error) {
         if (error instanceof functions.https.HttpsError) throw error;
         logger.error(`Error processing refund action ${action}:`, error);

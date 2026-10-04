@@ -38,6 +38,7 @@ fun OwnerDashboard(
     onSystemLogsClick: () -> Unit = {},
     onAccessMatrixClick: () -> Unit = {},
     onManageHomepageBannersClick: () -> Unit = {},
+    onFinanceDashboardClick: () -> Unit = {},
     viewModel: OwnerDashboardViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -130,6 +131,12 @@ fun OwnerDashboard(
                     }
                 }
                 AdminScope.FINANCE_PAYOUT -> {
+                    if (viewModel.hasPermission(AdminPermission.VIEW_TRANSACTIONS) ||
+                        viewModel.hasPermission(AdminPermission.VIEW_CREATOR_EARNINGS) ||
+                        viewModel.hasPermission(AdminPermission.EXPORT_FINANCIAL_REPORTS)) {
+                        Button(onClick = onFinanceDashboardClick, modifier = Modifier.fillMaxWidth()) { Text("Finance Monitoring & Reports") }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     if (viewModel.hasPermission(AdminPermission.MANAGE_PAYOUTS)) {
                         Button(onClick = onPayoutsClick, modifier = Modifier.fillMaxWidth()) { Text("Manage Payouts") }
                         Spacer(modifier = Modifier.height(8.dp))

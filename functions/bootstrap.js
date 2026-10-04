@@ -8,7 +8,10 @@
 // has been called by the test harness. Or pass a Firestore instance
 // into the handler factory directly — see handlers/_factory.js.
 
-const functions = require("firebase-functions");
+// These handlers and scheduled/Firestore triggers use the first-generation
+// `(data, context)` API. firebase-functions v7's package root exposes v2 by
+// default; keep imports explicitly on the v1 compatibility surface.
+const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
 
 if (!admin.apps.length) admin.initializeApp();

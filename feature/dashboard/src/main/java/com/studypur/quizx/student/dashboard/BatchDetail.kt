@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Share
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -86,10 +87,11 @@ fun BatchDetail(
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = {
+                        val shareUrl = "https://quizx.studypur.com/s/batch/${Uri.encode(batchId)}"
                         val sendIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_SUBJECT, "Check out this batch on QuizX")
-                            putExtra(Intent.EXTRA_TEXT, "Hey! I found this interesting batch on QuizX: ${current.title}. Check it out here: https://quizx.studypur.com/batch_detail/$batchId")
+                            putExtra(Intent.EXTRA_TEXT, "Hey! I found this interesting batch on QuizX: ${current.title}. Check it out here: $shareUrl")
                         }
                         context.startActivity(Intent.createChooser(sendIntent, "Share batch via"))
                     }) {
