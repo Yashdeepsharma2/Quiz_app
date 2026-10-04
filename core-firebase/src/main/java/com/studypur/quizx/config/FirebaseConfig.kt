@@ -54,6 +54,8 @@ object FirebaseConfig {
         const val GET_AGORA_TOKEN = "getAgoraToken"
         const val CHECK_AND_UPDATE_STREAK = "checkAndUpdateStreak"
         const val PROCESS_PAYOUT_APPROVAL = "processPayoutApproval"
+        const val MARK_PAYOUT_PAID = "markPayoutPaid"
+        const val REVERT_PAYOUT_PAID = "revertPayoutPaid"
         const val GET_FINANCE_DASHBOARD = "getFinanceDashboard"
         const val GET_FINANCE_TRANSACTIONS = "getFinanceTransactions"
         const val GET_CREATOR_EARNINGS = "getCreatorEarnings"

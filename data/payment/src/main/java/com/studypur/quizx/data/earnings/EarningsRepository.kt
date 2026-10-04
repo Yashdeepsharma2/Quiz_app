@@ -39,6 +39,8 @@ interface EarningsRepository {
     // --- Payout requests ---
     suspend fun getPayoutRequestsForCreator(creatorId: String): List<PayoutRequest>
     suspend fun getPendingPayoutRequests(): List<PayoutRequest>
+    /** All payout request statuses for the owner settlement-management view. */
+    suspend fun getAllPayoutRequests(): List<PayoutRequest>
     suspend fun hasPendingPayoutRequest(creatorId: String): Boolean
     suspend fun createPayoutRequest(creatorId: String, amount: Double): String
 
@@ -85,6 +87,13 @@ class EarningsRepositoryImpl @Inject constructor(
     override suspend fun getPendingPayoutRequests(): List<PayoutRequest> =
         firestore.collection(REQUESTS)
             .whereEqualTo("status", "PENDING")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .get()
+            .await()
+            .toObjects(PayoutRequest::class.java)
+
+    override suspend fun getAllPayoutRequests(): List<PayoutRequest> =
+        firestore.collection(REQUESTS)
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .get()
             .await()

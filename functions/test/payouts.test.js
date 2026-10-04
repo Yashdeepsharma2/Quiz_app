@@ -199,3 +199,134 @@ test("a payout cannot be decided twice or settle more than its requested amount"
         (error) => error.code === "failed-precondition"
     );
 });
+
+test("marking a specific approved payout paid requires reviewed payout details and records the reference", async () => {
+    const ledger = { entryId: "entry-paid", creatorId: "creator-4", creatorShare: 125.5, status: "SETTLED" };
+    const { db, markPayoutPaid } = makeHandlers({
+        "payoutRequests/request-4": { requestId: "request-4", creatorId: "creator-4", amount: 125.5, status: "APPROVED" },
+        "creatorPayoutDetails/creator-4": { creatorId: "creator-4", upiId: "creator@upi", bankDetails: "" },
+        "earningsLedger/entry-paid": ledger
+    });
+
+    const result = await markPayoutPaid("owner-1", {
+        requestId: "request-4",
+        paymentReference: "UTR-2026-0427",
+        verifiedPayoutDetails: true
+    });
+
+    assert.equal(result.success, true);
+    assert.equal(result.requestId, "request-4");
+    assert.equal(result.status, "PAID");
+    const request = db.documents.get("payoutRequests/request-4");
+    assert.equal(request.status, "PAID");
+    assert.equal(request.paidBy, "owner-1");
+    assert.equal(request.paymentReference, "UTR-2026-0427");
+    assert.equal(request.payoutVerificationConfirmed, true);
+    assert.deepEqual(db.documents.get("earningsLedger/entry-paid"), ledger);
+
+    const audit = [...db.documents.values()].find((row) => row.decision === "PAID");
+    assert.equal(audit.auditType, "PAYOUT");
+    assert.equal(audit.requestId, "request-4");
+    assert.equal(audit.paymentReference, "UTR-2026-0427");
+    assert.equal(audit.payoutDestinationReviewed, true);
+    assert.equal(audit.ledgerChanged, false);
+    const systemLog = [...db.documents.values()].find((row) => row.action === "PAYOUT_MARKED_PAID");
+    assert.equal(systemLog.targetId, "request-4");
+    assert.equal(systemLog.metadata.paymentReference, "UTR-2026-0427");
+    const notification = [...db.documents.values()].find((row) => row.userId === "creator-4");
+    assert.match(notification.message, /marked paid/);
+});
+
+test("mark paid rejects unverified destinations, missing transfer confirmation, invalid references, and non-approved requests", async () => {
+    const { db, markPayoutPaid } = makeHandlers({
+        "payoutRequests/request-5": { requestId: "request-5", creatorId: "creator-5", amount: 40, status: "APPROVED" },
+        "payoutRequests/request-6": { requestId: "request-6", creatorId: "creator-6", amount: 25, status: "PENDING" },
+        "creatorPayoutDetails/creator-5": { creatorId: "creator-5", upiId: "creator-five@upi", bankDetails: "" },
+        "creatorPayoutDetails/creator-6": { creatorId: "creator-6", upiId: "creator-six@upi", bankDetails: "" }
+    });
+
+    const validReference = { requestId: "request-5", paymentReference: "UTR-123", verifiedPayoutDetails: true };
+    await assert.rejects(
+        markPayoutPaid("owner-1", { ...validReference, verifiedPayoutDetails: false }),
+        (error) => error.code === "failed-precondition"
+    );
+    await assert.rejects(
+        markPayoutPaid("owner-1", { ...validReference, paymentReference: "x" }),
+        (error) => error.code === "invalid-argument"
+    );
+    await assert.rejects(
+        markPayoutPaid("owner-1", { ...validReference, requestId: "request-6" }),
+        (error) => error.code === "failed-precondition"
+    );
+    await assert.rejects(
+        markPayoutPaid("owner-1", { ...validReference, requestId: "request-7" }),
+        (error) => error.code === "not-found"
+    );
+    assert.equal(db.documents.get("payoutRequests/request-5").status, "APPROVED");
+
+    db.documents.delete("creatorPayoutDetails/creator-5");
+    await assert.rejects(
+        markPayoutPaid("owner-1", validReference),
+        (error) => error.code === "failed-precondition"
+    );
+});
+
+test("reverting PAID to APPROVED requires an audit reason and does not reverse transfer or ledger state", async () => {
+    const ledger = { entryId: "entry-revert", creatorId: "creator-8", creatorShare: 90, status: "SETTLED" };
+    const request = {
+        requestId: "request-8",
+        creatorId: "creator-8",
+        amount: 90,
+        status: "PAID",
+        paymentReference: "BANK-REF-88",
+        paidBy: "owner-1"
+    };
+    const { db, revertPayoutPaid } = makeHandlers({
+        "payoutRequests/request-8": request,
+        "earningsLedger/entry-revert": ledger
+    });
+
+    const result = await revertPayoutPaid("owner-2", {
+        requestId: "request-8",
+        reason: "Transfer confirmation was attached to the wrong request."
+    });
+
+    assert.equal(result.success, true);
+    assert.equal(result.status, "APPROVED");
+    assert.equal(result.ledgerChanged, false);
+    const updatedRequest = db.documents.get("payoutRequests/request-8");
+    assert.equal(updatedRequest.status, "APPROVED");
+    assert.equal(updatedRequest.paymentReference, "BANK-REF-88");
+    assert.equal(updatedRequest.payoutStatusRevertedBy, "owner-2");
+    assert.deepEqual(db.documents.get("earningsLedger/entry-revert"), ledger);
+
+    const audit = [...db.documents.values()].find((row) => row.decision === "REVERTED");
+    assert.equal(audit.previousStatus, "PAID");
+    assert.equal(audit.settlementStatus, "APPROVED");
+    assert.equal(audit.reason, "Transfer confirmation was attached to the wrong request.");
+    assert.equal(audit.paymentReference, "BANK-REF-88");
+    assert.equal(audit.ledgerChanged, false);
+    const systemLog = [...db.documents.values()].find((row) => row.action === "PAYOUT_PAYMENT_STATUS_REVERTED");
+    assert.equal(systemLog.targetId, "request-8");
+    assert.equal(systemLog.metadata.ledgerChanged, false);
+    assert.match(systemLog.description, /ledger remains settled/);
+    const notification = [...db.documents.values()].find((row) => row.userId === "creator-8");
+    assert.match(notification.message, /status-only correction/);
+    assert.match(notification.message, /does not reverse a transfer/);
+});
+
+test("revert rejects a short reason or a request that is not paid", async () => {
+    const { db, revertPayoutPaid } = makeHandlers({
+        "payoutRequests/request-9": { requestId: "request-9", creatorId: "creator-9", amount: 10, status: "APPROVED" }
+    });
+
+    await assert.rejects(
+        revertPayoutPaid("owner-1", { requestId: "request-9", reason: "oops" }),
+        (error) => error.code === "invalid-argument"
+    );
+    await assert.rejects(
+        revertPayoutPaid("owner-1", { requestId: "request-9", reason: "Confirmed correction reason." }),
+        (error) => error.code === "failed-precondition"
+    );
+    assert.equal(db.documents.get("payoutRequests/request-9").status, "APPROVED");
+});

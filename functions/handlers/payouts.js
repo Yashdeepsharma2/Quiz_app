@@ -189,12 +189,219 @@ function createPayoutHandlers({
         });
     }
 
-    return { processPayoutApproval };
+    async function markPayoutPaid(callerId, data) {
+        await rateLimit({ action: "markPayoutPaid", userId: callerId, windowMs: 60000, maxPerWindow: 30 });
+        await checkPermission(callerId, "MANAGE_PAYOUTS");
+
+        const payload = data && typeof data === "object" ? data : {};
+        const { requestId } = payload;
+        const paymentReference = typeof payload.paymentReference === "string"
+            ? payload.paymentReference.trim()
+            : "";
+        if (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(requestId)) {
+            throw new functionSdk.https.HttpsError("invalid-argument", "Missing or invalid requestId.");
+        }
+        if (paymentReference.length < 3 || paymentReference.length > 128 || !/^[A-Za-z0-9._/-]+$/.test(paymentReference)) {
+            throw new functionSdk.https.HttpsError(
+                "invalid-argument",
+                "A valid transfer reference (3–128 letters, numbers, dot, slash, dash or underscore) is required."
+            );
+        }
+        if (payload.verifiedPayoutDetails !== true) {
+            throw new functionSdk.https.HttpsError("failed-precondition", "Confirm that the creator payout destination was verified.");
+        }
+
+        const requestRef = firestore.collection("payoutRequests").doc(requestId);
+        const auditRef = firestore.collection("settlementAudits").doc();
+        const systemLogRef = firestore.collection("systemLogs").doc();
+        const creatorNotificationRef = firestore.collection("userNotifications").doc();
+
+        return firestore.runTransaction(async (tx) => {
+            const requestSnapshot = await tx.get(requestRef);
+            if (!requestSnapshot.exists) {
+                throw new functionSdk.https.HttpsError("not-found", "Payout request not found.");
+            }
+            const request = requestSnapshot.data() || {};
+            if (request.status !== "APPROVED") {
+                throw new functionSdk.https.HttpsError(
+                    "failed-precondition",
+                    `Only an approved payout can be marked paid; current status is ${request.status || "unknown"}.`
+                );
+            }
+            const creatorId = typeof request.creatorId === "string" ? request.creatorId.trim() : "";
+            const amount = Math.round(Number(request.amount) * 100) / 100;
+            if (!creatorId || !Number.isFinite(amount) || amount <= 0) {
+                throw new functionSdk.https.HttpsError("failed-precondition", "Payout request has invalid creator or amount data.");
+            }
+
+            const payoutDetailsSnapshot = await tx.get(firestore.collection("creatorPayoutDetails").doc(creatorId));
+            const payoutDetails = payoutDetailsSnapshot.exists ? payoutDetailsSnapshot.data() || {} : {};
+            if (!payoutDetailsSnapshot.exists ||
+                (typeof payoutDetails.upiId !== "string" || !payoutDetails.upiId.trim()) &&
+                (typeof payoutDetails.bankDetails !== "string" || !payoutDetails.bankDetails.trim())) {
+                throw new functionSdk.https.HttpsError(
+                    "failed-precondition",
+                    "Creator has no UPI ID or bank details on file."
+                );
+            }
+
+            const processedAt = firebaseAdmin.firestore.FieldValue.serverTimestamp();
+            const auditId = auditRef.id;
+            tx.update(requestRef, {
+                status: "PAID",
+                paidAt: processedAt,
+                paidBy: callerId,
+                paymentReference,
+                payoutVerificationConfirmed: true
+            });
+            tx.create(auditRef, {
+                auditId,
+                auditType: "PAYOUT",
+                requestId,
+                creatorId,
+                amount,
+                currency: "INR",
+                decision: "PAID",
+                settlementStatus: "PAID",
+                processedBy: callerId,
+                processedAt,
+                createdAt: processedAt,
+                paymentReference,
+                payoutDestinationReviewed: true,
+                ledgerChanged: false
+            });
+            tx.create(systemLogRef, {
+                timestamp: processedAt,
+                actorId: callerId,
+                actorRole: "OWNER/ADMIN",
+                action: "PAYOUT_MARKED_PAID",
+                targetType: "PAYOUT_REQUEST",
+                targetId: requestId,
+                description: `Marked creator payout of ₹${amount.toFixed(2)} paid; reference ${paymentReference}.`,
+                metadata: {
+                    creatorId,
+                    amount,
+                    requestId,
+                    paymentReference,
+                    payoutDestinationReviewed: true,
+                    ledgerChanged: false
+                }
+            });
+            tx.create(creatorNotificationRef, {
+                notificationId: creatorNotificationRef.id,
+                userId: creatorId,
+                title: "Payout marked as paid",
+                message: `Your approved payout of ₹${amount.toFixed(2)} has been marked paid.`,
+                type: "EARNING",
+                isRead: false,
+                createdAt: processedAt,
+                routing: { route: "my_earnings" }
+            });
+            return { success: true, requestId, status: "PAID", auditId };
+        });
+    }
+
+    async function revertPayoutPaid(callerId, data) {
+        await rateLimit({ action: "revertPayoutPaid", userId: callerId, windowMs: 60000, maxPerWindow: 20 });
+        await checkPermission(callerId, "MANAGE_PAYOUTS");
+
+        const payload = data && typeof data === "object" ? data : {};
+        const { requestId } = payload;
+        const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
+        if (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(requestId)) {
+            throw new functionSdk.https.HttpsError("invalid-argument", "Missing or invalid requestId.");
+        }
+        if (reason.length < 8 || reason.length > 500) {
+            throw new functionSdk.https.HttpsError("invalid-argument", "A reversal reason between 8 and 500 characters is required.");
+        }
+
+        const requestRef = firestore.collection("payoutRequests").doc(requestId);
+        const auditRef = firestore.collection("settlementAudits").doc();
+        const systemLogRef = firestore.collection("systemLogs").doc();
+        const creatorNotificationRef = firestore.collection("userNotifications").doc();
+
+        return firestore.runTransaction(async (tx) => {
+            const requestSnapshot = await tx.get(requestRef);
+            if (!requestSnapshot.exists) {
+                throw new functionSdk.https.HttpsError("not-found", "Payout request not found.");
+            }
+            const request = requestSnapshot.data() || {};
+            if (request.status !== "PAID") {
+                throw new functionSdk.https.HttpsError(
+                    "failed-precondition",
+                    `Only a paid payout status can be reverted; current status is ${request.status || "unknown"}.`
+                );
+            }
+            const creatorId = typeof request.creatorId === "string" ? request.creatorId.trim() : "";
+            const amount = Math.round(Number(request.amount) * 100) / 100;
+            if (!creatorId || !Number.isFinite(amount) || amount <= 0) {
+                throw new functionSdk.https.HttpsError("failed-precondition", "Payout request has invalid creator or amount data.");
+            }
+
+            const revertedAt = firebaseAdmin.firestore.FieldValue.serverTimestamp();
+            const auditId = auditRef.id;
+            tx.update(requestRef, {
+                status: "APPROVED",
+                payoutStatusRevertedAt: revertedAt,
+                payoutStatusRevertedBy: callerId,
+                payoutStatusRevertReason: reason
+            });
+            tx.create(auditRef, {
+                auditId,
+                auditType: "PAYOUT",
+                requestId,
+                creatorId,
+                amount,
+                currency: "INR",
+                decision: "REVERTED",
+                previousStatus: "PAID",
+                settlementStatus: "APPROVED",
+                processedBy: callerId,
+                processedAt: revertedAt,
+                createdAt: revertedAt,
+                paymentReference: typeof request.paymentReference === "string" ? request.paymentReference : "",
+                reason,
+                ledgerChanged: false
+            });
+            tx.create(systemLogRef, {
+                timestamp: revertedAt,
+                actorId: callerId,
+                actorRole: "OWNER/ADMIN",
+                action: "PAYOUT_PAYMENT_STATUS_REVERTED",
+                targetType: "PAYOUT_REQUEST",
+                targetId: requestId,
+                description: `Reverted the paid marker for payout ${requestId} to APPROVED. Earnings ledger remains settled. Reason: ${reason}`,
+                metadata: {
+                    creatorId,
+                    amount,
+                    requestId,
+                    paymentReference: typeof request.paymentReference === "string" ? request.paymentReference : "",
+                    reason,
+                    ledgerChanged: false
+                }
+            });
+            tx.create(creatorNotificationRef, {
+                notificationId: creatorNotificationRef.id,
+                userId: creatorId,
+                title: "Payout status corrected",
+                message: `The app status for your ₹${amount.toFixed(2)} payout was corrected to approved. This status-only correction does not reverse a transfer or restore settled earnings.`,
+                type: "EARNING",
+                isRead: false,
+                createdAt: revertedAt,
+                routing: { route: "my_earnings" }
+            });
+            return { success: true, requestId, status: "APPROVED", auditId, ledgerChanged: false };
+        });
+    }
+
+    return { processPayoutApproval, markPayoutPaid, revertPayoutPaid };
 }
 
 const defaultHandlers = createPayoutHandlers();
 
 module.exports = {
     createPayoutHandlers,
-    processPayoutApproval: defaultHandlers.processPayoutApproval
+    processPayoutApproval: defaultHandlers.processPayoutApproval,
+    markPayoutPaid: defaultHandlers.markPayoutPaid,
+    revertPayoutPaid: defaultHandlers.revertPayoutPaid
 };

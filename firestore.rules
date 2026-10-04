@@ -177,14 +177,14 @@ service cloud.firestore {
         request.resource.data.amount is number && request.resource.data.amount > 0 &&
         request.resource.data.status == "PENDING" &&
         request.resource.data.createdAt == request.time;
-      // Decisions must use processPayoutApproval so ledger movements,
-      // settlementAudits, systemLogs, and creator/admin notifications commit
-      // together. Clients cannot bypass that transaction.
+      // Every status transition uses an authorized payout Cloud Function
+      // (processPayoutApproval, markPayoutPaid, or revertPayoutPaid) so ledger
+      // movement and settlement audit writes stay server-controlled.
       allow update, delete: if false;
     }
 
-    // Immutable settlement evidence is written in the payout approval
-    // transaction. Owners can inspect it; no client can create or mutate it.
+    // Immutable settlement evidence is written by payout Cloud Function
+    // transactions. Owners can inspect it; no client can create or mutate it.
     match /settlementAudits/{auditId} {
       allow read: if isOwner();
       allow write: if false;

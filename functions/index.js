@@ -329,6 +329,16 @@ exports.processPayoutApproval = callable.onCall(async (data, context) => {
     return payoutHandlers.processPayoutApproval(context.auth.uid, data);
 });
 
+exports.markPayoutPaid = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return payoutHandlers.markPayoutPaid(context.auth.uid, data);
+});
+
+exports.revertPayoutPaid = callable.onCall(async (data, context) => {
+    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    return payoutHandlers.revertPayoutPaid(context.auth.uid, data);
+});
+
 exports.checkAndUpdateStreak = callable.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return gamificationHandlers.checkAndUpdateStreak(context.auth.uid, data);

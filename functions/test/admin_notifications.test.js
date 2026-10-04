@@ -254,6 +254,26 @@ test("payout settlement audit records fan out an owner notification to the audit
     assert.deepEqual(pushes[0].userIds, ["admin-1"]);
 });
 
+test("paid and reverted payout audit events use accurate status-only wording", async () => {
+    const { db, onSettlementAuditCreated } = makeHandlers({
+        "users/admin-1": { role: "OWNER" }
+    });
+
+    await onSettlementAuditCreated("paid-audit", {
+        auditType: "PAYOUT", requestId: "request-paid", decision: "PAID", amount: 120
+    });
+    await onSettlementAuditCreated("reverted-audit", {
+        auditType: "PAYOUT", requestId: "request-reverted", decision: "REVERTED", amount: 75
+    });
+
+    const notifications = notificationsFor(db, "admin-1");
+    assert.equal(notifications[0].title, "Payout marked paid");
+    assert.match(notifications[0].message, /payout was marked paid/);
+    assert.equal(notifications[1].title, "Payout paid marker reverted");
+    assert.match(notifications[1].message, /no transfer or earnings-ledger changes were made/);
+    assert.deepEqual(notifications[1].routing, { route: "system_logs", requestId: "request-reverted" });
+});
+
 test("refund settlement audit events use refund wording and notify admins", async () => {
     const { db, onSettlementAuditCreated } = makeHandlers({
         "users/admin-1": { role: "OWNER" }

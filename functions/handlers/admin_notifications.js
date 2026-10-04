@@ -344,17 +344,30 @@ function createAdminNotificationHandlers({
         const decision = trimmedString(audit.decision || audit.status, 32).toUpperCase();
         const amount = numberOrZero(audit.amount);
         const isRefund = trimmedString(audit.auditType, 24).toUpperCase() === "REFUND";
+        const isPaid = !isRefund && decision === "PAID";
+        const isReverted = !isRefund && decision === "REVERTED";
         const completed = isRefund
             ? decision === "REFUNDED" || decision === "APPROVED"
-            : decision === "APPROVED" || decision === "SETTLED";
+            : decision === "APPROVED" || decision === "SETTLED" || isPaid;
         const subject = isRefund ? "refund" : "payout";
         const title = isRefund
             ? (completed ? "Refund settlement recorded" : "Refund decision recorded")
-            : (completed ? "Payout settlement recorded" : "Payout decision recorded");
+            : (isReverted
+                ? "Payout paid marker reverted"
+                : isPaid
+                    ? "Payout marked paid"
+                    : (completed ? "Payout settlement recorded" : "Payout decision recorded"));
+        const outcome = isReverted
+            ? "paid status was corrected back to approved; no transfer or earnings-ledger changes were made"
+            : isPaid
+                ? "was marked paid"
+                : completed
+                    ? "was processed"
+                    : "was rejected";
         return notifyAdmins(`settlement-audit:${auditId}`, {
             type: "ADMIN_SETTLEMENT",
             title,
-            message: `A ₹${amount.toFixed(2)} ${subject} ${completed ? "was processed" : "was rejected"}. The audit entry is available in system logs.`,
+            message: `A ₹${amount.toFixed(2)} ${subject} ${outcome}. The audit entry is available in system logs.`,
             routing: { route: "system_logs", requestId: audit.requestId || audit.refundRequestId }
         });
     }
