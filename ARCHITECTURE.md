@@ -73,7 +73,8 @@ repo root. Edit `major` / `minor` / `patch` by hand using semver. Gradle reads
 this file and derives:
 
 - `versionName` = `"<major>.<minor>.<patch>"`
-- `versionCode` = `major * 1_000_000 + minor * 10_000 + patch * 100 + buildOffset`
+- `versionCode` = `(major - 1) * 1_000_000 + minor * 10_000 + patch * 100 + buildOffset + 1`
+  (v1.0.0 derives **1**; 1.0.1 → 101; 1.1.0 → 10001; 2.0.0 → 1000001)
 
 `buildOffset` is for hot-fix re-uploads under the same semver release (Play
 Store requires a strictly increasing `versionCode` even for re-uploads). Reset

@@ -21,3 +21,9 @@ app/keystore.jks
 *.jks
 *.keystore
 functions/node_modules/
+
+# Local tool state not meant for git
+firestore-tests/node_modules/
+**/firebase-debug.log
+**/firestore-debug.log
+.firebaserc

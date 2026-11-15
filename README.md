@@ -132,9 +132,9 @@ firestore-tests/     Mocha + @firebase/rules-unit-testing suite (~40 tests)
 `version.properties` at the repo root is the single source of truth. Edit `major` / `minor` / `patch` by hand using semver. Gradle derives:
 
 - `versionName` = `"<major>.<minor>.<patch>"`
-- `versionCode` = `major*1_000_000 + minor*10_000 + patch*100 + buildOffset`
+- `versionCode` = `(major-1)*1_000_000 + minor*10_000 + patch*100 + buildOffset + 1` (starts at **1** for v1.0.0 and increases strictly per release; `major` must be >= 1)
 
-`buildOffset` is for hot-fix re-uploads under the same semver release. Reset to 0 whenever you bump major/minor/patch.
+`buildOffset` is for hot-fix re-uploads under the same semver release. Reset to 0 whenever you bump major/minor/patch. Released versions are tracked in [CHANGELOG.md](CHANGELOG.md) — current release is **v1.0.0**.
 
 ---
 
