@@ -14,7 +14,8 @@ val appMinor = versionProps.getProperty("minor", "0").toInt()
 val appPatch = versionProps.getProperty("patch", "0").toInt()
 val appBuildOffset = versionProps.getProperty("buildOffset", "0").toInt()
 val derivedVersionName = "$appMajor.$appMinor.$appPatch"
-val derivedVersionCode = appMajor * 1_000_000 + appMinor * 10_000 + appPatch * 100 + appBuildOffset
+val derivedVersionCode =
+    (appMajor - 1) * 1_000_000 + appMinor * 10_000 + appPatch * 100 + appBuildOffset + 1
 
 plugins {
     // Convention plugins from build-logic/. These pull in:

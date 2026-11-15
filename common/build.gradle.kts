@@ -25,7 +25,7 @@ val appPatch = versionProps.getProperty("patch", "0").toInt()
 val appBuildOffset = versionProps.getProperty("buildOffset", "0").toInt()
 val derivedVersionName = "$appMajor.$appMinor.$appPatch"
 val derivedVersionCode =
-    appMajor * 1_000_000 + appMinor * 10_000 + appPatch * 100 + appBuildOffset
+    (appMajor - 1) * 1_000_000 + appMinor * 10_000 + appPatch * 100 + appBuildOffset + 1
 
 plugins {
     id("quizx.android.library")

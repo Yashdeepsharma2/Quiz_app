@@ -11,9 +11,10 @@ released together and stay in sync at **v1.0.0**.
 First v1 release of QuizX.
 
 ### Android app (`com.studypur.quizx`)
-- `versionName` "1.0.0", `versionCode` 1,000,000 (major 1 × 10⁶), derived
-  from `version.properties`; surfaced at runtime via `AppConfig.versionName`
-  / `AppConfig.buildLabel` (`"1.0.0 (1000000)"`).
+- `versionName` "1.0.0", `versionCode` **1**, derived from `version.properties`
+  (`(major - 1) * 1_000_000 + minor * 10_000 + patch * 100 + buildOffset + 1`);
+  surfaced at runtime via `AppConfig.versionName` / `AppConfig.buildLabel`
+  (`"1.0.0 (1)"`).
 - Min SDK 24, target SDK 35. Encrypted on-device session storage
   (`EncryptedSharedPreferences`), App Check (Play Integrity) enforced,
   server-side scoring for every test / battle / live answer.
