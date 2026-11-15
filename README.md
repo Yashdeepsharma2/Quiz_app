@@ -134,7 +134,7 @@ firestore-tests/     Mocha + @firebase/rules-unit-testing suite (~40 tests)
 - `versionName` = `"<major>.<minor>.<patch>"`
 - `versionCode` = `major*1_000_000 + minor*10_000 + patch*100 + buildOffset`
 
-`buildOffset` is for hot-fix re-uploads under the same semver release. Reset to 0 whenever you bump major/minor/patch.
+`buildOffset` is for hot-fix re-uploads under the same semver release. Reset to 0 whenever you bump major/minor/patch. Released versions are tracked in [CHANGELOG.md](CHANGELOG.md) — current release is **v1.0.0**.
 
 ---
 
