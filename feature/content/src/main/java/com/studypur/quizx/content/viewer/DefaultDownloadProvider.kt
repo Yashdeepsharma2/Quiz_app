@@ -40,7 +40,7 @@ class DefaultDownloadProvider @Inject constructor(
         StandaloneDatabaseProvider(applicationContext)
     }
 
-    private val downloadCache: Cache by lazy {
+    private val cachedDownloadCache: Cache by lazy {
         val cacheDirectory = File(applicationContext.filesDir, "downloads")
         SimpleCache(
             cacheDirectory,
@@ -49,17 +49,17 @@ class DefaultDownloadProvider @Inject constructor(
         )
     }
 
-    private val downloadManager: DownloadManager by lazy {
+    private val cachedDownloadManager: DownloadManager by lazy {
         val executor = Executors.newFixedThreadPool(1)
         DownloadManager(
             applicationContext,
             databaseProvider,
-            downloadCache,
+            cachedDownloadCache,
             DefaultHttpDataSource.Factory(),
             executor
         )
     }
 
-    override fun getDownloadCache(): Cache = downloadCache
-    override fun getDownloadManager(): DownloadManager = downloadManager
+    override fun getDownloadCache(): Cache = cachedDownloadCache
+    override fun getDownloadManager(): DownloadManager = cachedDownloadManager
 }

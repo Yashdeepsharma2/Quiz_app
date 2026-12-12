@@ -57,7 +57,10 @@ service cloud.firestore {
       }
       allow update: if isAuthenticated() && request.auth.uid == userId &&
         request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['displayName', 'searchName', 'avatarUrl', 'fcmTokens']) && validChangedNames();
+          .hasOnly(['displayName', 'searchName', 'avatarUrl', 'fcmTokens', 'favouriteCategories']) && validChangedNames() &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['favouriteCategories']) ||
+         (request.resource.data.favouriteCategories is list && request.resource.data.favouriteCategories.size() <= 6 &&
+          request.resource.data.favouriteCategories.hasOnly(['SSC', 'Banking', 'Railway', 'State Exams', 'UPSC', 'Defense'])));
     }
 
     match /batches/{batchId} {

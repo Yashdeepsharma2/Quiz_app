@@ -115,6 +115,18 @@ describe("users collection", () => {
         await assertFails(updateDoc(ref, { displayName: deleteField() }));
     });
 
+    it("only allows supported favourite categories on the user's own profile", async () => {
+        const alice = await dbAs("alice");
+        const bob = await dbAs("bob");
+        const ref = doc(alice, "users/alice");
+        await assertSucceeds(updateDoc(ref, { favouriteCategories: ["SSC", "UPSC"] }));
+        await assertSucceeds(updateDoc(ref, { favouriteCategories: [] }));
+        for (const value of ["SSC", ["Other"], Array(7).fill("SSC"), null]) {
+            await assertFails(updateDoc(ref, { favouriteCategories: value }));
+        }
+        await assertFails(updateDoc(doc(bob, "users/alice"), { favouriteCategories: ["SSC"] }));
+    });
+
     it("blocked, missing or invalid status cannot read protected data or reactivate", async () => {
         const db = env.authenticatedContext("locked").firestore();
         for (const fields of [{}, { isBlocked: true }, { isBlocked: "false" },
