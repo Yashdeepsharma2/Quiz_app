@@ -7,4 +7,6 @@ adb wait-for-device
 # Fail closed if outbound blocking cannot be installed and verified.
 adb shell iptables -I OUTPUT -j REJECT
 adb shell iptables -C OUTPUT -j REJECT
+# Include the instrumentation failure stack in check annotations when a test fails.
+trap 'status=$?; if (( status != 0 )); then python3 scripts/report_android_test_errors.py; fi' EXIT
 ./gradlew :app:connectedStagingAndroidTest -Pquizx.instrumentStaging=true -Pandroid.testInstrumentationRunnerArguments.class=com.studypur.quizx.app.StartupSmokeTest,com.studypur.quizx.app.StartupProgressSmokeTest --no-daemon --console=plain

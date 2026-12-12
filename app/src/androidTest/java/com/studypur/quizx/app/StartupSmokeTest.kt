@@ -17,6 +17,7 @@ class StartupSmokeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun signedOutLaunchShowsLoginAndEmailNavigation() {
+        compose.mainClock.autoAdvance = false
         compose.waitUntil(20_000) {
             compose.onAllNodes(androidx.compose.ui.test.hasText("Login")).fetchSemanticsNodes().isNotEmpty()
         }

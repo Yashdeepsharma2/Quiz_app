@@ -42,7 +42,7 @@ jobs:
         run: |
           set -o pipefail
           python3 scripts/report_compose_abi.py 2>&1 | tee abi-diagnostics.log || {
-            echo "::error title=ABI diagnostic::$(tail -c 4000 abi-diagnostics.log)"
+            python3 -c 'from pathlib import Path; s=Path("abi-diagnostics.log").read_text(errors="replace")[-6000:]; print("::error title=ABI diagnostic::"+s.replace("%","%25").replace("\n","%0A"))'
             exit 1
           }
       - name: Upload dependency reports
