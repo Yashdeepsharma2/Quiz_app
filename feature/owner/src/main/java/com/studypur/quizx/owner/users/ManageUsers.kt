@@ -26,6 +26,7 @@ import com.studypur.quizx.ui.state.LoadingState
  * The list query is intentionally bounded — we read up to 200 accounts. Adding pagination is a follow-up; at platform scale you'd
  * want a server-side search index (Algolia / Typesense) anyway.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ManageUsers(
     onUserClick: (String) -> Unit,
@@ -98,6 +99,7 @@ fun ManageUsers(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun UserRow(user: User, onClick: () -> Unit) {
     Card(
