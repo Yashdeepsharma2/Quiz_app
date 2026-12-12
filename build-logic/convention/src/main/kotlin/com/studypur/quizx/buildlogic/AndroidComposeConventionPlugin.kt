@@ -25,7 +25,9 @@ class AndroidComposeConventionPlugin : Plugin<Project> {
             pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
 
             dependencies {
-                val composeBom = "androidx.compose:compose-bom:2024.01.00"
+                // 2024.01.00 combines Material3 1.1.2 with Animation 1.6.0,
+                // whose keyframe ABI crashes indeterminate progress indicators.
+                val composeBom = "androidx.compose:compose-bom:2024.02.01"
                 "implementation"(platform(composeBom))
                 "androidTestImplementation"(platform(composeBom))
 

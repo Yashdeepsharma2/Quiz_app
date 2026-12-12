@@ -1,0 +1,38 @@
+package com.studypur.quizx.app
+
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Offline emulator only: no authentication requests, real users, or provider calls. */
+@RunWith(AndroidJUnit4::class)
+class StartupSmokeTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun signedOutLaunchShowsLoginAndEmailNavigation() {
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasText("Login")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Login").assertIsDisplayed()
+        compose.onNodeWithText("Email").performClick()
+        compose.onNodeWithText("Email Address").assertIsDisplayed()
+    }
+}
+
+/** Exercises the exact indeterminate Material3 widget from the crash stack. */
+@RunWith(AndroidJUnit4::class)
+class StartupProgressSmokeTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun indeterminateProgressComposes() {
+        compose.setContent { CircularProgressIndicator() }
+        compose.waitForIdle()
+    }
+}

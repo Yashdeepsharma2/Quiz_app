@@ -4,8 +4,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Solid brand-pink background. Adaptive-icon system shapes the corners. -->
+    <!-- Black background matching the supplied badge. Adaptive-icon system shapes the corners. -->
     <path
-        android:fillColor="#FFEE68F5"
+        android:fillColor="#FF000000"
         android:pathData="M0,0h108v108H0z" />
 </vector>
