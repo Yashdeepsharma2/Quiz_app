@@ -13,7 +13,7 @@ object AuthRedirects {
             .getOrDefault(false)
 
     fun isLoginLink(uri: Uri?): Boolean =
-        isAllowed(uri)
+        uri != null && isAllowed(uri)
 
     private fun isAllowed(uri: Uri): Boolean {
         val scheme = uri.scheme ?: return false
