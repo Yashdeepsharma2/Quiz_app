@@ -30,7 +30,7 @@ dependencies {
     compileOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.21")
     compileOnly("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.1.21")
     compileOnly("com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin:2.1.21-2.0.1")
-    compileOnly("com.google.dagger:hilt-android-gradle-plugin:2.56.2")
+    // Hilt is applied by plugin ID; no Hilt types are compiled here.
 }
 
 gradlePlugin {
