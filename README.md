@@ -20,6 +20,12 @@
 
 The repository contains student, creator and owner experiences for quizzes, batches, study tools and live sessions, plus integrations for payments, media and AI. **Their presence in the code does not mean every flow is complete or verified.** In particular, public discovery, access modes, user API-key storage, secure attempt timing and offline behavior need further work.
 
+## Staging APK (emulator testing only)
+
+A [staging APK build artifact](https://github.com/Yashdeepsharma2/Quiz_app/actions/runs/48964488810) is available from the run's **Artifacts** section until 19 December 2026. GitHub sign-in and repository access may be required; this is not a permanent universal download link.
+
+This build uses a synthetic Firebase client and expects local emulators. It is not a production release or verified for normal phone use; Storage and other external SDKs are not fully sandboxed. Do not use real accounts or provider operations. See the staging setup below.
+
 ## Getting started
 
 ### 1. Prepare the tools
