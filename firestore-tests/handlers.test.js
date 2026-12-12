@@ -2417,7 +2417,7 @@ describe("solveAIDoubt handler", () => {
         process.env.CLOUD_RUNTIME_CONFIG = JSON.stringify(existing);
         // Also reset the handler module so its private _genAI cache
         // doesn't carry a stale instance from a previous describe.
-        const aiPath = require.resolve("../../functions/handlers/ai", {
+        const aiPath = require.resolve("../functions/handlers/ai", {
             paths: [__dirname]
         });
         delete require.cache[aiPath];
@@ -2507,7 +2507,7 @@ describe("generateAIQuestions handler", () => {
             ? JSON.parse(process.env.CLOUD_RUNTIME_CONFIG) : {};
         delete existing.gemini;
         process.env.CLOUD_RUNTIME_CONFIG = JSON.stringify(existing);
-        const aiPath = require.resolve("../../functions/handlers/ai", {
+        const aiPath = require.resolve("../functions/handlers/ai", {
             paths: [__dirname]
         });
         delete require.cache[aiPath];

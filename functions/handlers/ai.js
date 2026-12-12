@@ -77,7 +77,8 @@ async function generateAIQuestions(userId, data) {
     const safeDifficulty = ["easy", "medium", "hard"].includes(String(difficulty).toLowerCase())
         ? String(difficulty).toLowerCase()
         : "medium";
-    const safeCount = Math.min(Math.max(parseInt(count, 10) || 5, 1), 50);
+    const parsedCount = parseInt(count, 10);
+    const safeCount = Math.min(Math.max(Number.isNaN(parsedCount) ? 5 : parsedCount, 1), 50);
 
     const prompt = `Generate ${safeCount} multiple-choice questions on the topic: "${safeTopic}" with a "${safeDifficulty}" difficulty level.
 Format the response ONLY as a JSON array of objects. Do not include markdown code blocks like \`\`\`json.
