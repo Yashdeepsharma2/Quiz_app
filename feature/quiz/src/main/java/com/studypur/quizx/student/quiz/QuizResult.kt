@@ -166,7 +166,7 @@ fun QuizResult(
                             .sortedByDescending { it.second }
                             .take(3)
                             .forEachIndexed { index, entry ->
-                                Text("${index + 1}. ${entry.key.take(8)} — ${entry.second / 1000}s")
+                                Text("${index + 1}. ${entry.first.take(8)} — ${entry.second / 1000}s")
                             }
                     }
                 }
