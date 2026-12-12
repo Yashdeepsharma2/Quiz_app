@@ -855,15 +855,16 @@ describe("submitBattleAnswer handler", () => {
         const fs = app.firestore();
         // Pre-fill bob already on his last question.
         await seedBattle(fs, "b1", {
+            startedAt: Date.now() - 31000,
             player2: {
                 userId: "bob", displayName: "Bob",
                 score: 1, currentAnswerIndex: 1, lastSeenAt: 0, forfeited: false
             }
         });
-        // Alice answers q1 correctly, then q2.
+        // Force-submit q1 after its deadline; q2 is now open.
         await submitBattleAnswer("alice", {
             battleId: "b1", questionIndex: 0, selectedAnswer: "B"
-        });
+        }, { forceSubmit: true });
         await submitBattleAnswer("bob", {
             battleId: "b1", questionIndex: 1, selectedAnswer: "A"
         });

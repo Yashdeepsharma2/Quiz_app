@@ -27,7 +27,7 @@ data class MyEarningsUiState(
         get() {
             // Filter earnings in the last 30 days dynamically instead of using a dummy multiplier
             val thirtyDaysAgo = System.currentTimeMillis() - (30L * 24 * 60 * 60 * 1000)
-            return ledgerEntries.filter { it.timestamp >= thirtyDaysAgo }.sumOf { it.creatorShare }
+            return ledgerEntries.filter { it.createdAt >= thirtyDaysAgo }.sumOf { it.creatorShare }
         }
 }
 

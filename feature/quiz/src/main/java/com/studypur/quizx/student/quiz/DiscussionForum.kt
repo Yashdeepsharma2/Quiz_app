@@ -146,7 +146,7 @@ fun DiscussionForum(
             }
         }
 
-        HorizontalDivider()
+        Divider()
 
         replyToComment?.let { replyTarget ->
             Row(

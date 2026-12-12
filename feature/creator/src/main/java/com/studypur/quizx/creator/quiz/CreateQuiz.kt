@@ -20,7 +20,7 @@ import com.studypur.quizx.creator.components.GroupedCategoryPicker
 import com.studypur.quizx.creator.components.TargetExamTagPicker
 import com.studypur.quizx.ui.state.AppMessage
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateQuiz(
     batchId: String,
