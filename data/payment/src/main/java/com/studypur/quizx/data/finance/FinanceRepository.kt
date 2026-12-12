@@ -139,7 +139,7 @@ class FinanceRepositoryImpl @Inject constructor(
         functions.getHttpsCallable(FirebaseConfig.Function.GET_FINANCE_DASHBOARD)
             .call()
             .await()
-            .data.toFinanceDashboard()
+            .data.asDataMap().toFinanceDashboard()
 
     override suspend fun getTransactions(status: String, pageSize: Int, cursorId: String?): FinanceTransactionPage =
         callPage(
