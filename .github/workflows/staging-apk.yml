@@ -4,7 +4,7 @@ name: Isolated staging APK
 on:
   push:
     branches:
-      - arena/d7ec6b80-quiz-app
+      - arena/19baa508-quiz-app
 
 permissions:
   contents: read
@@ -19,9 +19,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install Android platform
-        run: sdkmanager 'platforms;android-35' 'platform-tools'
+      # GitHub's Ubuntu image already includes the Android SDK. Avoid the
+      # setup action until its runner compatibility has been resolved.
+      - name: Verify Android SDK
+        run: |
+          test -n "$ANDROID_HOME"
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
       - uses: gradle/actions/setup-gradle@v3
       - name: Create synthetic demo-only Firebase client
         shell: bash
@@ -35,7 +38,13 @@ jobs:
           }
           JSON
       - name: Assemble staging APK
-        run: ./gradlew :app:assembleStaging --no-daemon
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleStaging --no-daemon --console=plain 2>&1 | tee build-output.log || {
+            python3 -c 'from pathlib import Path; lines=Path("build-output.log").read_text(errors="replace").splitlines(); errors=[x for x in lines if x.startswith("e: ")]; lines=errors[:100] if errors else lines[-35:]; [print("::error title=Gradle build failed::"+x.replace("%","%25").replace("\r","%0D")) for x in lines]'
+            exit 1
+          }
       - name: Upload staging APK
         uses: actions/upload-artifact@v4
         with:

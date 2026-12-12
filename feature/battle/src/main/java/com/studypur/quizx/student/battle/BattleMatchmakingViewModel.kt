@@ -49,9 +49,10 @@ class BattleMatchmakingViewModel @Inject constructor(
             try {
                 while (true) {
                     val result = repo.joinQueue(testId, displayName)
-                    if (result.matched && result.battleId != null) {
-                        com.studypur.quizx.common.Analytics.battleMatched(testId, result.battleId)
-                        _state.update { it.copy(isSearching = false, matchedBattleId = result.battleId) }
+                    val battleId = result.battleId
+                    if (result.matched && battleId != null) {
+                        com.studypur.quizx.common.Analytics.battleMatched(testId, battleId)
+                        _state.update { it.copy(isSearching = false, matchedBattleId = battleId) }
                         return@launch
                     }
                     // Re-issue every 4s to absorb opponents that joined after us.

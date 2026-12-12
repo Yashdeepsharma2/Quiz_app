@@ -291,7 +291,7 @@ describe("requestRefund handler", () => {
     it("creates a PENDING refundRequest doc on a valid call", async () => {
         const fs = app.firestore();
         await fs.collection("payments").doc("p1").set({
-            paymentId: "p1", userId: "alice", amount: 100, status: "SUCCESS"
+            paymentId: "p1", userId: "alice", itemId: "batch_b1", amount: 100, status: "SUCCESS"
         });
         const result = await requestRefund("alice", {
             paymentId: "p1",
@@ -309,7 +309,7 @@ describe("requestRefund handler", () => {
     it("refuses a duplicate request while one is PENDING", async () => {
         const fs = app.firestore();
         await fs.collection("payments").doc("p1").set({
-            paymentId: "p1", userId: "alice", amount: 100, status: "SUCCESS"
+            paymentId: "p1", userId: "alice", itemId: "batch_b1", amount: 100, status: "SUCCESS"
         });
         await requestRefund("alice", { paymentId: "p1", reason: "first" });
         await assert.rejects(
@@ -512,7 +512,7 @@ describe("deleteMyAccount handler", () => {
         const recent = Math.floor(Date.now() / 1000);
         await assert.rejects(
             () => deleteMyAccount("admin", {}, recent),
-            /content|published|owner/i
+            /content|published|owner|batches/i
         );
     });
 
@@ -521,12 +521,22 @@ describe("deleteMyAccount handler", () => {
         await fs.collection("users").doc("alice").set({ userId: "alice", role: "STUDENT", isBlocked: false });
         const recent = Math.floor(Date.now() / 1000);
 
-        const result = await deleteMyAccount("alice", {}, recent);
-        assert.strictEqual(result.success, true);
+        // Stub only the Auth SDK call; never reach a real Firebase project.
+        const auth = require("../functions/node_modules/firebase-admin").auth();
+        const originalDelete = auth.deleteUser;
+        let deletedUser;
+        auth.deleteUser = async id => { deletedUser = id; };
+        try {
+            const result = await deleteMyAccount("alice", {}, recent);
+            assert.strictEqual(result.ok, true);
+            assert.strictEqual(deletedUser, "alice");
+        } finally {
+            auth.deleteUser = originalDelete;
+        }
 
         const userSnap = await fs.collection("users").doc("alice").get();
-        assert.strictEqual(userSnap.exists, false,
-            "user doc must be removed");
+        assert.strictEqual(userSnap.data().deleted, true);
+        assert.strictEqual(userSnap.data().email, "");
     });
 });
 
@@ -819,7 +829,7 @@ describe("submitBattleAnswer handler", () => {
 
     it("scores a correct answer and advances the index", async () => {
         const fs = app.firestore();
-        await seedBattle(fs, "b1");
+        await seedBattle(fs, "b1", { startedAt: Date.now() });
         await submitBattleAnswer("alice", {
             battleId: "b1", questionIndex: 0, selectedAnswer: "B"
         });
@@ -832,7 +842,7 @@ describe("submitBattleAnswer handler", () => {
 
     it("scores a wrong answer with zero marks (no negative) and advances", async () => {
         const fs = app.firestore();
-        await seedBattle(fs, "b1");
+        await seedBattle(fs, "b1", { startedAt: Date.now() });
         await submitBattleAnswer("alice", {
             battleId: "b1", questionIndex: 0, selectedAnswer: "Z"
         });
@@ -845,15 +855,16 @@ describe("submitBattleAnswer handler", () => {
         const fs = app.firestore();
         // Pre-fill bob already on his last question.
         await seedBattle(fs, "b1", {
+            startedAt: Date.now() - 31000,
             player2: {
                 userId: "bob", displayName: "Bob",
                 score: 1, currentAnswerIndex: 1, lastSeenAt: 0, forfeited: false
             }
         });
-        // Alice answers q1 correctly, then q2.
+        // Force-submit q1 after its deadline; q2 is now open.
         await submitBattleAnswer("alice", {
             battleId: "b1", questionIndex: 0, selectedAnswer: "B"
-        });
+        }, { forceSubmit: true });
         await submitBattleAnswer("bob", {
             battleId: "b1", questionIndex: 1, selectedAnswer: "A"
         });
@@ -1937,13 +1948,13 @@ describe("createRazorpayOrder handler", () => {
         // Mock generates an id starting with "order_mock_".
         assert.ok(result.orderId.startsWith("order_mock_"),
             `Got orderId=${result.orderId}`);
-        assert.strictEqual(result.amount, 499);
-        assert.strictEqual(result.currency, "INR");
+        assert.strictEqual(result.finalPrice, 499);
 
         // Confirm the mock SDK saw amount in paise + the right notes.
         const inst = mockRef.getLastInstance();
         const created = inst.orders.created[inst.orders.created.length - 1];
         assert.strictEqual(created.amount, 49900);
+        assert.strictEqual(created.currency, "INR");
         assert.strictEqual(created.notes.userId, "alice");
         assert.strictEqual(created.notes.itemId, "batch_b1");
     });
@@ -2044,7 +2055,7 @@ describe("processRefund handler", () => {
         const processRefund = loadHandler();
         await assert.rejects(
             () => processRefund("admin", {}),
-            /Missing refundRequestId or action/
+            /Missing or invalid refundRequestId/
         );
     });
 
@@ -2148,7 +2159,7 @@ describe("processPayoutApproval handler", () => {
         await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         await assert.rejects(
             () => processPayoutApproval("admin", { decision: "APPROVED" }),
-            /Missing requestId/
+            /Missing or invalid requestId/
         );
     });
 
@@ -2417,7 +2428,7 @@ describe("solveAIDoubt handler", () => {
         process.env.CLOUD_RUNTIME_CONFIG = JSON.stringify(existing);
         // Also reset the handler module so its private _genAI cache
         // doesn't carry a stale instance from a previous describe.
-        const aiPath = require.resolve("../../functions/handlers/ai", {
+        const aiPath = require.resolve("../functions/handlers/ai", {
             paths: [__dirname]
         });
         delete require.cache[aiPath];
@@ -2507,7 +2518,7 @@ describe("generateAIQuestions handler", () => {
             ? JSON.parse(process.env.CLOUD_RUNTIME_CONFIG) : {};
         delete existing.gemini;
         process.env.CLOUD_RUNTIME_CONFIG = JSON.stringify(existing);
-        const aiPath = require.resolve("../../functions/handlers/ai", {
+        const aiPath = require.resolve("../functions/handlers/ai", {
             paths: [__dirname]
         });
         delete require.cache[aiPath];

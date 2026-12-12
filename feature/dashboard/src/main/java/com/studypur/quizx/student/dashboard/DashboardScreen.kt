@@ -152,6 +152,7 @@ fun DashboardScreen(
                 }
             }
         }
+        }
 
         item {
             // Live Quiz join shortcut. Deliberate one-card slot directly under
@@ -187,8 +188,6 @@ fun DashboardScreen(
                     }
                 }
             }
-        }
-
         }
 
         if (loadError != null) {

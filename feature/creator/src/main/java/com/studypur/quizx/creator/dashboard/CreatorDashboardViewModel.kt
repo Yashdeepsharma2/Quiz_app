@@ -42,15 +42,16 @@ class CreatorDashboardViewModel @Inject constructor(
                 val attempts = tests.sumOf { it.attemptCount }
 
                 // Fetch earnings
-                val summary = earningsRepository.getEarningsSummary(creatorId)
+                val entries = earningsRepository.getAllEntriesForCreator(creatorId)
+                val requests = earningsRepository.getPayoutRequestsForCreator(creatorId)
 
                 _state.update {
                     it.copy(
                         isLoading = false,
                         totalQuizAttempts = attempts,
                         pinnedQuizzes = pinned,
-                        totalEarnings = summary.totalEarnings,
-                        pendingPayouts = summary.pendingPayouts
+                        totalEarnings = entries.sumOf { it.creatorShare },
+                        pendingPayouts = requests.filter { it.status == "PENDING" }.sumOf { it.amount }
                     )
                 }
             } catch (e: Exception) {

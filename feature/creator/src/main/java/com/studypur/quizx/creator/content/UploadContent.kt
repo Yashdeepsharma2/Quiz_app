@@ -36,7 +36,7 @@ private val UploadTypeOptions = listOf(
     TypeOption(ContentType.LIVE, "Live", Icons.Filled.LiveTv)
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun UploadContent(
     chapterId: String,
@@ -92,16 +92,14 @@ fun UploadContent(
         )
         Spacer(modifier = Modifier.height(8.dp))
 
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            UploadTypeOptions.forEachIndexed { index, option ->
-                SegmentedButton(
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            UploadTypeOptions.forEach { option ->
+                FilterChip(
                     selected = selectedType == option.type,
                     onClick = { selectedType = option.type },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = UploadTypeOptions.size),
-                    icon = { Icon(option.icon, contentDescription = null) }
-                ) {
-                    Text(option.label)
-                }
+                    label = { Text(option.label) },
+                    leadingIcon = { Icon(option.icon, contentDescription = null) }
+                )
             }
         }
 

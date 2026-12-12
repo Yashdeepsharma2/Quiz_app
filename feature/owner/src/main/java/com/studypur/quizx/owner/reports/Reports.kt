@@ -158,7 +158,7 @@ private fun ReportRow(
                     Spacer(Modifier.width(8.dp))
                     Surface(
                         color = if (count > 0) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceContainer,
+                                else MaterialTheme.colorScheme.surfaceVariant,
                         shape = MaterialTheme.shapes.small
                     ) {
                         Text(

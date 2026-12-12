@@ -53,6 +53,7 @@ data class ProfileUiState(
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val gamification: GamificationRepository,
+    private val users: com.studypur.quizx.data.user.UserRepository,
     private val auth: FirebaseAuth,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
@@ -79,8 +80,8 @@ class ProfileViewModel @Inject constructor(
                 val current = auth.currentUser
                 val verified = if (current?.email.isNullOrBlank()) null else current?.isEmailVerified
 
-                val followers = com.studypur.quizx.api.search.SearchApi.getFollowersCount(userId)
-                val following = com.studypur.quizx.api.search.SearchApi.getFollowingCount(userId)
+                val followers = runCatching { users.countFollows(userId, asCreator = true) }.getOrDefault(0)
+                val following = runCatching { users.countFollows(userId, asCreator = false) }.getOrDefault(0)
 
                 _state.update {
                     it.copy(

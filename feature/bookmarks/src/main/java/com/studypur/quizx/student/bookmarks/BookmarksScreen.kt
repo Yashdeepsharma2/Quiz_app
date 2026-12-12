@@ -38,6 +38,7 @@ import com.studypur.quizx.ui.state.EmptyState
 import com.studypur.quizx.ui.state.ErrorState
 import com.studypur.quizx.ui.state.LoadingState
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun BookmarksScreen(
     viewModel: BookmarksViewModel = hiltViewModel()

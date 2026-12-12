@@ -77,7 +77,7 @@ fun AdminAccessMatrixScreen(
                                         )
                                     }
                                 }
-                                HorizontalDivider()
+                                Divider()
                             }
                         }
                     }

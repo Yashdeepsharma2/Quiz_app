@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 /**
@@ -109,8 +110,8 @@ class SubscriptionsViewModel @Inject constructor(
                 // doc shouldn't block the subscribe — Checkout
                 // accepts empty prefill values.
                 val result = kotlinx.coroutines.coroutineScope {
-                    val createDeferred = kotlinx.coroutines.async { repo.createSubscription(planId) }
-                    val userDeferred = kotlinx.coroutines.async {
+                    val createDeferred = async { repo.createSubscription(planId) }
+                    val userDeferred = async {
                         runCatching { users.getUser(userId) }.getOrNull()
                     }
                     Pair(createDeferred.await(), userDeferred.await())

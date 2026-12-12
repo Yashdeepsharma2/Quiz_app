@@ -103,7 +103,13 @@ jobs:
         working-directory: firestore-tests
 
       - name: Run rules tests against the emulator
-        run: npm test
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee test-output.log || {
+            python3 -c 'from pathlib import Path; s=Path("test-output.log").read_text(errors="replace"); i=s.rfind("  1) "); s=(s[i:] if i >= 0 else s[-12000:])[-24000:]; s=s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"); print("::error title=Firestore test failures::"+s)'
+            exit 1
+          }
         working-directory: firestore-tests
 
   functions:

@@ -12,6 +12,8 @@ import kotlinx.coroutines.tasks.await
 
 interface UserRepository {
     suspend fun getUser(userId: String): User?
+    suspend fun updateFavouriteCategories(userId: String, categories: List<String>)
+    suspend fun countFollows(userId: String, asCreator: Boolean): Int
 
     /**
      * Recent users for the owner directory. No server-side pagination
@@ -50,6 +52,15 @@ class UserRepositoryImpl @Inject constructor(
         val doc = firestore.collection("users").document(userId).get().await()
         return if (doc.exists()) doc.toObject(User::class.java) else null
     }
+
+    override suspend fun updateFavouriteCategories(userId: String, categories: List<String>) {
+        firestore.collection("users").document(userId).update("favouriteCategories", categories).await()
+    }
+
+    override suspend fun countFollows(userId: String, asCreator: Boolean): Int =
+        firestore.collection("creatorFollows")
+            .whereEqualTo(if (asCreator) "creatorId" else "userId", userId)
+            .count().get(com.google.firebase.firestore.AggregateSource.SERVER).await().count.toInt()
 
     override suspend fun listRecent(limit: Long): List<User> =
         firestore.collection("users")
