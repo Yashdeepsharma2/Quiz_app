@@ -93,7 +93,7 @@ describe("migrate_questions_split.js", function () {
             `script exited non-zero. stdout=${result.stdout} stderr=${result.stderr}`);
         assert.match(result.stdout, /scanned\s*:\s*3/);
         assert.match(result.stdout, /migrated\s*:\s*2/);
-        assert.match(result.stdout, /already split\s*:\s*1/);
+        assert.match(result.stdout, /no answer field\s*:\s*1/);
 
         // Critically, dry-run wrote nothing — the legacy docs still carry the
         // inline secret fields.
@@ -135,8 +135,8 @@ describe("migrate_questions_split.js", function () {
         const second = runScript([]);
         assert.strictEqual(second.status, 0,
             `second run failed. stdout=${second.stdout} stderr=${second.stderr}`);
-        assert.match(second.stdout, /already split\s*:\s*3/,
-            "after first migration, all 3 should be reported as already-split");
+        assert.match(second.stdout, /no answer field\s*:\s*3/,
+            "after migration all 3 public docs have no inline answer");
         assert.match(second.stdout, /migrated\s*:\s*0/,
             "second run must not migrate anything new");
     });

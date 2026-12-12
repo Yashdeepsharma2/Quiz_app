@@ -50,7 +50,7 @@ fun QuestionBuilderForm(
     var section by remember { mutableStateOf(initialPublic?.section ?: "") }
 
     // For Match Type
-    var matchPairs by remember { mutableStateOf(initialPublic?.matchPairs?.toMutableMap() ?: mutableMapOf()) }
+    var matchPairs by remember { mutableStateOf<Map<String, String>>(initialPublic?.matchPairs ?: emptyMap()) }
     var newMatchLeft by remember { mutableStateOf("") }
     var newMatchRight by remember { mutableStateOf("") }
 

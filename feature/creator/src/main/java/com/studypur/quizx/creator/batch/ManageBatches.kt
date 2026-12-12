@@ -2,6 +2,11 @@ package com.studypur.quizx.creator.batch
 
 import androidx.compose.ui.res.stringResource
 import com.studypur.quizx.core.ui.R
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -246,7 +251,7 @@ fun ManageBatches(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .androidx.compose.foundation.clickable {
+                                        .clickable {
                                             selectedTestIds = if (selectedTestIds.contains(test.testId)) {
                                                 selectedTestIds - test.testId
                                             } else {

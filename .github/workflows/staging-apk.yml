@@ -42,7 +42,7 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew :app:assembleStaging --no-daemon --console=plain 2>&1 | tee build-output.log || {
-            python3 -c 'from pathlib import Path; lines=Path("build-output.log").read_text(errors="replace").splitlines(); s="\n".join([x for x in lines if x.startswith("e: ")][-50:]+lines[-35:]); s=s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"); print("::error title=Gradle build failed::"+s)'
+            python3 -c 'from pathlib import Path; lines=Path("build-output.log").read_text(errors="replace").splitlines(); errors=[x for x in lines if x.startswith("e: ")]; lines=errors[:100] if errors else lines[-35:]; [print("::error title=Gradle build failed::"+x.replace("%","%25").replace("\r","%0D")) for x in lines]'
             exit 1
           }
       - name: Upload staging APK
