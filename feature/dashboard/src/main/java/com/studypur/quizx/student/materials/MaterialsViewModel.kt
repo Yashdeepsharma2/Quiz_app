@@ -160,7 +160,7 @@ class MaterialsViewModel @Inject constructor(
         val contentsByChapter: Map<String, List<Content>>
     )
 
-    private fun loadFromCache(batchId: String): CacheSnapshot {
+    private suspend fun loadFromCache(batchId: String): CacheSnapshot {
         val cs = CacheManager.getCachedSubjects(appContext, batchId)
         if (cs.isEmpty()) {
             return CacheSnapshot(emptyList(), emptyMap(), emptyMap())

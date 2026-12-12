@@ -31,6 +31,7 @@ dependencies {
     implementation(project(":data:user"))
     implementation(project(":data:batch"))
     implementation(project(":data:test"))
+    implementation(project(":data:payment"))
     implementation(project(":data:engagement"))
     implementation(project(":data:gamification"))
     implementation(project(":data:cache"))

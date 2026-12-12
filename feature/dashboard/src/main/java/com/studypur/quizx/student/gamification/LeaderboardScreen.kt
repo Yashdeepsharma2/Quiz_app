@@ -50,7 +50,7 @@ fun LeaderboardScreen(
     val canDownload = if (selectedTab == 0) {
         userRole.isOwner
     } else {
-        userRole.isOwner || (userRole.isCreatorOrAbove && enrolledBatches.find { it.batchId == selectedBatchId }?.createdBy == userId)
+        userRole.isOwner || (userRole.isCreatorOrAbove && myEnrolledBatches.find { it.batchId == selectedBatchId }?.createdBy == userId)
     }
 
     Scaffold(

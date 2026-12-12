@@ -83,7 +83,7 @@ fun StudentMainScreen(
                 1 -> com.studypur.quizx.student.purchases.MyCoursesScreen(
                     onCourseClick = onCourseClick
                 )
-                2 -> QuizHistory(onResultClick = onResultClick)
+                2 -> QuizHistory(onResultClick = onResultClick, onBackClick = { selectedItem = 0 })
                 3 -> Profile(
                     onLinkEmailClick = onLinkEmailClick,
                     onBecomeCreatorClick = onBecomeCreatorClick,
