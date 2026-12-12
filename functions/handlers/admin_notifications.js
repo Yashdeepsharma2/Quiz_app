@@ -190,7 +190,10 @@ function createAdminNotificationHandlers({
         const owners = await firestore.collection("users")
             .where("role", "==", OWNER_ROLE)
             .get();
-        return owners.docs.map((doc) => doc.id);
+        return owners.docs.filter(doc => {
+            const p = doc.data();
+            return p.isBlocked === false && !p.deleted && (!('accountStatus' in p) || p.accountStatus === 'ACTIVE');
+        }).map(doc => doc.id);
     }
 
     async function notifyAdmins(eventKey, event, options = {}) {

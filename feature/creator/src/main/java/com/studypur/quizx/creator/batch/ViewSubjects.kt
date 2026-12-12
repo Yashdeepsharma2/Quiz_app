@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.batch
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +49,7 @@ fun ViewSubjects(
             onClick = { onAddSubjectClick(batchId) },
             modifier = Modifier.padding(16.dp).fillMaxWidth()
         ) {
-            Text("Add Subject")
+            Text(stringResource(R.string.ui_add_subject))
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
@@ -96,7 +98,7 @@ private fun SubjectCard(
                 onClick = { onAddChapterClick(subject.subjectId) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Add Chapter to Subject")
+                Text(stringResource(R.string.ui_add_chapter_to_subject))
             }
 
             if (chapters.isNotEmpty()) {
@@ -128,7 +130,7 @@ private fun SubjectCard(
                                 )
                             }
                             TextButton(onClick = { onManageContentClick(chapter.chapterId) }) {
-                                Text("Manage Content")
+                                Text(stringResource(R.string.ui_manage_content))
                             }
                         }
                     }

@@ -1,13 +1,16 @@
 package com.studypur.quizx.app
 
 import androidx.compose.runtime.Composable
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavHostController
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.studypur.quizx.auth.login.LoginScreen
-import com.studypur.quizx.auth.otp.OtpScreen
+import com.studypur.quizx.auth.session.RoleAccess
+import com.studypur.quizx.auth.session.UserRole
 import com.studypur.quizx.auth.session.GetSession
 import com.studypur.quizx.content.viewer.ContentScreen
 import com.studypur.quizx.creator.batch.AddChapter
@@ -19,9 +22,6 @@ import com.studypur.quizx.creator.content.ManageContent
 import com.studypur.quizx.creator.content.UploadContent
 import com.studypur.quizx.creator.questions.AddQuestion
 import com.studypur.quizx.creator.dashboard.CreatorDashboard
-import com.studypur.quizx.creator.earnings.AddPayoutDetails
-import com.studypur.quizx.creator.earnings.MyEarnings
-import com.studypur.quizx.creator.earnings.RequestPayout
 import com.studypur.quizx.creator.quiz.CreateQuiz
 import com.studypur.quizx.creator.quiz.ManageQuiz
 import com.studypur.quizx.creator.series.CreateSeries
@@ -29,9 +29,7 @@ import com.studypur.quizx.notification.send.CreateAnnouncement
 import com.studypur.quizx.owner.content.ModerateContent
 import com.studypur.quizx.owner.dashboard.OwnerDashboard
 import com.studypur.quizx.owner.banners.ManageBanners
-import com.studypur.quizx.owner.payments.Payouts
 import com.studypur.quizx.payment.PaymentScreen
-import com.studypur.quizx.result.analysis.AnalysisScreen
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -46,18 +44,11 @@ import com.studypur.quizx.student.search.SearchScreen
 import com.studypur.quizx.student.discovery.DiscoveryScreen
 import com.studypur.quizx.student.materials.Materials
 import com.studypur.quizx.student.purchases.EnrollBatch
-import com.studypur.quizx.student.quiz.QuizHistory
 import com.studypur.quizx.student.quiz.QuizList
-import com.studypur.quizx.student.quiz.QuizResult
-import com.studypur.quizx.student.quiz.QuizReview
-import com.studypur.quizx.student.quiz.TakeQuiz
 import com.studypur.quizx.student.profile.Profile
 import com.studypur.quizx.student.profile.LinkEmail
-import com.studypur.quizx.auth.email.VerifyEmailLink
-import com.studypur.quizx.auth.email.SendEmailLink
-import com.studypur.quizx.auth.session.SaveSession
-import androidx.navigation.navDeepLink
-import androidx.compose.runtime.DisposableEffect; import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -68,27 +59,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import com.studypur.quizx.ui.state.AppMessage
 import java.net.URLEncoder
-import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.launch
 
 @Composable
-fun Navigation(
-    deepLinkRoute: String? = null,
-    /**
-     * Bumped by [MainActivity] AFTER `Logout.execute` finishes its
-     * teardown when the session-mismatch path force-logs the user
-     * out. The first non-zero value pops everything to "login" so
-     * the user lands on a clean stack — separating logout from
-     * navigation closes the race the legacy fire-and-forget flow had.
-     */
-    forceLogoutTick: Int = 0
-) {
-    val navController = rememberNavController()
+fun Navigation(verifiedRole: UserRole, creatorStatus: com.studypur.quizx.auth.session.CreatorStatus?, deepLinkRoute: String? = null) {
+    val latestStatus by androidx.compose.runtime.rememberUpdatedState(creatorStatus)
+    // This graph is composed ONLY by the verified-session branch in MainActivity.
     val context = LocalContext.current
+    if (!GetSession.isLoggedIn(context)) return
+    val navController = rememberNavController()
     val showMessage = AppMessage.show()
-    val isLoggedIn = GetSession.isLoggedIn(context)
-    val startDestination = if (isLoggedIn) "dashboard" else "login"
+    val startDestination = verifiedRole.homeRoute
 
     // Record every route change for crash + analytics breadcrumbs,
     // and emit a `screen_time` event for the route the user is
@@ -126,219 +108,23 @@ fun Navigation(
         }
     }
 
-    // Notification deep-link: when the activity launched (or was
-    // resumed) with a route extra, navigate to it as soon as the
-    // graph is set up. Skipped when the user isn't logged in — the
-    // login flow itself will land them on the home screen and the
-    // notification's route would be a poor first-screen experience
-    // if it requires auth.
     LaunchedEffect(deepLinkRoute) {
-        if (!deepLinkRoute.isNullOrBlank() && (isLoggedIn || deepLinkRoute == "email_verification")) {
-            try {
-                navController.navigate(deepLinkRoute)
-            } catch (e: Exception) {
-                com.studypur.quizx.common.Logger.w(
-                    "Navigation",
-                    "deepLink navigate failed for '$deepLinkRoute'",
-                    e
-                )
-            }
-        }
-    }
-
-    // Force-logout from MainActivity. Skips tick==0 (initial composition)
-    // so we don't pop on first launch when the user genuinely IS on
-    // their start destination.
-    LaunchedEffect(forceLogoutTick) {
-        if (forceLogoutTick > 0) {
-            try {
-                navController.navigate("login") {
-                    popUpTo(navController.graph.id) { inclusive = true }
-                }
-            } catch (e: Exception) {
-                com.studypur.quizx.common.Logger.w(
-                    "Navigation",
-                    "force-logout navigate failed",
-                    e
-                )
-            }
+        if (!deepLinkRoute.isNullOrBlank()) {
+            runCatching { navController.navigate(deepLinkRoute) }
+                .onFailure { showMessage(context.getString(com.studypur.quizx.core.ui.R.string.error_generic)) }
         }
     }
 
     NavHost(navController = navController, startDestination = startDestination) {
         composable("login") {
-            LoginScreen(
-                onNavigateToOtp = { verificationId, phoneNumber, rememberMe ->
-                    val encodedId = URLEncoder.encode(verificationId, StandardCharsets.UTF_8.toString())
-                    val encodedPhone = URLEncoder.encode(phoneNumber, StandardCharsets.UTF_8.toString())
-                    navController.navigate("otp/$encodedId/$encodedPhone/$rememberMe")
-                },
-                onEmailLinkSent = {
-                    // Stay on login screen or show a message.
-                },
-                onAutoLoginSuccess = {
-                    navController.navigate(GetSession.getUserRole(context).homeRoute) {
-                        popUpTo(navController.graph.id) { inclusive = true }
-                    }
-                },
-                onTroubleSigningIn = { navController.navigate("account_recovery") }
-            )
+            LaunchedEffect(Unit) { com.studypur.quizx.auth.session.Logout.execute(context) }
         }
-        composable("account_recovery") {
-            com.studypur.quizx.auth.login.AccountRecoveryScreen(
-                onLinkSent = { navController.popBackStack() },
-                onBack = { navController.popBackStack() }
-            )
-        }
-        composable("otp/{verificationId}/{phoneNumber}/{rememberMe}") { backStackEntry ->
-            val encodedId = backStackEntry.arguments?.getString("verificationId") ?: ""
-            val encodedPhone = backStackEntry.arguments?.getString("phoneNumber") ?: ""
-            val rememberMe = backStackEntry.arguments?.getString("rememberMe")?.toBooleanStrictOrNull() ?: true
-
-            val verificationId = URLDecoder.decode(encodedId, StandardCharsets.UTF_8.toString())
-            val phoneNumber = URLDecoder.decode(encodedPhone, StandardCharsets.UTF_8.toString())
-
-            OtpScreen(
-                verificationId = verificationId,
-                phoneNumber = phoneNumber,
-                rememberMe = rememberMe,
-                onLoginSuccess = {
-                    navController.navigate(GetSession.getUserRole(context).homeRoute) {
-                        popUpTo(navController.graph.id) { inclusive = true }
-                    }
-                },
-                onChangeNumber = {
-                    navController.popBackStack()
-                }
-            )
-        }
-        composable(
-            route = "email_verification",
-            deepLinks = listOf(navDeepLink { uriPattern = "https://quizx.studypur.com/login{link}" })
-        ) { backStackEntry ->
-            var isLoading by remember { mutableStateOf(true) }
-            val coroutineScopeLocal = rememberCoroutineScope()
-
-            LaunchedEffect(Unit) {
-                val fullLink = LinkState.originalLink
-
-                if (fullLink == null) {
-                    isLoading = false
-                    showMessage("Invalid link.")
-                    return@LaunchedEffect
-                }
-                if (!com.studypur.quizx.config.AuthRedirects.isAllowed(fullLink)) {
-                    isLoading = false
-                    showMessage("This sign-in link is not allowed.")
-                    return@LaunchedEffect
-                }
-
-                if (fullLink.contains("mode=verifyAndChangeEmail")) {
-                    val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
-                    val uri = android.net.Uri.parse(fullLink)
-                    val oobCode = uri.getQueryParameter("oobCode")
-
-                    if (oobCode == null) {
-                        isLoading = false
-                        showMessage("Invalid link.")
-                        return@LaunchedEffect
-                    }
-
-                    auth.applyActionCode(oobCode).addOnCompleteListener { task ->
-                        if (!task.isSuccessful) {
-                            isLoading = false
-                            showMessage("Linking failed: ${task.exception?.message}")
-                            return@addOnCompleteListener
-                        }
-
-                        val currentUser = auth.currentUser
-                        currentUser?.reload()?.addOnCompleteListener {
-                            val refreshedUser = auth.currentUser
-                            val email = refreshedUser?.email
-                            if (refreshedUser != null && !email.isNullOrBlank()) {
-                                com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                                    .collection("users")
-                                    .document(refreshedUser.uid)
-                                    .update("email", email)
-                                    .addOnCompleteListener {
-                                        SendEmailLink.clearPendingEmail(context)
-                                        showMessage("Email linked successfully!")
-                                        navController.navigate(GetSession.getUserRole(context).homeRoute) {
-                                            popUpTo(navController.graph.id) { inclusive = true }
-                                        }
-                                    }
-                            } else {
-                                SendEmailLink.clearPendingEmail(context)
-                                showMessage("Email linked successfully!")
-                                navController.navigate(GetSession.getUserRole(context).homeRoute) {
-                                    popUpTo(navController.graph.id) { inclusive = true }
-                                }
-                            }
-                        } ?: run {
-                            SendEmailLink.clearPendingEmail(context)
-                            showMessage("Email linked successfully!")
-                            navController.navigate("login") {
-                                popUpTo(navController.graph.id) { inclusive = true }
-                            }
-                        }
-                    }
-                    return@LaunchedEffect
-                }
-
-                val email = SendEmailLink.getPendingEmail(context)
-                if (email == null) {
-                    isLoading = false
-                    showMessage("Open this link on the same device where you requested it.")
-                    return@LaunchedEffect
-                }
-
-                VerifyEmailLink.execute(
-                    email = email,
-                    emailLink = fullLink,
-                    onSuccess = { userId ->
-                        coroutineScopeLocal.launch {
-                            val role = com.studypur.quizx.api.user.GetUserApi.getUser(userId)?.roleEnum
-                                ?: com.studypur.quizx.auth.session.UserRole.STUDENT
-                            SaveSession.execute(
-                                context = context,
-                                userId = userId,
-                                role = role,
-                                rememberMe = SendEmailLink.getPendingRememberMe(context)
-                            )
-                            SendEmailLink.clearPendingEmail(context)
-
-                            navController.navigate(role.homeRoute) {
-                                popUpTo(navController.graph.id) { inclusive = true }
-                            }
-                        }
-                    },
-                    onError = {
-                        isLoading = false
-                        showMessage("Verification failed: ${it.message}")
-                    }
-                )
-            }
-
-            if (isLoading) {
-                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text("Verifying magic link...")
-                }
-            } else {
-                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Verification failed. Please try logging in again.")
-                    Button(onClick = { navController.navigate("login") { popUpTo(0) } }, modifier = Modifier.padding(top = 16.dp)) {
-                        Text("Go to Login")
-                    }
-                }
-            }
-        }
-
         composable("offers") {
-            com.studypur.quizx.student.offers.OffersScreen(
-                onBackClick = { navController.popBackStack() }
-            )
+            // The referenced feature is absent. Keep the route safe without a stub screen.
+            LaunchedEffect(Unit) {
+                navController.popBackStack()
+                showMessage(context.getString(com.studypur.quizx.core.ui.R.string.error_generic))
+            }
         }
 
         composable("dashboard") {
@@ -445,60 +231,46 @@ fun Navigation(
                 }
             )
         }
-        composable("creator_dashboard") {
-            val role = GetSession.getUserRole(context)
-            if (role.isCreatorOrAbove) {
-                CreatorDashboard(
-                    onManageBatchesClick = { navController.navigate("manage_batches") },
-                    onMyEarningsClick = { navController.navigate("my_earnings") },
-                    onReviewReportsClick = { navController.navigate("review_reports") },
-                    onReviewCommentReportsClick = { navController.navigate("review_comment_reports") },
-                    onAnalyticsClick = { navController.navigate("creator_analytics") },
-                    onSeriesBuilderClick = { navController.navigate("create_series") }
-                )
-            } else {
-                LaunchedEffect(Unit) {
-                    navController.navigate("dashboard") { popUpTo(0) }
-                }
-            }
+        restricted("creator_dashboard", verifiedRole, RoleAccess.PUBLISHER, navController) {
+            CreatorDashboard(
+                onManageBatchesClick = { navController.navigate("manage_batches") },
+                onMyEarningsClick = { navController.navigate("my_earnings") },
+                onReviewReportsClick = { navController.navigate("review_reports") },
+                onReviewCommentReportsClick = { navController.navigate("review_comment_reports") },
+                onAnalyticsClick = { navController.navigate("creator_analytics") },
+                onSeriesBuilderClick = { navController.navigate("create_series") }
+            )
         }
-        composable("owner_dashboard") {
-            val role = GetSession.getUserRole(context)
-            if (role.isOwner) {
-                OwnerDashboard(
-                    onModerateContentClick = { navController.navigate("moderate_content") },
-                    onPayoutsClick = { navController.navigate("owner_payouts") },
-                    onCreateAnnouncementClick = { navController.navigate("create_announcement") },
-                    onManageCouponsClick = { navController.navigate("manage_coupons") },
-                    onManageUsersClick = { navController.navigate("manage_users") },
-                    onCreatorRequestsClick = { navController.navigate("manage_creator_requests") },
-                    onReportsClick = { navController.navigate("owner_reports") },
-                    onManageTargetExamPoolClick = { navController.navigate("manage_target_exam_pool") },
-                    onSystemLogsClick = { navController.navigate("system_logs") },
-                    onAccessMatrixClick = { navController.navigate("admin_access_matrix") },
-                    onManageHomepageBannersClick = { navController.navigate("manage_homepage_banners") },
-                    onFinanceDashboardClick = { navController.navigate("finance_management") }
-                )
-            } else {
-                LaunchedEffect(Unit) {
-                    navController.navigate("dashboard") { popUpTo(0) }
-                }
-            }
+        restricted("owner_dashboard", verifiedRole, RoleAccess.ADMIN, navController) {
+            OwnerDashboard(
+                onModerateContentClick = { navController.navigate("moderate_content") },
+                onPayoutsClick = { navController.navigate("owner_payouts") },
+                onCreateAnnouncementClick = { navController.navigate("create_announcement") },
+                onManageCouponsClick = { navController.navigate("manage_coupons") },
+                onManageUsersClick = { navController.navigate("manage_users") },
+                onCreatorRequestsClick = { navController.navigate("manage_creator_requests") },
+                onReportsClick = { navController.navigate("owner_reports") },
+                onManageTargetExamPoolClick = { navController.navigate("manage_target_exam_pool") },
+                onSystemLogsClick = { navController.navigate("system_logs") },
+                onAccessMatrixClick = { navController.navigate("admin_access_matrix") },
+                onManageHomepageBannersClick = { navController.navigate("manage_homepage_banners") },
+                onFinanceDashboardClick = { navController.navigate("finance_management") }
+            )
         }
-        composable("create_announcement") {
+        restricted("create_announcement", verifiedRole, RoleAccess.ADMIN, navController) {
             CreateAnnouncement(onAnnouncementCreated = { navController.popBackStack() })
         }
-        composable("create_batch") {
+        restricted("create_batch", verifiedRole, RoleAccess.PUBLISHER, navController) {
             CreateBatch(onBatchCreated = { navController.popBackStack() })
         }
-        composable("edit_batch/{batchId}") { backStackEntry ->
-            val batchId = backStackEntry.arguments?.getString("batchId") ?: return@composable
+        restricted("edit_batch/{batchId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val batchId = backStackEntry.arguments?.getString("batchId") ?: return@restricted
             com.studypur.quizx.creator.batch.EditBatch(
                 batchId = batchId,
                 onBatchUpdated = { navController.popBackStack() }
             )
         }
-        composable("manage_batches") {
+        restricted("manage_batches", verifiedRole, RoleAccess.PUBLISHER, navController) {
             ManageBatches(
                 onCreateBatchClick = { navController.navigate("create_batch") },
                 onAddSubjectClick = { batchId -> navController.navigate("view_subjects/$batchId") },
@@ -506,8 +278,8 @@ fun Navigation(
                 onEditBatchClick = { batchId -> navController.navigate("edit_batch/$batchId") }
             )
         }
-        composable("manage_quiz/{batchId}") { backStackEntry ->
-            val batchId = backStackEntry.arguments?.getString("batchId") ?: return@composable
+        restricted("manage_quiz/{batchId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val batchId = backStackEntry.arguments?.getString("batchId") ?: return@restricted
             ManageQuiz(
                 batchId = batchId,
                 onAddQuestionClick = { testId -> navController.navigate("add_question/$testId") },
@@ -517,22 +289,22 @@ fun Navigation(
                 onManageAttemptsClick = { testId -> navController.navigate("manage_attempts/$testId") }
             )
         }
-        composable("manage_attempts/{testId}") { backStackEntry ->
-            val testId = backStackEntry.arguments?.getString("testId") ?: return@composable
+        restricted("manage_attempts/{testId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val testId = backStackEntry.arguments?.getString("testId") ?: return@restricted
             com.studypur.quizx.creator.attempts.ManageAttemptsScreen(
                 testId = testId,
                 onBack = { navController.popBackStack() }
             )
         }
-        composable("edit_quiz/{testId}") { backStackEntry ->
-            val testId = backStackEntry.arguments?.getString("testId") ?: return@composable
+        restricted("edit_quiz/{testId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val testId = backStackEntry.arguments?.getString("testId") ?: return@restricted
             com.studypur.quizx.creator.quiz.EditQuiz(
                 testId = testId,
                 onTestUpdated = { navController.popBackStack() }
             )
         }
-        composable("view_subjects/{batchId}") { backStackEntry ->
-            val batchId = backStackEntry.arguments?.getString("batchId") ?: return@composable
+        restricted("view_subjects/{batchId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val batchId = backStackEntry.arguments?.getString("batchId") ?: return@restricted
             ViewSubjects(
                 batchId = batchId,
                 onAddSubjectClick = { id -> navController.navigate("add_subject/$id") },
@@ -568,43 +340,37 @@ fun Navigation(
             val price = priceStr.toDoubleOrNull() ?: 0.0
             PaymentScreen(batchId = batchId, initialPrice = price)
         }
-        composable("moderate_content") {
+        restricted("moderate_content", verifiedRole, RoleAccess.ADMIN, navController) {
             ModerateContent()
         }
-        composable("manage_homepage_banners") {
-            if (GetSession.getUserRole(context).isOwner) {
-                ManageBanners(onBackClick = { navController.popBackStack() })
-            } else {
-                LaunchedEffect(Unit) {
-                    navController.navigate("dashboard") { popUpTo(0) }
-                }
-            }
+        restricted("manage_homepage_banners", verifiedRole, RoleAccess.ADMIN, navController) {
+            ManageBanners(onBackClick = { navController.popBackStack() })
         }
-        composable("review_reports") {
+        restricted("review_reports", verifiedRole, RoleAccess.PUBLISHER, navController) {
             com.studypur.quizx.creator.questions.ReviewReports()
         }
-        composable("review_comment_reports") {
+        restricted("review_comment_reports", verifiedRole, RoleAccess.PUBLISHER, navController) {
             com.studypur.quizx.creator.questions.ReviewCommentReports(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
-        composable("creator_analytics") {
+        restricted("creator_analytics", verifiedRole, RoleAccess.PUBLISHER, navController) {
             com.studypur.quizx.creator.analytics.CreatorAnalyticsScreen()
         }
-        composable("add_subject/{batchId}") { backStackEntry ->
-            val batchId = backStackEntry.arguments?.getString("batchId") ?: return@composable
+        restricted("add_subject/{batchId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val batchId = backStackEntry.arguments?.getString("batchId") ?: return@restricted
             AddSubject(batchId = batchId, onSubjectAdded = { navController.popBackStack() })
         }
-        composable("add_chapter/{subjectId}") { backStackEntry ->
-            val subjectId = backStackEntry.arguments?.getString("subjectId") ?: return@composable
+        restricted("add_chapter/{subjectId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val subjectId = backStackEntry.arguments?.getString("subjectId") ?: return@restricted
             AddChapter(subjectId = subjectId, onChapterAdded = { navController.popBackStack() })
         }
-        composable("upload_content/{chapterId}") { backStackEntry ->
-            val chapterId = backStackEntry.arguments?.getString("chapterId") ?: return@composable
+        restricted("upload_content/{chapterId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val chapterId = backStackEntry.arguments?.getString("chapterId") ?: return@restricted
             UploadContent(chapterId = chapterId, onContentUploaded = { navController.popBackStack() })
         }
-        composable("manage_content/{chapterId}") { backStackEntry ->
-            val chapterId = backStackEntry.arguments?.getString("chapterId") ?: return@composable
+        restricted("manage_content/{chapterId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val chapterId = backStackEntry.arguments?.getString("chapterId") ?: return@restricted
             ManageContent(
                 chapterId = chapterId,
                 onUploadContentClick = { navController.navigate("upload_content/$chapterId") }
@@ -621,22 +387,22 @@ fun Navigation(
             val contentId = backStackEntry.arguments?.getString("contentId") ?: return@composable
             ContentScreen(contentId = contentId)
         }
-        composable("create_quiz/{batchId}") { backStackEntry ->
-            val batchId = backStackEntry.arguments?.getString("batchId") ?: return@composable
+        restricted("create_quiz/{batchId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val batchId = backStackEntry.arguments?.getString("batchId") ?: return@restricted
             CreateQuiz(batchId = batchId, onTestCreated = { navController.popBackStack() })
         }
-        composable("add_question/{testId}") { backStackEntry ->
-            val testId = backStackEntry.arguments?.getString("testId") ?: return@composable
+        restricted("add_question/{testId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val testId = backStackEntry.arguments?.getString("testId") ?: return@restricted
             AddQuestion(testId = testId, onQuestionAdded = { navController.popBackStack() })
         }
 
-        composable("create_series") {
+        restricted("create_series", verifiedRole, RoleAccess.PUBLISHER, navController) {
             CreateSeries(
                 onSeriesCreated = { navController.popBackStack() }
             )
         }
-        composable("manage_questions/{testId}") { backStackEntry ->
-            val testId = backStackEntry.arguments?.getString("testId") ?: return@composable
+        restricted("manage_questions/{testId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val testId = backStackEntry.arguments?.getString("testId") ?: return@restricted
             com.studypur.quizx.creator.questions.ManageQuestions(
                 testId = testId,
                 onAddQuestionsClick = { navController.navigate("add_question/$testId") }
@@ -685,48 +451,7 @@ fun Navigation(
                 onClose = { navController.popBackStack(route = "dashboard", inclusive = false) }
             )
         }
-        composable("take_quiz/{testId}/{language}") { backStackEntry ->
-            val testId = backStackEntry.arguments?.getString("testId") ?: return@composable
-            val language = URLDecoder.decode(
-                backStackEntry.arguments?.getString("language") ?: "English",
-                StandardCharsets.UTF_8.toString()
-            )
-            TakeQuiz(testId = testId, language = language, onTestCompleted = { attemptId ->
-                navController.navigate("quiz_result/$attemptId") {
-                    popUpTo("take_quiz/$testId/$language") { inclusive = true }
-                }
-            })
-        }
-        composable("take_quiz/{testId}") { backStackEntry ->
-            val testId = backStackEntry.arguments?.getString("testId") ?: return@composable
-            TakeQuiz(testId = testId, onTestCompleted = { attemptId ->
-                navController.navigate("quiz_result/$attemptId") {
-                    popUpTo("take_quiz/$testId") { inclusive = true }
-                }
-            })
-        }
-        composable("quiz_result/{attemptId}") { backStackEntry ->
-            val attemptId = backStackEntry.arguments?.getString("attemptId") ?: return@composable
-            QuizResult(
-                attemptId = attemptId,
-                onReviewClick = { id -> navController.navigate("quiz_review/$id") },
-                onAnalysisClick = { id -> navController.navigate("quiz_analysis/$id") }
-            )
-        }
-        composable("quiz_review/{attemptId}") { backStackEntry ->
-            val attemptId = backStackEntry.arguments?.getString("attemptId") ?: return@composable
-            QuizReview(attemptId = attemptId)
-        }
-        composable("quiz_analysis/{attemptId}") { backStackEntry ->
-            val attemptId = backStackEntry.arguments?.getString("attemptId") ?: return@composable
-            AnalysisScreen(attemptId = attemptId)
-        }
-        composable("quiz_history") {
-            QuizHistory(
-                onBackClick = { navController.popBackStack() },
-                onResultClick = { attemptId -> navController.navigate("quiz_result/$attemptId") }
-            )
-        }
+        quizGraph(navController)
         composable("my_reports") {
             com.studypur.quizx.student.quiz.MyReportsScreen(
                 onBackClick = { navController.popBackStack() }
@@ -832,8 +557,8 @@ fun Navigation(
                 onClose = { navController.popBackStack(route = "dashboard", inclusive = false) }
             )
         }
-        composable("live_create/{testId}") { backStackEntry ->
-            val testId = backStackEntry.arguments?.getString("testId") ?: return@composable
+        restricted("live_create/{testId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val testId = backStackEntry.arguments?.getString("testId") ?: return@restricted
             com.studypur.quizx.live.LiveCreateScreen(
                 testId = testId,
                 onSessionCreated = { sessionId ->
@@ -844,24 +569,24 @@ fun Navigation(
                 onClose = { navController.popBackStack() }
             )
         }
-        composable("live_host/{sessionId}") { backStackEntry ->
-            val sessionId = backStackEntry.arguments?.getString("sessionId") ?: return@composable
+        restricted("live_host/{sessionId}", verifiedRole, RoleAccess.PUBLISHER, navController) { backStackEntry ->
+            val sessionId = backStackEntry.arguments?.getString("sessionId") ?: return@restricted
             com.studypur.quizx.live.LiveHostScreen(
                 sessionId = sessionId,
                 onClose = { navController.popBackStack(route = "creator_dashboard", inclusive = false) }
             )
         }
-        composable("manage_target_exam_pool") {
+        restricted("manage_target_exam_pool", verifiedRole, RoleAccess.ADMIN, navController) {
             com.studypur.quizx.owner.pool.ManageTargetExamPoolScreen(
                 onBack = { navController.popBackStack() }
             )
         }
-        composable("admin_access_matrix") {
+        restricted("admin_access_matrix", verifiedRole, RoleAccess.ADMIN, navController) {
             com.studypur.quizx.owner.users.AdminAccessMatrixScreen(
                 onBack = { navController.popBackStack() }
             )
         }
-        composable("system_logs") {
+        restricted("system_logs", verifiedRole, RoleAccess.ADMIN, navController) {
             com.studypur.quizx.owner.logs.SystemLogsScreen(
                 onBack = { navController.popBackStack() }
             )
@@ -883,130 +608,32 @@ fun Navigation(
                 onClose = { navController.popBackStack(route = "dashboard", inclusive = false) }
             )
         }
-        composable("my_earnings") {
-            MyEarnings(
-                onRequestPayoutClick = { navController.navigate("request_payout") },
-                onUpdateDetailsClick = { navController.navigate("add_payout_details") }
-            )
-        }
-        composable("request_payout") {
-            RequestPayout(onRequestSubmitted = { navController.popBackStack() })
-        }
-        composable("add_payout_details") {
-            AddPayoutDetails(onSaved = { navController.popBackStack() })
-        }
-        composable("owner_payouts") {
-            Payouts()
-        }
-        composable("owner_refunds") {
-            if (GetSession.getUserRole(context).isOwner) {
-                com.studypur.quizx.owner.payments.RefundRequests()
-            } else {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            }
-        }
-        composable("finance_management") {
-            if (GetSession.getUserRole(context).isOwner) {
-                com.studypur.quizx.owner.finance.FinanceDashboardScreen(
-                    onBack = { navController.popBackStack() },
-                    onTransactions = { navController.navigate("finance_transactions") },
-                    onCreatorEarnings = { navController.navigate("creator_earnings_sheet") },
-                    onRevenueReports = { navController.navigate("revenue_reports") },
-                    onRawCsv = { navController.navigate("raw_csv_export") }
-                )
-            } else {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            }
-        }
-        composable("finance_transactions") {
-            if (GetSession.getUserRole(context).isOwner) {
-                com.studypur.quizx.owner.finance.FinanceTransactionsScreen(onBack = { navController.popBackStack() })
-            } else {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            }
-        }
-        composable("creator_earnings_sheet") {
-            if (GetSession.getUserRole(context).isOwner) {
-                com.studypur.quizx.owner.finance.CreatorEarningsScreen(
-                    onBack = { navController.popBackStack() },
-                    onCreatorClick = { creatorId -> navController.navigate("creator_earnings_sheet/$creatorId") }
-                )
-            } else {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            }
-        }
-        composable("creator_earnings_sheet/{creatorId}") { backStackEntry ->
-            val creatorId = backStackEntry.arguments?.getString("creatorId")
-                ?.takeIf { Regex("[A-Za-z0-9_-]{1,128}").matches(it) }
-                ?: return@composable
-            if (GetSession.getUserRole(context).isOwner) {
-                com.studypur.quizx.owner.finance.CreatorEarningsSheetScreen(
-                    creatorId = creatorId,
-                    onBack = { navController.popBackStack() }
-                )
-            } else {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            }
-        }
-        composable("revenue_reports") {
-            if (GetSession.getUserRole(context).isOwner) {
-                com.studypur.quizx.owner.finance.RevenueReportsScreen(onBack = { navController.popBackStack() })
-            } else {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            }
-        }
-        composable("raw_csv_export") {
-            if (GetSession.getUserRole(context).isOwner) {
-                com.studypur.quizx.owner.finance.RawCsvExportScreen(onBack = { navController.popBackStack() })
-            } else {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            }
-        }
-        composable("manage_coupons") {
+        financeGraph(navController, verifiedRole)
+        restricted("manage_coupons", verifiedRole, RoleAccess.ADMIN, navController) {
             com.studypur.quizx.owner.coupons.ManageCoupons(
                 onBackClick = { navController.popBackStack() }
             )
         }
-        composable("manage_users") {
-            val role = GetSession.getUserRole(context)
-            if (role.isCreatorOrAbove) {
-                com.studypur.quizx.owner.users.ManageUsers(
-                    onUserClick = { userId -> navController.navigate("user_details/$userId") }
-                )
-            } else {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            }
+        restricted("manage_users", verifiedRole, RoleAccess.ADMIN, navController) {
+            com.studypur.quizx.owner.users.ManageUsers(
+                onUserClick = { userId -> navController.navigate("user_details/$userId") }
+            )
         }
-        composable("manage_creator_requests") {
-            val role = GetSession.getUserRole(context)
-            if (role.isCreatorOrAbove) {
-                com.studypur.quizx.owner.creatorrequests.ManageCreatorRequests()
-            } else {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            }
+        restricted("manage_creator_requests", verifiedRole, RoleAccess.ADMIN, navController) {
+            com.studypur.quizx.owner.creatorrequests.ManageCreatorRequests()
         }
-        composable("user_details/{userId}") { backStackEntry ->
-            val userId = backStackEntry.arguments?.getString("userId") ?: return@composable
-            val role = GetSession.getUserRole(context)
-            if (role.isOwner) {
-                com.studypur.quizx.owner.users.UserDetails(userId = userId)
-            } else {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            }
+        restricted("user_details/{userId}", verifiedRole, RoleAccess.ADMIN, navController) { backStackEntry ->
+            val userId = backStackEntry.arguments?.getString("userId") ?: return@restricted
+            com.studypur.quizx.owner.users.UserDetails(userId = userId)
         }
-        composable("owner_reports") {
-            val role = GetSession.getUserRole(context)
-            if (role.isOwner) {
-                com.studypur.quizx.owner.reports.Reports(
-                    onReviewReportsClick = { navController.navigate("review_reports") },
-                    onReviewCommentReportsClick = { navController.navigate("review_comment_reports") },
-                    onCreatorRequestsClick = { navController.navigate("manage_creator_requests") },
-                    onPayoutsClick = { navController.navigate("owner_payouts") },
-                    onRefundsClick = { navController.navigate("owner_refunds") }
-                )
-            } else {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            }
+        restricted("owner_reports", verifiedRole, RoleAccess.ADMIN, navController) {
+            com.studypur.quizx.owner.reports.Reports(
+                onReviewReportsClick = { navController.navigate("review_reports") },
+                onReviewCommentReportsClick = { navController.navigate("review_comment_reports") },
+                onCreatorRequestsClick = { navController.navigate("manage_creator_requests") },
+                onPayoutsClick = { navController.navigate("owner_payouts") },
+                onRefundsClick = { navController.navigate("owner_refunds") }
+            )
         }
         composable("search_screen?query={query}") { backStackEntry ->
             val initialQuery = backStackEntry.arguments?.getString("query") ?: ""
@@ -1082,11 +709,32 @@ fun Navigation(
         composable("link_email") {
             LinkEmail(onEmailSent = { navController.popBackStack() })
         }
-        composable("creator_request") {
+        restricted("creator_request", verifiedRole, RoleAccess.STUDENT, navController) {
             com.studypur.quizx.student.profile.CreatorRequestScreen(
-                onRequestSubmitted = { navController.popBackStack() },
+                serverStatus = latestStatus,
                 onNavigateBack = { navController.popBackStack() }
             )
+        }
+    }
+}
+
+// Keep denied deep links as real destinations, but never compose their screen or ViewModel.
+internal fun NavGraphBuilder.restricted(
+    route: String,
+    verifiedRole: UserRole,
+    access: RoleAccess,
+    navController: NavHostController,
+    content: @Composable (NavBackStackEntry) -> Unit
+) {
+    composable(route) { entry ->
+        if (access.allows(verifiedRole)) content(entry)
+        else {
+            val context = LocalContext.current
+            val show = AppMessage.show()
+            LaunchedEffect(Unit) {
+                show(context.getString(com.studypur.quizx.core.ui.R.string.role_denied))
+                if (!navController.popBackStack()) navController.navigate(verifiedRole.homeRoute)
+            }
         }
     }
 }

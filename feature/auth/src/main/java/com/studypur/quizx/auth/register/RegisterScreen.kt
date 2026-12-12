@@ -1,5 +1,7 @@
 package com.studypur.quizx.auth.register
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -10,11 +12,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.studypur.quizx.api.user.GetUserApi
 import com.studypur.quizx.auth.email.EmailPasswordAuth
-import com.studypur.quizx.auth.session.SaveSession
 import com.studypur.quizx.ui.state.AppMessage
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -24,7 +23,6 @@ fun RegisterScreen(
 ) {
     val context = LocalContext.current
     val showMessage = AppMessage.show()
-    val coroutineScope = rememberCoroutineScope()
 
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -35,14 +33,14 @@ fun RegisterScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Create Account") },
+                title = { Text(stringResource(R.string.ui_create_account)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 navigationIcon = {
                     TextButton(onClick = onBackToLogin) {
-                        Text("Back", color = MaterialTheme.colorScheme.onPrimary)
+                        Text(stringResource(R.string.action_back), color = MaterialTheme.colorScheme.onPrimary)
                     }
                 }
             )
@@ -59,7 +57,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Full Name") },
+                label = { Text(stringResource(R.string.ui_full_name)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 enabled = !isLoading
@@ -70,7 +68,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
-                label = { Text("Email Address") },
+                label = { Text(stringResource(R.string.ui_email_address)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
@@ -82,7 +80,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text("Password") },
+                label = { Text(stringResource(R.string.ui_password)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
@@ -95,7 +93,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = confirmPassword,
                 onValueChange = { confirmPassword = it },
-                label = { Text("Confirm Password") },
+                label = { Text(stringResource(R.string.ui_confirm_password)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
@@ -121,26 +119,13 @@ fun RegisterScreen(
                     }
 
                     isLoading = true
-                    com.studypur.quizx.common.Analytics.loginStart("email_register")
-
+                    com.studypur.quizx.auth.session.SessionManager.prepare(context, true)
                     EmailPasswordAuth.createUserWithEmailAndPassword(
-                        email = email.trim(),
-                        password = password,
-                        displayName = name.trim(),
-                        onSuccess = { userId ->
-                            coroutineScope.launch {
-                                val role = GetUserApi.getUser(userId)?.roleEnum
-                                    ?: com.studypur.quizx.auth.session.UserRole.STUDENT
-                                SaveSession.execute(context, userId, role, true)
-                                com.studypur.quizx.common.Analytics.loginSuccess("email_register")
-                                isLoading = false
-                                onRegisterSuccess()
-                            }
-                        },
-                        onError = { exception ->
+                        email = email.trim(), password = password, displayName = name.trim(),
+                        onSuccess = { isLoading = false; onRegisterSuccess() },
+                        onError = {
                             isLoading = false
-                            com.studypur.quizx.common.Analytics.loginFailure("email_register", exception.message)
-                            showMessage(exception.message ?: "Registration failed")
+                            showMessage(context.getString(R.string.auth_failed_safe))
                         }
                     )
                 },
@@ -154,7 +139,7 @@ fun RegisterScreen(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Text("Register")
+                    Text(stringResource(R.string.ui_register))
                 }
             }
         }

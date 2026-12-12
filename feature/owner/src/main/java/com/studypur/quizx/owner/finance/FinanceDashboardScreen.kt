@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.finance
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +51,7 @@ fun FinanceDashboardScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Finance Management") },
+                title = { Text(stringResource(R.string.ui_finance_management)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -96,8 +98,8 @@ private fun FinanceDashboardContent(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Transaction monitoring", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text("All-time activity and the last 30 days, refreshed from server-side finance records.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.ui_transaction_monitoring), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.ui_all_time_activity_and_the_last_30_days_refreshed_fr), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             FinanceMetricCard("Gross captured", formatInr(dashboard.allTime.grossRevenue), Modifier.weight(1f))
@@ -110,29 +112,29 @@ private fun FinanceDashboardContent(
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Last 30 days", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ui_last_30_days), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("${dashboard.last30Days.successfulCount} successful · ${dashboard.last30Days.pendingCount} pending · ${dashboard.last30Days.failedCount} failed")
                 Text("Gross ${formatInr(dashboard.last30Days.grossRevenue)} · Refunds ${formatInr(dashboard.last30Days.refundAmount)} · Net ${formatInr(dashboard.last30Days.netRevenue)}")
             }
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Creator and platform settlement", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ui_creator_and_platform_settlement), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("Creator earnings: ${formatInr(dashboard.creatorEarnings)}")
                 Text("Awaiting payout: ${formatInr(dashboard.availableCreatorEarnings)} · Settled: ${formatInr(dashboard.settledCreatorEarnings)}")
                 Text("Platform share: ${formatInr(dashboard.platformShare)} · Gateway fees: ${formatInr(dashboard.gatewayFees)}")
             }
         }
 
-        Text("Finance tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        Button(onClick = onTransactions, modifier = Modifier.fillMaxWidth()) { Text("View all transactions") }
-        OutlinedButton(onClick = onCreatorEarnings, modifier = Modifier.fillMaxWidth()) { Text("Creator earnings sheet") }
-        OutlinedButton(onClick = onRevenueReports, modifier = Modifier.fillMaxWidth()) { Text("Revenue reports & export") }
-        OutlinedButton(onClick = onRawCsv, modifier = Modifier.fillMaxWidth()) { Text("Raw CSV data export") }
+        Text(stringResource(R.string.ui_finance_tools), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Button(onClick = onTransactions, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_view_all_transactions)) }
+        OutlinedButton(onClick = onCreatorEarnings, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_creator_earnings_sheet)) }
+        OutlinedButton(onClick = onRevenueReports, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_revenue_reports_export)) }
+        OutlinedButton(onClick = onRawCsv, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_raw_csv_data_export)) }
 
-        Text("Recent transactions", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.ui_recent_transactions), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         if (dashboard.recentTransactions.isEmpty()) {
-            Text("No transactions recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.ui_no_transactions_recorded_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             dashboard.recentTransactions.take(8).forEach { payment ->
                 Card(modifier = Modifier.fillMaxWidth()) {

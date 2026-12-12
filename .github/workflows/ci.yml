@@ -40,26 +40,24 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/dev' }}
 
+      - name: Shared resources and module boundaries
+        run: python3 scripts/check_android_sources.py
+
       - name: Lint
         run: ./gradlew :app:lintDebug --no-daemon
 
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        run: ./gradlew testDebugUnitTest --no-daemon
 
-      # Production-build verification: assembleRelease shrinks via R8,
-      # which is exactly where pre-release "missing ProGuard rule"
-      # surprises usually surface. CI doesn't have the production
-      # keystore — the app/build.gradle.kts release config falls back
-      # to the debug signing config when no keystore is present, so
-      # this step succeeds without any signing secrets.
-      - name: Assemble release (verify R8 + ProGuard)
-        run: ./gradlew :app:assembleRelease --no-daemon
+      # CI is deliberately unsigned; only the release workflow has signing secrets.
+      - name: Assemble unsigned release (verify R8 + ProGuard)
+        run: ./gradlew :app:assembleRelease -PunsignedCiBuild=true --no-daemon
 
       - name: Upload release APK (sanity-check artifact)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: release-apk-unsigned-or-debug-signed
+          name: release-apk-unsigned
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: ignore
 
@@ -75,7 +73,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-report
-          path: app/build/reports/tests/testDebugUnitTest
+          path: "**/build/reports/tests/testDebugUnitTest"
 
   firestore-rules:
     name: Firestore security rules tests
@@ -89,7 +87,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: firestore-tests/package.json
+          cache-dependency-path: firestore-tests/package-lock.json
 
       - name: Set up JDK 17 (required by Firestore emulator)
         uses: actions/setup-java@v4
@@ -97,8 +95,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Install backend dependencies for handler tests
+        run: npm ci --prefix functions
+
       - name: Install rules-test deps
-        run: npm install
+        run: npm ci
         working-directory: firestore-tests
 
       - name: Run rules tests against the emulator
@@ -116,10 +117,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: functions/package.json
+          cache-dependency-path: functions/package-lock.json
 
       - name: Install
-        run: npm install
+        run: npm ci
         working-directory: functions
 
       # Homepage handler tests use Node's built-in test runner and need no
@@ -133,6 +134,6 @@ jobs:
           done
         working-directory: functions
 
-      - name: Homepage handler tests
+      - name: Backend unit tests
         run: npm test
         working-directory: functions

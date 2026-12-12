@@ -1,5 +1,7 @@
 package com.studypur.quizx.notification.send
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,13 +35,13 @@ fun CreateAnnouncement(
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Create Announcement", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.ui_create_announcement), style = MaterialTheme.typography.headlineMedium)
         Spacer(modifier = Modifier.height(24.dp))
 
         OutlinedTextField(
             value = title,
             onValueChange = { title = it },
-            label = { Text("Title") },
+            label = { Text(stringResource(R.string.ui_title)) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -47,7 +49,7 @@ fun CreateAnnouncement(
         OutlinedTextField(
             value = message,
             onValueChange = { message = it },
-            label = { Text("Message") },
+            label = { Text(stringResource(R.string.ui_message)) },
             modifier = Modifier.fillMaxWidth(),
             minLines = 3
         )
@@ -61,7 +63,7 @@ fun CreateAnnouncement(
                 value = targetType,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Target Type") },
+                label = { Text(stringResource(R.string.ui_target_type)) },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = targetTypeExpanded) },
                 colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                 modifier = Modifier.fillMaxWidth().menuAnchor()
@@ -87,7 +89,7 @@ fun CreateAnnouncement(
             OutlinedTextField(
                 value = targetId,
                 onValueChange = { targetId = it },
-                label = { Text("Target ID (e.g. batchId)") },
+                label = { Text(stringResource(R.string.ui_target_id_e_g_batchid)) },
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(8.dp))

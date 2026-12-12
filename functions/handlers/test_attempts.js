@@ -6,7 +6,7 @@
 // Functions emulator: pass a fake `db` via the factory, call the
 // handler with synthetic input, assert on the result.
 
-const crypto = require("crypto");
+const { entryId, bestEntry } = require("./leaderboard");
 const {
     functions,
     admin,
@@ -21,8 +21,7 @@ const {
  * so cost stays O(1) regardless of leaderboard size.
  *
  * Tiebreak rule: same score, strictly faster timeTaken ranks higher.
- * Equal-everything ties resolve in declaration order (acceptable since
- * the rank is informational, not awarded prizes).
+ * Equal scores and times share a rank. Only each student’s best entry counts.
  */
 async function getMyRank(userId, data) {
     await enforceRateLimit({ action: "getMyRank", userId, windowMs: 60000, maxPerWindow: 30 });
@@ -32,25 +31,15 @@ async function getMyRank(userId, data) {
         throw new functions.https.HttpsError("invalid-argument", "Missing testId.");
     }
 
-    // Pick this user's most recent result (results are append-only on
-    // submission so most-recent-by-createdAt is fine).
-    const myResultSnap = await db.collection("results")
-        .where("testId", "==", testId)
-        .where("userId", "==", userId)
-        .orderBy("createdAt", "desc")
-        .limit(1)
-        .get();
-
-    if (myResultSnap.empty) {
-        return { success: true, rank: 0, totalParticipants: 0 };
-    }
-    const my = myResultSnap.docs[0].data();
+    const mine = await db.collection("leaderboard").doc(entryId(testId, userId)).get();
+    if (!mine.exists) return { success: true, rank: 0, totalParticipants: 0 };
+    const my = mine.data();
     const myScore = Number(my.score) || 0;
     const myTime = Number(my.timeTaken) || 0;
 
     // Higher score → strictly better rank.
     const higherCount = (
-        await db.collection("results")
+        await db.collection("leaderboard")
             .where("testId", "==", testId)
             .where("score", ">", myScore)
             .count()
@@ -59,7 +48,7 @@ async function getMyRank(userId, data) {
 
     // Same score with strictly faster time → also strictly better rank.
     const tiedFasterCount = (
-        await db.collection("results")
+        await db.collection("leaderboard")
             .where("testId", "==", testId)
             .where("score", "==", myScore)
             .where("timeTaken", "<", myTime)
@@ -68,7 +57,7 @@ async function getMyRank(userId, data) {
     ).data().count;
 
     const totalParticipants = (
-        await db.collection("results")
+        await db.collection("leaderboard")
             .where("testId", "==", testId)
             .count()
             .get()
@@ -95,10 +84,14 @@ async function submitTestAttempt(userId, data) {
     await enforceRateLimit({ action: "submitTestAttempt", userId, windowMs: 60000, maxPerWindow: 5 });
     const { attemptId, testId, answers, startedAt, submittedAt, totalPausedMs, questionTimeMs } = data || {};
 
+    if (data?.userId != null && data.userId !== userId) {
+        throw new functions.https.HttpsError("permission-denied", "Account changed during submission.");
+    }
     if (!attemptId || !testId || typeof answers !== "object" || answers === null) {
         throw new functions.https.HttpsError("invalid-argument", "Missing attemptId, testId, or answers.");
     }
-    if (typeof attemptId !== "string" || typeof testId !== "string") {
+    if (typeof attemptId !== "string" || typeof testId !== "string" ||
+        attemptId.includes("/") || testId.includes("/") || attemptId.length > 128 || testId.length > 128) {
         throw new functions.https.HttpsError("invalid-argument", "attemptId and testId must be strings.");
     }
     // Defensive bounds — a real test rarely exceeds 200 questions.
@@ -122,6 +115,10 @@ async function submitTestAttempt(userId, data) {
     const existing = await db.collection("results")
         .where("attemptId", "==", attemptId).limit(1).get();
     if (!existing.empty) {
+        const row = existing.docs[0].data();
+        if (row.userId !== userId || row.testId !== testId) {
+            throw new functions.https.HttpsError("permission-denied", "Attempt mismatch.");
+        }
         return {
             success: true,
             resultId: existing.docs[0].id,
@@ -136,15 +133,11 @@ async function submitTestAttempt(userId, data) {
         if (persistedAttempt.userId !== userId || persistedAttempt.testId !== testId) {
             throw new functions.https.HttpsError("permission-denied", "Attempt does not belong to this user/test.");
         }
-        if (persistedAttempt.status === "SUBMITTED") {
-            throw new functions.https.HttpsError("failed-precondition", "Attempt already submitted.");
-        }
+        // A concurrent submit may have just committed. Resolve that race
+        // against the deterministic result and attempt together below.
     }
     const startMs = Number(persistedAttempt.startedAt) || Number(startedAt) || 0;
-    const pausedMs = Math.max(
-        0,
-        Number(persistedAttempt.totalPausedMs) || Number(totalPausedMs) || 0
-    );
+    const pausedMs = Math.max(0, Number(persistedAttempt.totalPausedMs) || 0, Number(totalPausedMs) || 0);
 
     // Public question metadata + private answer key.
     const [questionsSnap, privateSnap] = await Promise.all([
@@ -200,6 +193,7 @@ async function submitTestAttempt(userId, data) {
             selected: selected || "",
             correctAnswer,
             explanation,
+            explanationImage: priv.explanationImage || "",
             outcome,
             marksAwarded: outcome === "CORRECT" ? marks : (outcome === "WRONG" ? -negative : 0)
         });
@@ -216,74 +210,88 @@ async function submitTestAttempt(userId, data) {
     }
 
     const timeTaken = Math.max(0, endMs - startMs - pausedMs);
-    const resultId = crypto.randomUUID();
-    const batch = db.batch();
-
-    batch.set(db.collection("testAttempts").doc(attemptId), {
-        attemptId,
-        userId,
-        testId,
-        answers,
-        startedAt: startMs,
-        submittedAt: endMs,
-        questionTimeMs: (questionTimeMs && typeof questionTimeMs === "object") ? questionTimeMs : {},
-        totalPausedMs: pausedMs,
-        status: "SUBMITTED"
-    }, { merge: true });
-
-    batch.set(db.collection("results").doc(resultId), {
-        resultId,
-        userId,
-        testId,
-        attemptId,
-        score: finalScore,
-        totalMarks,
-        correctCount,
-        wrongCount,
-        skippedCount,
-        accuracy,
-        topicPerformance,
-        timeTaken,
-        questionTimeMs: (questionTimeMs && typeof questionTimeMs === "object") ? questionTimeMs : {},
-        rank: 0,
-        review: reviewEntries,
-        createdAt: admin.firestore.FieldValue.serverTimestamp()
-    });
-
-    // Badges.
-    const newBadges = [];
-    if (accuracy >= 95) newBadges.push("Perfectionist");
-    if (accuracy >= 80 && timeTaken < 300000) newBadges.push("Fast Learner");
-    let topTopic = null;
-    let topTopicScore = -1;
-    for (const t of Object.keys(topicPerformance)) {
-        if (topicPerformance[t] > topTopicScore) {
-            topTopicScore = topicPerformance[t];
-            topTopic = t;
+    const resultId = attemptId;
+    const resultRef = db.collection("results").doc(resultId);
+    const rankRef = db.collection("leaderboard").doc(entryId(testId, userId));
+    return db.runTransaction(async batch => {
+        const [prior, latest, rank] = await batch.getAll(resultRef, attemptRef, rankRef);
+        for (const doc of [prior, latest]) {
+            if (doc.exists && (doc.get("userId") !== userId || doc.get("testId") !== testId)) {
+                throw new functions.https.HttpsError("permission-denied", "Attempt mismatch.");
+            }
         }
-    }
-    if (topTopic && topTopic !== "Uncategorized" && topTopicScore >= 85) {
-        newBadges.push(`${topTopic} Expert`);
-    }
-    if (newBadges.length > 0) {
-        batch.set(db.collection("gamification").doc(userId), {
-            badges: admin.firestore.FieldValue.arrayUnion(...newBadges)
+        if (prior.exists) return { success: true, resultId, alreadySubmitted: true };
+        if (latest.exists && latest.get("status") === "SUBMITTED") {
+            throw new functions.https.HttpsError("failed-precondition", "Attempt already submitted.");
+        }
+        const entry = bestEntry({ testId, userId, score: finalScore, timeTaken }, rank.data());
+        if (entry) batch.set(rankRef, entry);
+
+        batch.set(attemptRef, {
+            attemptId,
+            userId,
+            testId,
+            answers,
+            startedAt: startMs,
+            submittedAt: endMs,
+            questionTimeMs: (questionTimeMs && typeof questionTimeMs === "object") ? questionTimeMs : {},
+            totalPausedMs: pausedMs,
+            status: "SUBMITTED"
         }, { merge: true });
-    }
 
-    writeUserNotification(
-        batch, userId,
-        "Test Submitted",
-        `Your test result is ready. You scored ${finalScore.toFixed(2)} out of ${totalMarks.toFixed(2)}.`,
-        "RESULT"
-    );
+        batch.set(resultRef, {
+            resultId,
+            userId,
+            testId,
+            attemptId,
+            score: finalScore,
+            totalMarks,
+            correctCount,
+            wrongCount,
+            skippedCount,
+            accuracy,
+            topicPerformance,
+            timeTaken,
+            questionTimeMs: (questionTimeMs && typeof questionTimeMs === "object") ? questionTimeMs : {},
+            rank: 0,
+            review: reviewEntries,
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
 
-    batch.set(db.collection("tests").doc(testId), {
-        attemptCount: admin.firestore.FieldValue.increment(1)
-    }, { merge: true });
+        // Badges.
+        const newBadges = [];
+        if (accuracy >= 95) newBadges.push("Perfectionist");
+        if (accuracy >= 80 && timeTaken < 300000) newBadges.push("Fast Learner");
+        let topTopic = null;
+        let topTopicScore = -1;
+        for (const t of Object.keys(topicPerformance)) {
+            if (topicPerformance[t] > topTopicScore) {
+                topTopicScore = topicPerformance[t];
+                topTopic = t;
+            }
+        }
+        if (topTopic && topTopic !== "Uncategorized" && topTopicScore >= 85) {
+            newBadges.push(`${topTopic} Expert`);
+        }
+        if (newBadges.length > 0) {
+            batch.set(db.collection("gamification").doc(userId), {
+                badges: admin.firestore.FieldValue.arrayUnion(...newBadges)
+            }, { merge: true });
+        }
 
-    await batch.commit();
-    return { success: true, resultId };
+        writeUserNotification(
+            batch, userId,
+            "Test Submitted",
+            `Your test result is ready. You scored ${finalScore.toFixed(2)} out of ${totalMarks.toFixed(2)}.`,
+            "RESULT"
+        );
+
+        batch.set(db.collection("tests").doc(testId), {
+            attemptCount: admin.firestore.FieldValue.increment(1)
+        }, { merge: true });
+
+        return { success: true, resultId };
+    });
 }
 
 module.exports = { getMyRank, submitTestAttempt };

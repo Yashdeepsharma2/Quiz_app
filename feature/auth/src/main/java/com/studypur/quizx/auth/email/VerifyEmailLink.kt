@@ -21,7 +21,6 @@ object VerifyEmailLink {
                         if (user != null) {
                             AuthUserWriter.ensureUser(
                                 userId = user.uid,
-                                email = email,
                                 onSuccess = onSuccess,
                                 onError = onError
                             )

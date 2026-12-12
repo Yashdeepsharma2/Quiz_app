@@ -165,7 +165,9 @@ private fun ContentRow(
             .clickable(enabled = canAccess, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
+        if (content.thumbnailUrl.isNotBlank()) {
+            coil.compose.AsyncImage(content.thumbnailUrl, null, Modifier.width(72.dp).height(48.dp))
+        } else Icon(
             imageVector = type.icon(),
             contentDescription = type.label(),
             tint = if (canAccess) MaterialTheme.colorScheme.primary

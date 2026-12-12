@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.tasks
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,7 +76,7 @@ fun TasksScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("To-Do Tasks") },
+                title = { Text(stringResource(R.string.ui_to_do_tasks)) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -152,16 +154,16 @@ fun TasksScreen(
     deleting?.let { task ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete task?") },
+            title = { Text(stringResource(R.string.ui_delete_task_confirm)) },
             text = { Text("\"${task.title}\" will be removed.") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.delete(task.taskId)
                     deleting = null
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deleting = null }) { Text("Cancel") }
+                TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.quiz_cancel)) }
             }
         )
     }
@@ -224,14 +226,14 @@ private fun TaskEditorDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Title") },
+                    label = { Text(stringResource(R.string.ui_title)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description (Optional)") },
+                    label = { Text(stringResource(R.string.ui_description_optional)) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3
                 )
@@ -242,12 +244,12 @@ private fun TaskEditorDialog(
                 onClick = { onSave(title.trim(), description.trim()) },
                 enabled = title.isNotBlank()
             ) {
-                Text("Save")
+                Text(stringResource(R.string.edit_profile_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.quiz_cancel))
             }
         }
     )

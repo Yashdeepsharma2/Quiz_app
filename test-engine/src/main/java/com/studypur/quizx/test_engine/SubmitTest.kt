@@ -6,12 +6,10 @@ import com.studypur.quizx.common.AppScope
 import com.studypur.quizx.common.Logger
 import com.studypur.quizx.common.NetworkUtils
 import com.studypur.quizx.offline.db.AppDatabase
-import com.studypur.quizx.offline.db.TestAttemptEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 
 object SubmitTest {
     /**
@@ -35,28 +33,36 @@ object SubmitTest {
         onFailure: (Exception) -> Unit
     ) {
         val submittedAt = System.currentTimeMillis()
-        val finalAttempt = attempt.copy(status = "SUBMITTED", submittedAt = submittedAt)
+        val extraPause = if (attempt.status == "PAUSED" && attempt.pausedAt > 0)
+            (submittedAt - attempt.pausedAt).coerceAtLeast(0) else 0L
+        val finalAttempt = attempt.copy(status = "SUBMITTED", submittedAt = submittedAt,
+            totalPausedMs = attempt.totalPausedMs + extraPause, pausedAt = 0L)
 
-        if (NetworkUtils.isNetworkAvailable(context)) {
-            AppScope.launch(Dispatchers.IO) {
-                try {
-                    val resultId = callSubmitFunction(finalAttempt)
-                    withContext(Dispatchers.Main) { onSuccess(resultId) }
-                } catch (e: Exception) {
-                    Logger.e("SubmitTest", "submit test failed", e)
-                    withContext(Dispatchers.Main) { onFailure(e) }
-                }
+        AppScope.launch(Dispatchers.IO) {
+            val dao = AppDatabase.getDatabase(context).appDao()
+            try {
+                // Persist before contacting the server: a process death or lost response
+                // must never lose the final answers. The worker replays the same ID.
+                dao.insertTestAttempt(finalAttempt.toRow())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { onFailure(e) }
+                return@launch
             }
-        } else {
-            AppScope.launch(Dispatchers.IO) {
-                try {
-                    persistOfflineAttempt(context, finalAttempt)
-                    withContext(Dispatchers.Main) { onSuccess(null) }
-                } catch (e: Exception) {
-                    Logger.e("SubmitTest", "submit test failed", e)
-                    withContext(Dispatchers.Main) { onFailure(e) }
+            val resultId = try {
+                if (!NetworkUtils.isNetworkAvailable(context)) null else {
+                    val id = requireNotNull(callSubmitFunction(finalAttempt))
+                    dao.markAttemptSynced(attempt.attemptId)
+                    id
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w("SubmitTest", "Submission queued for retry", e)
+                null
             }
+            withContext(Dispatchers.Main) { onSuccess(resultId) }
         }
     }
 
@@ -65,7 +71,9 @@ object SubmitTest {
      * offline attempts. Returns the server-generated resultId on success.
      */
     suspend fun callSubmitFunction(attempt: TestAttempt): String? {
+        check(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == attempt.userId)
         val payload = hashMapOf(
+            "userId" to attempt.userId,
             "attemptId" to attempt.attemptId,
             "testId" to attempt.testId,
             "answers" to attempt.answers,
@@ -88,25 +96,5 @@ object SubmitTest {
             val data = callResult.data as? Map<*, *>
             data?.get("resultId") as? String
         }
-    }
-
-    private suspend fun persistOfflineAttempt(context: Context, attempt: TestAttempt) {
-        val dao = AppDatabase.getDatabase(context).appDao()
-        val answersJson = JSONObject(attempt.answers as Map<*, *>).toString()
-        val questionTimeJson = JSONObject(attempt.questionTimeMs as Map<*, *>).toString()
-        val entity = TestAttemptEntity(
-            attemptId = attempt.attemptId,
-            testId = attempt.testId,
-            userId = attempt.userId,
-            startedAt = attempt.startedAt,
-            submittedAt = attempt.submittedAt,
-            answersJson = answersJson,
-            currentIndex = attempt.currentIndex,
-            markedForReviewJson = org.json.JSONArray(attempt.markedForReview).toString(),
-            questionTimeMsJson = questionTimeJson,
-            status = attempt.status,
-            isSynced = false
-        )
-        dao.insertTestAttempt(entity)
     }
 }

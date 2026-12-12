@@ -2,7 +2,10 @@ package com.studypur.quizx.student.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.studypur.quizx.common.Logger
+import com.studypur.quizx.auth.session.CreatorStatus
+import com.studypur.quizx.core.ui.R
+import com.google.firebase.functions.FirebaseFunctionsException
+import kotlinx.coroutines.CancellationException
 import com.studypur.quizx.data.creatorrequests.CreatorApplication
 import com.studypur.quizx.data.creatorrequests.CreatorRequestRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,6 +17,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class CreatorRequestUiState(
+    val isLoading: Boolean = true,
+    val status: CreatorStatus? = null,
+    val error: Int? = null,
     val isSubmitting: Boolean = false,
     val displayName: String = "",
     val subjects: String = "",
@@ -50,51 +56,42 @@ class CreatorRequestViewModel @Inject constructor(
         _state.update { it.copy(bio = value.take(MAX_BIO_FIELD)) }
     }
 
-    fun apply(
-        userId: String,
-        onSubmitted: () -> Unit,
-        onMessage: (String) -> Unit
-    ) {
-        if (_state.value.isSubmitting) return
-        if (userId.isBlank()) {
-            onMessage("Sign in to apply.")
-            return
+    private fun failure(e: Exception) {
+        val message = when ((e as? FirebaseFunctionsException)?.code) {
+            FirebaseFunctionsException.Code.PERMISSION_DENIED -> R.string.role_denied
+            FirebaseFunctionsException.Code.ALREADY_EXISTS -> R.string.application_pending
+            else -> R.string.role_retry
         }
-        val current = _state.value
-        if (
-            current.displayName.isBlank() ||
-            current.subjects.isBlank() ||
-            current.experience.isBlank() ||
-            current.bio.isBlank()
-        ) {
-            onMessage("Please complete all required fields.")
+        _state.update { it.copy(isLoading = false, isSubmitting = false, error = message) }
+    }
+
+    fun refresh() {
+        if (_state.value.isSubmitting) return
+        _state.update { it.copy(isLoading = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val status = repo.myStatus()
+                _state.update { it.copy(isLoading = false, status = status) }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { failure(e) }
+        }
+    }
+
+    fun submit(onInvalid: () -> Unit) {
+        val current = state.value
+        if (current.isSubmitting || current.isLoading || current.error != null ||
+            (current.status != null && current.status != CreatorStatus.REJECTED)) return
+        if (current.displayName.isBlank() || current.subjects.isBlank() ||
+            current.experience.isBlank() || current.bio.isBlank()) {
+            onInvalid()
             return
         }
         _state.update { it.copy(isSubmitting = true) }
         viewModelScope.launch {
             try {
-                if (repo.hasPendingRequest(userId)) {
-                    onMessage("You already have a pending request.")
-                } else {
-                    repo.submitRequest(
-                        CreatorApplication(
-                            userId = userId,
-                            displayName = current.displayName.trim(),
-                            subjects = current.subjects.trim(),
-                            experience = current.experience.trim(),
-                            portfolioUrl = current.portfolioUrl.trim(),
-                            bio = current.bio.trim()
-                        )
-                    )
-                    onMessage("Request submitted.")
-                    onSubmitted()
-                }
-            } catch (e: Exception) {
-                Logger.e("CreatorRequestVM", "apply failed", e)
-                onMessage("Failed to submit request: ${e.message ?: "unknown error"}")
-            } finally {
-                _state.update { it.copy(isSubmitting = false) }
-            }
+                repo.submitRequest(CreatorApplication(current.displayName.trim(), current.subjects.trim(),
+                    current.experience.trim(), current.portfolioUrl.trim(), current.bio.trim()))
+                _state.value = CreatorRequestUiState(isLoading = false, status = CreatorStatus.PENDING)
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { failure(e) }
         }
     }
 

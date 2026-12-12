@@ -1,5 +1,9 @@
 package com.studypur.quizx.student.battle
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,12 +73,12 @@ fun BattleArenaScreen(
 
     if (battle == null || you == null || opponent == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Connecting...", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.ui_connecting), style = MaterialTheme.typography.bodyMedium)
         }
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -99,7 +103,7 @@ fun BattleArenaScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Waiting for results...")
+                Text(stringResource(R.string.ui_waiting_for_results))
             }
             return@Column
         }
@@ -125,6 +129,7 @@ fun BattleArenaScreen(
             )
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
+                if (question.imageUrl.isNotBlank()) coil.compose.AsyncImage(question.imageUrl, null, Modifier.height(140.dp))
                 Text(
                     text = question.questionText,
                     style = MaterialTheme.typography.bodyLarge
@@ -143,17 +148,17 @@ fun BattleArenaScreen(
             com.studypur.quizx.ui.feedback.Feedback.playClick(context)
             viewModel.submit(letter)
         }
-        AnswerOption("A", question.optionA, enabled = !state.isSubmitting) { onAnswer("A") }
-        AnswerOption("B", question.optionB, enabled = !state.isSubmitting) { onAnswer("B") }
-        AnswerOption("C", question.optionC, enabled = !state.isSubmitting) { onAnswer("C") }
-        AnswerOption("D", question.optionD, enabled = !state.isSubmitting) { onAnswer("D") }
+        AnswerOption("A", question.optionA, question.optionAImageUrl, enabled = !state.isSubmitting) { onAnswer("A") }
+        AnswerOption("B", question.optionB, question.optionBImageUrl, enabled = !state.isSubmitting) { onAnswer("B") }
+        AnswerOption("C", question.optionC, question.optionCImageUrl, enabled = !state.isSubmitting) { onAnswer("C") }
+        AnswerOption("D", question.optionD, question.optionDImageUrl, enabled = !state.isSubmitting) { onAnswer("D") }
 
         Spacer(Modifier.height(12.dp))
         OutlinedButton(
             onClick = { showForfeitDialog = true },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Forfeit")
+            Text(stringResource(R.string.ui_forfeit))
         }
 
         if (state.error != null) {
@@ -169,16 +174,16 @@ fun BattleArenaScreen(
     if (showForfeitDialog) {
         AlertDialog(
             onDismissRequest = { showForfeitDialog = false },
-            title = { Text("Forfeit battle?") },
-            text = { Text("You will lose this match. Coins won't be awarded.") },
+            title = { Text(stringResource(R.string.ui_forfeit_battle_confirm)) },
+            text = { Text(stringResource(R.string.ui_you_will_lose_this_match_coins_won_t_be_awarded)) },
             confirmButton = {
                 TextButton(onClick = {
                     showForfeitDialog = false
                     viewModel.forfeit()
-                }) { Text("Forfeit") }
+                }) { Text(stringResource(R.string.ui_forfeit)) }
             },
             dismissButton = {
-                TextButton(onClick = { showForfeitDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showForfeitDialog = false }) { Text(stringResource(R.string.quiz_cancel)) }
             }
         )
     }
@@ -219,16 +224,18 @@ private fun PlayerHeader(label: String, player: BattlePlayer, modifier: Modifier
 private fun AnswerOption(
     letter: String,
     text: String,
+    image: String,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
-        enabled = enabled && text.isNotBlank(),
+        enabled = enabled && (text.isNotBlank() || image.isNotBlank()),
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
     ) {
         Text("$letter.  $text")
+        if (image.isNotBlank()) coil.compose.AsyncImage(image, letter, Modifier.height(96.dp))
     }
 }

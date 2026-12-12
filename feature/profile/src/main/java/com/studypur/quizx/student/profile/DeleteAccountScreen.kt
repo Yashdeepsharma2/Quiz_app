@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.profile
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -185,9 +187,9 @@ fun DeleteAccountScreen(
             text = "This is permanent. We will:",
             style = MaterialTheme.typography.bodyMedium
         )
-        Text("•  Remove your profile, bookmarks, notes, and gamification data", style = MaterialTheme.typography.bodyMedium)
-        Text("•  Cancel any active sessions on other devices", style = MaterialTheme.typography.bodyMedium)
-        Text("•  Sign you out everywhere", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.ui_remove_your_profile_bookmarks_notes_and_gamificatio), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.ui_cancel_any_active_sessions_on_other_devices), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.ui_sign_you_out_everywhere), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(8.dp))
         Text(
             text = "Some records — payment receipts and results — are kept for 7 years for legal and tax compliance. After deletion they cannot be linked back to a real person.",
@@ -207,12 +209,12 @@ fun DeleteAccountScreen(
                         contentColor = MaterialTheme.colorScheme.onError
                     ),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Continue") }
+                ) { Text(stringResource(R.string.ui_continue)) }
 
                 OutlinedButton(
                     onClick = onCancel,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Cancel") }
+                ) { Text(stringResource(R.string.quiz_cancel)) }
             }
 
             DeleteAccountViewModel.Step.AWAITING_OTP -> {
@@ -236,11 +238,11 @@ fun DeleteAccountScreen(
                         contentColor = MaterialTheme.colorScheme.onError
                     ),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Confirm and delete") }
+                ) { Text(stringResource(R.string.ui_confirm_and_delete)) }
                 OutlinedButton(
                     onClick = onCancel,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Cancel") }
+                ) { Text(stringResource(R.string.quiz_cancel)) }
             }
 
             DeleteAccountViewModel.Step.DELETING -> {
@@ -258,7 +260,7 @@ fun DeleteAccountScreen(
 
             DeleteAccountViewModel.Step.DONE -> {
                 // Brief flash before LaunchedEffect navigates away.
-                Text("Account deleted.")
+                Text(stringResource(R.string.ui_account_deleted))
             }
         }
 
@@ -275,19 +277,19 @@ fun DeleteAccountScreen(
     if (showFinalConfirm) {
         AlertDialog(
             onDismissRequest = { showFinalConfirm = false },
-            title = { Text("Permanently delete account?") },
-            text = { Text("We will send a one-time code to confirm this is really you. This action cannot be undone.") },
+            title = { Text(stringResource(R.string.ui_permanently_delete_account_confirm)) },
+            text = { Text(stringResource(R.string.ui_we_will_send_a_one_time_code_to_confirm_this_is_rea)) },
             confirmButton = {
                 TextButton(onClick = {
                     showFinalConfirm = false
                     if (activity != null) viewModel.startReauth(activity)
                     else AppMessage // no-op; dialog closes
                 }) {
-                    Text("Send OTP", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.auth_login_send_otp), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showFinalConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { showFinalConfirm = false }) { Text(stringResource(R.string.quiz_cancel)) }
             }
         )
     }

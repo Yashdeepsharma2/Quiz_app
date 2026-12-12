@@ -44,7 +44,8 @@ data class LiveParticipant(
     val correctCount: Int = 0,
     val answeredQuestions: Int = 0,
     val lastSeenAt: Long = 0L,
-    val left: Boolean = false
+    val left: Boolean = false,
+    val avatarUrl: String = ""
 )
 
 /**

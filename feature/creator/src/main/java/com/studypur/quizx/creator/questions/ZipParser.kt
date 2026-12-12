@@ -2,23 +2,20 @@ package com.studypur.quizx.creator.questions
 
 import android.content.Context
 import android.net.Uri
-import com.google.firebase.storage.FirebaseStorage
-import com.studypur.quizx.common.Logger
+import com.studypur.quizx.media.MediaApi
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.InputStream
-import java.util.UUID
 import java.util.zip.ZipInputStream
 
 object ZipParser {
 
     /**
-     * Extracts a ZIP file, uploads images to Firebase Storage, parses text/JSON files,
+     * Extracts a ZIP file, routes referenced images to Cloudinary, parses text/JSON files,
      * and returns a list of questions with their respective image URLs.
      */
     suspend fun parseZipAndUploadImages(context: Context, zipUri: Uri, testId: String): List<ParsedQuestion> = withContext(Dispatchers.IO) {
-        val questions = mutableListOf<ParsedQuestion>()
+        var remaining = 24 * 1024 * 1024
         var parsedText = ""
         val imageMap = mutableMapOf<String, ByteArray>() // Map filename to byte array
 
@@ -32,14 +29,15 @@ object ZipParser {
             while (entry != null) {
                 if (!entry.isDirectory) {
                     val fileName = entry.name
-                    val bytes = zis.readBytes()
+                    val bytes = MediaApi.readBounded(zis, minOf(remaining, MediaApi.MAX_BYTES))
+                    remaining -= bytes.size
 
                     when {
                         fileName.endsWith(".txt") || fileName.endsWith(".json") || fileName.endsWith(".csv") -> {
                             // Extract text
                             parsedText += "\n" + String(bytes)
                         }
-                        fileName.endsWith(".png") || fileName.endsWith(".jpg") || fileName.endsWith(".jpeg") -> {
+                        fileName.endsWith(".png") || fileName.endsWith(".jpg") || fileName.endsWith(".jpeg") || fileName.endsWith(".webp") -> {
                             // Extract image
                             // Extract just the filename without path if it was inside a folder in the zip
                             val cleanName = fileName.substringAfterLast("/")
@@ -52,37 +50,22 @@ object ZipParser {
             }
         }
 
-        // Upload images to Firebase Storage and get URLs
-        val storageRef = FirebaseStorage.getInstance().reference.child("question_images/$testId")
-        val uploadedImageUrls = mutableMapOf<String, String>()
-
-        for ((fileName, bytes) in imageMap) {
-            val imageRef = storageRef.child("${UUID.randomUUID()}_$fileName")
-            try {
-                imageRef.putBytes(bytes).await()
-                val downloadUrl = imageRef.downloadUrl.await().toString()
-                uploadedImageUrls[fileName] = downloadUrl
-            } catch (e: Exception) {
-                Logger.w("ZipParser", "image upload failed; skipping entry", e)
-            }
+        // One filename may appear in multiple roles. Never reuse a solution URL publicly.
+        val uploaded = mutableMapOf<Pair<String, String>, String>()
+        suspend fun resolve(text: String, kind: String, fallback: String): String {
+            val name = imageMap.keys.filter { text.contains(it) }.maxByOrNull { it.length } ?: return fallback
+            val key = kind to name
+            return uploaded[key] ?: MediaApi.upload(imageMap.getValue(name), kind, testId).also { uploaded[key] = it }
         }
-
-        // Parse the accumulated text
-        val baseQuestions = QuestionParser.parseBulkText(parsedText)
-
-        // Attempt to link image URLs to questions.
-        // If a question's text or explanation contains the filename, link it.
-        for (q in baseQuestions) {
-            var imageUrl = ""
-            for ((fileName, url) in uploadedImageUrls) {
-                if (q.questionText.contains(fileName) || q.explanation.contains(fileName)) {
-                    imageUrl = url
-                    break
-                }
-            }
-            questions.add(q.copy(imageUrl = imageUrl))
+        QuestionParser.parseBulkText(parsedText).map { q ->
+            q.copy(
+                imageUrl = resolve(q.questionText, "question", q.imageUrl),
+                optionAImageUrl = resolve(q.optionA, "optionA", q.optionAImageUrl),
+                optionBImageUrl = resolve(q.optionB, "optionB", q.optionBImageUrl),
+                optionCImageUrl = resolve(q.optionC, "optionC", q.optionCImageUrl),
+                optionDImageUrl = resolve(q.optionD, "optionD", q.optionDImageUrl),
+                explanationImage = resolve(q.explanation, "explanation", q.explanationImage)
+            )
         }
-
-        questions
     }
 }

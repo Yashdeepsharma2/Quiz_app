@@ -19,8 +19,8 @@ const COLLECTION_PLANS = "subscriptionPlans";
 const COLLECTION_SUBSCRIPTIONS = "subscriptions";
 
 function razorpayKeys() {
-    const keyId = functions.config().razorpay && functions.config().razorpay.key_id;
-    const keySecret = functions.config().razorpay && functions.config().razorpay.key_secret;
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
     if (!keyId || !keySecret) {
         throw new functions.https.HttpsError(
             "failed-precondition",

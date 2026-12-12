@@ -12,6 +12,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":data:test"))
     implementation(project(":common"))
     implementation(project(":core-ui"))
     implementation(project(":core-firebase"))
@@ -20,8 +21,8 @@ dependencies {
     implementation(project(":data:gamification"))
 
     // DeleteAccount calls deleteMyAccount CF; LinkEmail calls Firebase Auth.
-    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
+    implementation(platform(libs.firebase.bom))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-functions")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+    implementation(libs.coroutines.play)
 }

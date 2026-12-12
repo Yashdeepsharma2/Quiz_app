@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.questions
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,7 +69,7 @@ fun ReviewCommentReports(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Comment Reports") },
+                title = { Text(stringResource(R.string.ui_comment_reports)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
@@ -84,7 +86,7 @@ fun ReviewCommentReports(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("Couldn't load reports: ${state.error}")
-                    TextButton(onClick = { viewModel.loadReports(reviewerId, isOwner) }) { Text("Retry") }
+                    TextButton(onClick = { viewModel.loadReports(reviewerId, isOwner) }) { Text(stringResource(R.string.action_retry)) }
                 }
                 state.reports.isEmpty() -> Text(
                     text = "No pending comment reports.",
@@ -158,7 +160,7 @@ fun ReportedCommentItem(
 
             Spacer(modifier = Modifier.height(12.dp))
             OutlinedButton(onClick = onReply, modifier = Modifier.fillMaxWidth()) {
-                Text("Open creator–student conversation")
+                Text(stringResource(R.string.ui_open_creator_student_conversation))
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(
@@ -166,9 +168,9 @@ fun ReportedCommentItem(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(onClick = onDismiss) { Text("Dismiss") }
+                OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.ui_dismiss)) }
                 Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = onResolve) { Text("Resolve & Delete") }
+                Button(onClick = onResolve) { Text(stringResource(R.string.ui_resolve_delete)) }
             }
         }
     }

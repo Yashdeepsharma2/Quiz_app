@@ -23,15 +23,12 @@ object LogoutOtherDevices {
 
             val resultData = result.data as? Map<*, *>
             val success = resultData?.get("success") as? Boolean ?: false
-            val message = resultData?.get("message") as? String ?: "Unknown response"
-
-            if (success) {
-                Result.success(message)
-            } else {
-                Result.failure(Exception("Failed to logout other devices: $message"))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
+            if (success) Result.success("Other devices signed out.")
+            else Result.failure(Exception("Could not sign out other devices."))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Result.failure(Exception("Could not sign out other devices."))
         }
     }
 }

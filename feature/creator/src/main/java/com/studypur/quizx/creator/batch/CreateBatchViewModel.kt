@@ -36,6 +36,7 @@ class CreateBatchViewModel @Inject constructor(
         creatorId: String,
         existingBatchId: String?,
         title: String,
+        thumbnailUrl: String = "",
         description: String,
         stateField: String,
         examName: String,
@@ -56,6 +57,7 @@ class CreateBatchViewModel @Inject constructor(
         val batch = Batch(
             batchId = batchId,
             title = title,
+            thumbnailUrl = thumbnailUrl,
             description = description,
             state = stateField,
             examName = examName,

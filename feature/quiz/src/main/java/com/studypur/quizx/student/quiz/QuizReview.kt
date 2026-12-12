@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.quiz
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -54,6 +57,7 @@ import com.studypur.quizx.ui.state.AppMessage
 import com.studypur.quizx.ui.state.EmptyState
 import com.studypur.quizx.ui.state.LoadingState
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun QuizReview(
     attemptId: String,
@@ -104,7 +108,7 @@ fun QuizReview(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text("Search review") },
+                    label = { Text(stringResource(R.string.ui_search_review)) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     singleLine = true
                 )
@@ -121,7 +125,7 @@ fun QuizReview(
                         },
                         enabled = !state.isTranslating
                     ) {
-                        Text("English")
+                        Text(stringResource(R.string.settings_language_english))
                     }
                     Button(
                         onClick = { 
@@ -132,7 +136,7 @@ fun QuizReview(
                         },
                         enabled = !state.isTranslating
                     ) {
-                        Text("Hindi")
+                        Text(stringResource(R.string.settings_language_hindi))
                     }
                 }
                 if (state.isTranslating) {
@@ -163,6 +167,7 @@ fun QuizReview(
             items(visibleRows, key = { it.question.questionId }) { row ->
                 ReviewCard(
                     row = row,
+                    attemptId = attemptId,
                     isBookmarked = state.bookmarkedQuestionIds.contains(row.question.questionId),
                     isInRevision = state.revisionQuestionIds.contains(row.question.questionId),
                     onToggleBookmark = {
@@ -193,7 +198,7 @@ fun QuizReview(
     }
 
     if (discussionQuestionId != null && currentUserId != null) {
-        val currentUserName = GetSession.getUserDetails(context)?.name ?: "Student"
+        val currentUserName = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName ?: "Student"
         ModalBottomSheet(onDismissRequest = { discussionQuestionId = null }) {
             DiscussionForum(
                 questionId = discussionQuestionId!!,
@@ -207,15 +212,15 @@ fun QuizReview(
     if (reportTarget != null) {
         AlertDialog(
             onDismissRequest = { showReportDialog = null },
-            title = { Text("Report Question") },
+            title = { Text(stringResource(R.string.ui_report_question)) },
             text = {
                 Column {
-                    Text("Why is this question incorrect?")
+                    Text(stringResource(R.string.ui_why_is_this_question_incorrect_confirm))
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = reportReason,
                         onValueChange = { reportReason = it },
-                        placeholder = { Text("e.g. Wrong answer marked, Typo, Out of syllabus") },
+                        placeholder = { Text(stringResource(R.string.ui_e_g_wrong_answer_marked_typo_out_of_syllabus)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -243,11 +248,11 @@ fun QuizReview(
                     },
                     enabled = !isSubmittingReport && reportReason.isNotBlank()
                 ) {
-                    Text("Submit")
+                    Text(stringResource(R.string.quiz_submit))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showReportDialog = null }) { Text("Cancel") }
+                TextButton(onClick = { showReportDialog = null }) { Text(stringResource(R.string.quiz_cancel)) }
             }
         )
     }
@@ -256,6 +261,7 @@ fun QuizReview(
 @Composable
 private fun ReviewCard(
     row: ReviewRow,
+    attemptId: String,
     isBookmarked: Boolean,
     isInRevision: Boolean,
     onToggleBookmark: () -> Unit,
@@ -290,7 +296,7 @@ private fun ReviewCard(
                         val prompt = """
                             Verify each option: which is correct and why, and which are incorrect and why.
                             Question: ${row.question.questionText}
-                            Options: ${row.question.options.joinToString(", ")}
+                            Options: ${listOf(row.question.optionA, row.question.optionB, row.question.optionC, row.question.optionD).joinToString(", ")}
                             Correct Answer Given: ${row.review.correctAnswer}
                         """.trimIndent()
                         val encodedPrompt = java.net.URLEncoder.encode(prompt, "UTF-8")
@@ -364,6 +370,16 @@ private fun ReviewCard(
                 style = MaterialTheme.typography.bodySmall
             )
 
+            for (label in listOf("A", "B", "C", "D")) {
+                val image = row.question.optionImage(label)
+                if (image.isNotBlank()) {
+                    Text(label)
+                    QuizImage(image, label)
+                }
+            }
+            if (row.review.explanationImage.isNotBlank()) {
+                PrivateImage("explanation", attemptId, row.question.questionId)
+            }
             if (row.review.explanation.isNotBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(

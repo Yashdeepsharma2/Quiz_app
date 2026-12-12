@@ -21,6 +21,8 @@ android {
 }
 
 dependencies {
+    implementation("com.google.code.gson:gson:2.10.1")
+    implementation(project(":data:realtime"))
     implementation(project(":common"))
     implementation(project(":core-ui"))
     implementation(project(":core-firebase"))
@@ -38,8 +40,8 @@ dependencies {
     implementation(project(":feature:purchases"))
     implementation(project(":feature:quiz"))
 
-    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
+    implementation(platform(libs.firebase.bom))
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-functions")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+    implementation(libs.coroutines.play)
 }

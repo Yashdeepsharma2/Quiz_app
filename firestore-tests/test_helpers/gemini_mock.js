@@ -104,16 +104,9 @@ function installGeminiMock(responder = "Mock Gemini response.") {
     };
 }
 
-/**
- * Sets a fake Gemini API key in CLOUD_RUNTIME_CONFIG so the handler's
- * `getGenAI()` lookup succeeds. Tests that want to exercise the
- * "AI is not configured" branch should NOT call this.
- */
+// Use the same environment binding as the Functions runtime.
 function setGeminiTestConfig() {
-    const existing = process.env.CLOUD_RUNTIME_CONFIG
-        ? JSON.parse(process.env.CLOUD_RUNTIME_CONFIG) : {};
-    existing.gemini = { api_key: "mock_gemini_key" };
-    process.env.CLOUD_RUNTIME_CONFIG = JSON.stringify(existing);
+    process.env.GEMINI_API_KEY = "mock_gemini_key";
 }
 
 module.exports = {

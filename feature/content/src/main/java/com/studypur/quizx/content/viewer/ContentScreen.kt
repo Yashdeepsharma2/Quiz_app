@@ -1,11 +1,14 @@
 package com.studypur.quizx.content.viewer
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.studypur.quizx.creator.content.YouTubeLive
 import com.studypur.quizx.creator.content.Content
 import com.studypur.quizx.creator.content.ContentType
 import androidx.compose.material.icons.Icons
@@ -27,6 +30,7 @@ fun ContentScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val notify = com.studypur.quizx.ui.state.AppMessage.show()
     val userId = GetSession.getUserId(context) ?: "UnknownUser"
     LaunchedEffect(contentId, userId) { viewModel.load(userId, contentId) }
     val state by viewModel.state.collectAsState()
@@ -37,6 +41,13 @@ fun ContentScreen(
 
     if (isLoading) {
         LoadingState()
+    } else if (state.error != null) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.content_access_error))
+            Button(onClick = { viewModel.load(userId, contentId) }) {
+                Text(stringResource(R.string.content_retry))
+            }
+        }
     } else if (maybeContent == null) {
         EmptyState(
             title = "Content not found",
@@ -72,21 +83,24 @@ fun ContentScreen(
                             )
                         }
                     } else if (content.contentType == ContentType.PDF) {
+                        var downloading by remember(contentId) { mutableStateOf(false) }
                         var isDownloaded by remember(contentId) { mutableStateOf(SecureDownloadManager.isPdfDownloaded(context, contentId)) }
                         IconButton(
                             onClick = {
-                                if (!isDownloaded) {
-                                    coroutineScope.launch {
+                                downloading = true
+                                coroutineScope.launch {
+                                    try {
                                         val file = SecureDownloadManager.downloadPdf(context, content.fileUrl, contentId)
-                                        if (file != null) {
-                                            isDownloaded = true
-                                        }
+                                        isDownloaded = file != null
+                                        if (file == null) notify(context.getString(R.string.drive_pdf_error))
+                                    } finally {
+                                        downloading = false
                                     }
                                 }
                             },
-                            enabled = !isDownloaded
+                            enabled = !isDownloaded && !downloading
                         ) {
-                            Icon(
+                            if (downloading) CircularProgressIndicator(Modifier.size(22.dp)) else Icon(
                                 Icons.Filled.Download,
                                 contentDescription = "Download PDF for Offline",
                                 tint = if (isDownloaded) MaterialTheme.colorScheme.secondary else LocalContentColor.current
@@ -109,6 +123,7 @@ fun ContentScreen(
                             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                                 val localFile = remember(contentId) { SecureDownloadManager.getDownloadedPdf(context, contentId) }
                                 SecurePdfViewer(
+                                    contentId = contentId,
                                     pdfUrl = content.fileUrl,
                                     localFile = localFile,
                                     watermarkText = watermarkInfo
@@ -137,7 +152,7 @@ fun ContentScreen(
                             }
                         } else if (content.videoUrl.isNotBlank()) {
                             Button(onClick = { showVideo = true }) {
-                                Text("Play Secure Video")
+                                Text(stringResource(R.string.ui_play_secure_video))
                             }
                         } else {
                             Text(
@@ -152,7 +167,10 @@ fun ContentScreen(
                     ContentType.LIVE -> {
                         var showLive by remember { mutableStateOf(true) }
 
-                        if (showLive && content.videoUrl.isNotBlank()) {
+                        val videoId = YouTubeLive.videoId(content.videoUrl)
+                        if (videoId != null) {
+                            key(videoId) { YouTubePlayer(videoId) }
+                        } else if (showLive && content.videoUrl.isNotBlank()) {
                             Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
                                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                                     val isBroadcaster = GetSession.getUserRole(context).isCreatorOrAbove
@@ -168,7 +186,7 @@ fun ContentScreen(
                             }
                         } else if (content.videoUrl.isNotBlank()) {
                             Button(onClick = { showLive = true }) {
-                                Text("Join Live Class")
+                                Text(stringResource(R.string.ui_join_live_class))
                             }
                         } else {
                             Text(

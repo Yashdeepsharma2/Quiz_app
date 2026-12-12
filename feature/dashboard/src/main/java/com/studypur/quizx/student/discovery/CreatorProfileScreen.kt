@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.discovery
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -119,7 +121,7 @@ fun CreatorProfileScreen(
                 }
             } else if (state.batches.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("This creator hasn't published any batches yet.")
+                    Text(stringResource(R.string.ui_this_creator_hasn_t_published_any_batches_yet))
                 }
             } else {
                 LazyColumn(

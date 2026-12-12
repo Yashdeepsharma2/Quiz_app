@@ -19,6 +19,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":data:batch"))
     implementation(project(":common"))
     implementation(project(":core-ui"))
     implementation(project(":core-firebase"))
@@ -30,14 +31,15 @@ dependencies {
     implementation(project(":data:cache"))         // CacheManager + AppDatabase
     implementation(project(":test-engine"))
 
-    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
+    implementation(platform(libs.firebase.bom))
     implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-functions")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+    implementation(libs.coroutines.play)
 
     // WorkManager for SyncManager — drains the cached
     // TestAttemptEntity rows when the network returns.
-    implementation("androidx.work:work-runtime-ktx:2.9.0")
+    api("androidx.work:work-runtime-ktx:2.9.0")
     
     // For AI Translation serialization
     implementation("com.google.code.gson:gson:2.10.1")

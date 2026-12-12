@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.pool
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,7 +30,7 @@ fun ManageTargetExamPoolScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Target Exam Pool") },
+                title = { Text(stringResource(R.string.ui_target_exam_pool)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -45,7 +47,7 @@ fun ManageTargetExamPoolScreen(
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
             if (exams.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No target exams available.")
+                    Text(stringResource(R.string.ui_no_target_exams_available))
                 }
             } else {
                 LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -80,12 +82,12 @@ fun ManageTargetExamPoolScreen(
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Add Target Exam") },
+            title = { Text(stringResource(R.string.ui_add_target_exam)) },
             text = {
                 OutlinedTextField(
                     value = newExamName,
                     onValueChange = { newExamName = it },
-                    label = { Text("Exam Name") }
+                    label = { Text(stringResource(R.string.ui_exam_name)) }
                 )
             },
             confirmButton = {
@@ -97,10 +99,10 @@ fun ManageTargetExamPoolScreen(
                             showAddDialog = false
                         }
                     }
-                ) { Text("Add") }
+                ) { Text(stringResource(R.string.ui_add)) }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showAddDialog = false }) { Text(stringResource(R.string.quiz_cancel)) }
             }
         )
     }

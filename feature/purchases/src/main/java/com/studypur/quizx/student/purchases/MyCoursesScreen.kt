@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.purchases
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +57,7 @@ fun MyCoursesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("My Courses", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.nav_my_courses), fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary

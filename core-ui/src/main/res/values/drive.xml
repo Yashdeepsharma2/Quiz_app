@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_pdf_label">Google Drive PDF link</string>
+    <string name="drive_pdf_hint">Upload the PDF to Drive. Set Anyone with the link → Viewer and allow downloads. Anyone with the link can share it.</string>
+    <string name="drive_pdf_invalid">Paste a Google Drive file link, not a folder link.</string>
+    <string name="drive_pdf_error">Could not open this PDF. Check your connection, Drive sharing and download permissions.</string>
+</resources>

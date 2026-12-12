@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.battle
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,21 +100,21 @@ fun BattleMatchmakingScreen(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Cancel")
+                Text(stringResource(R.string.quiz_cancel))
             }
         } else {
             Button(
                 onClick = { viewModel.startSearch(testId, displayName) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Find opponent")
+                Text(stringResource(R.string.ui_find_opponent))
             }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onClose,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Back")
+                Text(stringResource(R.string.action_back))
             }
         }
     }

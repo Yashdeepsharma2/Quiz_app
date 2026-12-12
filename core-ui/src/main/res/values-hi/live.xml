@@ -1,0 +1,9 @@
+<resources>
+    <string name="youtube_link">YouTube लाइव लिंक</string>
+    <string name="youtube_hint">YouTube पर लाइव शुरू करें और उसका शेयर लिंक यहाँ डालें। अनलिस्टेड लिंक पाने वाला कोई भी व्यक्ति देख सकता है।</string>
+    <string name="youtube_invalid">YouTube वीडियो का सही HTTPS लिंक डालें।</string>
+    <string name="youtube_open">YouTube में खोलें</string>
+    <string name="youtube_no_browser">ब्राउज़र या YouTube ऐप नहीं मिला।</string>
+    <string name="content_access_error">सामग्री नहीं खुल सकी। इंटरनेट और बैच में अपना नामांकन जाँचें।</string>
+    <string name="content_retry">फिर कोशिश करें</string>
+</resources>

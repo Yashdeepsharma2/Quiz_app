@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.questions
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -67,8 +69,8 @@ fun ManageQuestions(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Manage Questions", style = MaterialTheme.typography.headlineSmall)
-            Button(onClick = onAddQuestionsClick) { Text("Add") }
+            Text(stringResource(R.string.ui_manage_questions), style = MaterialTheme.typography.headlineSmall)
+            Button(onClick = onAddQuestionsClick) { Text(stringResource(R.string.ui_add)) }
         }
 
         // Filters
@@ -90,7 +92,7 @@ fun ManageQuestions(
                     expanded = sectionExpanded,
                     onDismissRequest = { sectionExpanded = false }
                 ) {
-                    DropdownMenuItem(text = { Text("All Sections") }, onClick = { viewModel.setSectionFilter(null); sectionExpanded = false })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.ui_all_sections)) }, onClick = { viewModel.setSectionFilter(null); sectionExpanded = false })
                     allSections.forEach { sec ->
                         DropdownMenuItem(text = { Text(sec) }, onClick = { viewModel.setSectionFilter(sec); sectionExpanded = false })
                     }
@@ -114,7 +116,7 @@ fun ManageQuestions(
                     expanded = typeExpanded,
                     onDismissRequest = { typeExpanded = false }
                 ) {
-                    DropdownMenuItem(text = { Text("All Types") }, onClick = { viewModel.setTypeFilter(null); typeExpanded = false })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.ui_all_types)) }, onClick = { viewModel.setTypeFilter(null); typeExpanded = false })
                     allTypes.forEach { t ->
                         DropdownMenuItem(text = { Text(t) }, onClick = { viewModel.setTypeFilter(t); typeExpanded = false })
                     }
@@ -133,8 +135,8 @@ fun ManageQuestions(
             ) {
                 Text("${selectedIds.size} selected", fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { viewModel.clearSelection() }) { Text("Clear") }
-                    Button(onClick = { bulkMoveDialog = true }) { Text("Move") }
+                    OutlinedButton(onClick = { viewModel.clearSelection() }) { Text(stringResource(R.string.quiz_clear)) }
+                    Button(onClick = { bulkMoveDialog = true }) { Text(stringResource(R.string.ui_move)) }
                     Button(
                         onClick = {
                             viewModel.bulkDelete(
@@ -143,7 +145,7 @@ fun ManageQuestions(
                             )
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    ) { Text("Delete") }
+                    ) { Text(stringResource(R.string.action_delete)) }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -193,10 +195,10 @@ fun ManageQuestions(
         var targetSection by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { bulkMoveDialog = false },
-            title = { Text("Move Selected Questions") },
+            title = { Text(stringResource(R.string.ui_move_selected_questions)) },
             text = {
                 Column {
-                    Text("Enter target section name:")
+                    Text(stringResource(R.string.ui_enter_target_section_name))
                     OutlinedTextField(
                         value = targetSection,
                         onValueChange = { targetSection = it },
@@ -216,10 +218,10 @@ fun ManageQuestions(
                             onError = { showMessage("Bulk move failed: ${it.message}") }
                         )
                     }
-                }) { Text("Move") }
+                }) { Text(stringResource(R.string.ui_move)) }
             },
             dismissButton = {
-                TextButton(onClick = { bulkMoveDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { bulkMoveDialog = false }) { Text(stringResource(R.string.quiz_cancel)) }
             }
         )
     }
@@ -227,8 +229,8 @@ fun ManageQuestions(
     deletingQuestion?.let { q ->
         AlertDialog(
             onDismissRequest = { deletingQuestion = null },
-            title = { Text("Delete this question?") },
-            text = { Text("Both the public question and its answer key will be removed.") },
+            title = { Text(stringResource(R.string.ui_delete_this_question_confirm)) },
+            text = { Text(stringResource(R.string.ui_both_the_public_question_and_its_answer_key_will_be)) },
             confirmButton = {
                 TextButton(onClick = {
                     val qid = q.questionId
@@ -236,10 +238,10 @@ fun ManageQuestions(
                     viewModel.delete(qid) { e ->
                         showMessage("Delete failed: ${e.message ?: "unknown error"}")
                     }
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingQuestion = null }) { Text("Cancel") }
+                TextButton(onClick = { deletingQuestion = null }) { Text(stringResource(R.string.quiz_cancel)) }
             }
         )
     }
@@ -381,7 +383,7 @@ fun EditQuestionDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Edit Question", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_edit_question), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = "Close")
                     }

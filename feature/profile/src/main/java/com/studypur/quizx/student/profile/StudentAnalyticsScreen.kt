@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.profile
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -128,7 +130,7 @@ fun StudentAnalyticsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Performance Analytics") },
+                title = { Text(stringResource(R.string.ui_performance_analytics)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")

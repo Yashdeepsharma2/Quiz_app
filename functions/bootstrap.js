@@ -13,6 +13,7 @@
 // default; keep imports explicitly on the v1 compatibility surface.
 const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
+const access = require("./access");
 
 if (!admin.apps.length) admin.initializeApp();
 const db = admin.firestore();
@@ -138,7 +139,7 @@ function parseItemId(itemId) {
  * Used at the top of every callable handler.
  */
 function requireAuth(context) {
-    if (!context.auth) {
+    if (!context?.auth?.uid) {
         throw new functions.https.HttpsError(
             "unauthenticated",
             "User must be logged in."
@@ -154,14 +155,7 @@ function requireAuth(context) {
  */
 async function requireRole(userId, roles) {
     const snap = await db.collection("users").doc(userId).get();
-    const role = snap.exists ? (snap.data().role || "") : "";
-    if (!roles.includes(role)) {
-        throw new functions.https.HttpsError(
-            "permission-denied",
-            `Caller role '${role}' not in allowed set: ${roles.join(", ")}.`
-        );
-    }
-    return role;
+    return access.requireProfileRole(snap.data(), roles);
 }
 
 /**
@@ -186,22 +180,11 @@ async function writeAuditLog({ actorId, actorRole, action, targetType, targetId,
  */
 async function requirePermission(userId, permission) {
     const snap = await db.collection("users").doc(userId).get();
-    const role = snap.exists ? (snap.data().role || "") : "";
-    if (role === "OWNER") return; // Super admin
-
-    if (role !== "CREATOR") {
-        throw new functions.https.HttpsError("permission-denied", "Requires elevated privileges.");
-    }
-
-    const staffSnap = await db.collection("staffPermissions").doc(userId).get();
-    const perms = staffSnap.exists ? (staffSnap.data().permissions || []) : [];
-
-    if (!perms.includes(permission)) {
-        throw new functions.https.HttpsError(
-            "permission-denied",
-            `Requires '${permission}' permission.`
-        );
-    }
+    const role = access.requireProfileRole(snap.data(), ["CREATOR", "OWNER"]);
+    if (role === "OWNER") return;
+    if (access.reserved.has(permission)) access.deny();
+    const staff = await db.collection("staffPermissions").doc(userId).get();
+    if (!access.delegated(staff.data()?.permissions).includes(permission)) access.deny();
 }
 
 module.exports = {

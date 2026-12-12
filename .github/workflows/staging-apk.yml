@@ -1,0 +1,45 @@
+name: Isolated staging APK
+
+# Build-only workflow for this working branch; never deploy or start the app.
+on:
+  push:
+    branches:
+      - arena/d7ec6b80-quiz-app
+
+permissions:
+  contents: read
+
+jobs:
+  staging-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android platform
+        run: sdkmanager 'platforms;android-35' 'platform-tools'
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Create synthetic demo-only Firebase client
+        shell: bash
+        run: |
+          mkdir -p app/src/staging
+          cat > app/src/staging/google-services.json <<'JSON'
+          {
+            "project_info": { "project_number": "123456789012", "project_id": "demo-quizx", "storage_bucket": "demo-quizx.appspot.com" },
+            "client": [{ "client_info": { "mobilesdk_app_id": "1:123456789012:android:0123456789abcdef012345", "android_client_info": { "package_name": "com.studypur.quizx" } }, "oauth_client": [], "api_key": [{ "current_key": "AIzaSyDemoOnlyNotARealApiKey00000000000" }] }],
+            "configuration_version": "1"
+          }
+          JSON
+      - name: Assemble staging APK
+        run: ./gradlew :app:assembleStaging --no-daemon
+      - name: Upload staging APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: quizx-staging-apk
+          path: app/build/outputs/apk/staging/*.apk
+          if-no-files-found: error
+          retention-days: 7

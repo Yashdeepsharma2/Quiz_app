@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.logs
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,7 +30,7 @@ fun SystemLogsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("System Logs") },
+                title = { Text(stringResource(R.string.ui_system_logs)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -44,7 +46,7 @@ fun SystemLogsScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                label = { Text("Filter logs by actor, action, or target") },
+                label = { Text(stringResource(R.string.ui_filter_logs_by_actor_action_or_target)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             )

@@ -2,7 +2,9 @@ package com.studypur.quizx.data.user
 
 import android.net.Uri
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.storage.FirebaseStorage
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import com.studypur.quizx.media.MediaApi
 import com.studypur.quizx.api.user.User
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,15 +33,7 @@ interface UserRepository {
      */
     suspend fun updateAvatarUrl(userId: String, avatarUrl: String)
 
-    /**
-     * Uploads a local image [Uri] to `avatars/{userId}.jpg` in Cloud
-     * Storage, then writes the resulting download URL onto the user
-     * doc. Returns the URL so the caller can update local UI without
-     * waiting on the snapshot listener.
-     *
-     * Storage rules (see storage.rules) restrict writes to the user's
-     * own slot and cap size at 5 MB.
-     */
+    /** Upload the signed-in account's photo, then persist its delivery URL. */
     suspend fun uploadAvatar(userId: String, imageUri: Uri): String
 
     companion object {
@@ -50,7 +44,7 @@ interface UserRepository {
 @Singleton
 class UserRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore,
-    private val storage: FirebaseStorage
+    @ApplicationContext private val context: Context
 ) : UserRepository {
     override suspend fun getUser(userId: String): User? {
         val doc = firestore.collection("users").document(userId).get().await()
@@ -67,7 +61,7 @@ class UserRepositoryImpl @Inject constructor(
     override suspend fun updateDisplayName(userId: String, displayName: String) {
         val safe = displayName.trim().take(UserRepository.MAX_DISPLAY_NAME_LEN)
         firestore.collection("users").document(userId)
-            .update("displayName", safe)
+            .update("displayName", safe, "searchName", safe.lowercase())
             .await()
     }
 
@@ -85,9 +79,7 @@ class UserRepositoryImpl @Inject constructor(
         return com.studypur.quizx.common.PerfTracer.time(
             name = com.studypur.quizx.common.PerfTracer.Names.AVATAR_UPLOAD
         ) {
-            val ref = storage.reference.child("avatars/$userId.jpg")
-            ref.putFile(imageUri).await()
-            val url = ref.downloadUrl.await().toString()
+            val url = MediaApi.upload(context, imageUri, "avatar", userId)
             // Stamp on the user doc as a single round-trip after the
             // upload completes, so the caller doesn't have to coordinate
             // two writes.

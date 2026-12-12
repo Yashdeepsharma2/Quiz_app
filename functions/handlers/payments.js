@@ -96,12 +96,12 @@ async function resolveDiscount({ userId, basePrice, couponCode, coinsToUse }) {
 }
 
 function razorpayKeys() {
-    const keyId = functions.config().razorpay && functions.config().razorpay.key_id;
-    const keySecret = functions.config().razorpay && functions.config().razorpay.key_secret;
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
     if (!keyId || !keySecret) {
         throw new functions.https.HttpsError(
             "failed-precondition",
-            "Razorpay keys not configured. Run: firebase functions:config:set razorpay.key_id=... razorpay.key_secret=..."
+            "Razorpay keys not configured. Configure Razorpay environment secrets."
         );
     }
     return { keyId, keySecret };
@@ -172,8 +172,7 @@ async function createRazorpayOrder(userId, data) {
             amount: Math.round(finalPrice * 100), // paise
             currency: "INR",
             receipt,
-            // notes are server-stamped, immutable from the client's view, so
-            // verifyPayment can trust them on capture confirmation.
+            // Mirror the order metadata for provider-side reconciliation.
             notes: {
                 userId,
                 itemId,
@@ -189,12 +188,13 @@ async function createRazorpayOrder(userId, data) {
         // Persist a PENDING payment record so razorpayWebhook can mark it
         // captured later even if the client never returns to the success
         // handler.
-        const paymentRecordId = crypto.randomUUID();
+        const paymentRecordId = order.id;
         await db.collection("payments").doc(paymentRecordId).set({
             paymentId: paymentRecordId,
             userId,
             itemId,
             amount: finalPrice,
+            creatorId: itemData.createdBy || "system",
             basePrice,
             couponId: discount.appliedCouponId,
             couponCode: discount.appliedCouponCode,
@@ -243,80 +243,63 @@ async function verifyPayment(userId, data) {
         throw new functions.https.HttpsError("permission-denied", "Payment verification failed.");
     }
 
-    const { kind, rawId: actualId, collection: collectionName } = parseItemId(itemId);
-    const isBatch = kind === "batch";
-
     try {
-        // Idempotency: refuse double-processing.
-        const existingPayment = await db.collection("payments")
-            .where("razorpayPaymentId", "==", paymentId).get();
-        if (!existingPayment.empty) {
+        const instance = new Razorpay({ key_id: keyId, key_secret: keySecret });
+        const capture = await instance.payments.fetch(paymentId);
+        if (capture.id !== paymentId || capture.order_id !== orderId) {
+            throw new functions.https.HttpsError("permission-denied", "Order or payment mismatch.");
+        }
+        return await finalizeCapture(capture, { userId, itemId });
+    } catch (error) {
+        if (error instanceof functions.https.HttpsError) throw error;
+        logger.error("Payment processing error:", error);
+        throw new functions.https.HttpsError("internal", "An error occurred while processing the payment.");
+    }
+}
+
+// Both callers supply provider-authenticated data. Price, discounts and ownership
+// come exclusively from the server-created order, never a mutable catalog price.
+async function finalizeCapture(capture, caller = null) {
+    const { id: paymentId, order_id: orderId, amount, currency, status } = capture;
+    if (!orderId || !paymentId || status !== "captured" || currency !== "INR" ||
+        !Number.isSafeInteger(amount) || amount <= 0) {
+        throw new functions.https.HttpsError("failed-precondition", "Invalid capture.");
+    }
+    return db.runTransaction(async batch => {
+        const orders = await batch.get(db.collection("payments").where("razorpayOrderId", "==", orderId));
+        if (orders.empty) throw new functions.https.HttpsError("not-found", "Order missing.");
+        // Older releases wrote a second SUCCESS document. Never double-credit
+        // ambiguous historical orders; flag them for manual reconciliation.
+        if (orders.size !== 1) throw new functions.https.HttpsError("failed-precondition", "Duplicate order records.");
+        const doc = orders.docs[0];
+        const order = doc.data();
+        const { userId, itemId } = order;
+        if (!userId || !itemId || (caller && (userId !== caller.userId || itemId !== caller.itemId)) ||
+            Math.round(order.amount * 100) !== amount ||
+            (order.razorpayPaymentId && order.razorpayPaymentId !== paymentId)) {
+            throw new functions.https.HttpsError("permission-denied", "Order details mismatch.");
+        }
+        if (order.status === "SUCCESS" && order.fulfilledAt) {
             return { success: true, message: "Payment already processed." };
         }
-
-        const itemDoc = await db.collection(collectionName).doc(actualId).get();
-        if (!itemDoc.exists) {
-            throw new functions.https.HttpsError("not-found", "Purchased item not found.");
+        if (!["PENDING", "FAILED", "SUCCESS"].includes(order.status)) {
+            throw new functions.https.HttpsError("failed-precondition", "Order closed.");
         }
-        const itemData = itemDoc.data();
-        const basePrice = (itemData.discountedPrice && itemData.discountedPrice > 0)
-            ? itemData.discountedPrice
-            : (itemData.price || 0);
-
-        // Re-fetch from Razorpay — never trust the client's `amount`.
-        const instance = new Razorpay({ key_id: keyId, key_secret: keySecret });
-        const paymentDetails = await instance.payments.fetch(paymentId);
-
-        if (paymentDetails.status !== "captured") {
-            throw new functions.https.HttpsError("failed-precondition", "Payment not captured in Razorpay.");
+        const paymentRecordId = doc.id;
+        if (order.status === "SUCCESS") {
+            const ledger = await batch.get(db.collection("earningsLedger").where("paymentId", "==", doc.id).limit(1));
+            if (!ledger.empty) return { success: true, message: "Payment already processed." };
         }
-        if (paymentDetails.order_id !== orderId) {
-            throw new functions.https.HttpsError("permission-denied", "Order id mismatch between client and Razorpay.");
-        }
-        const actualPaidAmount = paymentDetails.amount / 100; // paise → rupees
-
-        // Cross-check order ownership + itemId match via notes (server-stamped).
-        let orderNotes = {};
-        try {
-            const orderDetails = await instance.orders.fetch(orderId);
-            orderNotes = (orderDetails && orderDetails.notes) || {};
-            if (orderNotes.userId && orderNotes.userId !== userId) {
-                throw new functions.https.HttpsError("permission-denied", "Order does not belong to the calling user.");
-            }
-            if (orderNotes.itemId && orderNotes.itemId !== itemId) {
-                throw new functions.https.HttpsError("permission-denied", "Order itemId mismatch.");
-            }
-        } catch (orderErr) {
-            if (orderErr instanceof functions.https.HttpsError) throw orderErr;
-            logger.error("Order verification failed:", orderErr);
-            throw new functions.https.HttpsError("internal", "Could not verify order.");
-        }
-
-        const expectedFinal = Math.max(0,
-            basePrice
-            - (Number(orderNotes.couponDiscount) || 0)
-            - (Number(orderNotes.coinDiscount) || 0)
-        );
-        if (actualPaidAmount + 0.01 < expectedFinal) {
-            throw new functions.https.HttpsError(
-                "invalid-argument",
-                `Paid amount ${actualPaidAmount} is less than expected ${expectedFinal}.`
-            );
-        }
-
-        const creatorId = itemData.createdBy || "system";
-        const paymentRecordId = crypto.randomUUID();
-        const batch = db.batch();
-
-        batch.set(db.collection("payments").doc(paymentRecordId), {
-            paymentId: paymentRecordId,
-            userId,
-            itemId,
-            amount: actualPaidAmount,
-            status: "SUCCESS",
-            razorpayOrderId: orderId,
-            razorpayPaymentId: paymentId,
-            createdAt: admin.firestore.FieldValue.serverTimestamp()
+        const { kind, rawId: actualId, collection } = parseItemId(itemId);
+        const isBatch = kind === "batch";
+        const item = await batch.get(db.collection(collection).doc(actualId));
+        if (!item.exists) throw new functions.https.HttpsError("not-found", "Purchased item not found.");
+        const creatorId = order.creatorId || item.data().createdBy || "system";
+        const actualPaidAmount = amount / 100;
+        batch.update(doc.ref, {
+            status: "SUCCESS", razorpayPaymentId: paymentId,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            fulfilledAt: admin.firestore.FieldValue.serverTimestamp()
         });
 
         // Earnings ledger — split: 2% Razorpay fee + 18% GST on fee, then
@@ -326,7 +309,7 @@ async function verifyPayment(userId, data) {
         const netAmount = actualPaidAmount - (razorpayFee + gstOnFee);
         const creatorShare = netAmount * 0.80;
         const ownerShare = netAmount * 0.20;
-        const ledgerEntryId = crypto.randomUUID();
+        const ledgerEntryId = paymentRecordId;
 
         batch.set(db.collection("earningsLedger").doc(ledgerEntryId), {
             entryId: ledgerEntryId,
@@ -388,14 +371,14 @@ async function verifyPayment(userId, data) {
         }
 
         // Discount side-effects, only after Razorpay confirmed capture.
-        const couponId = orderNotes.couponId || "";
+        const couponId = order.couponId || "";
         if (couponId) {
             batch.update(
                 db.collection("coupons").doc(couponId),
                 { usedCount: admin.firestore.FieldValue.increment(1) }
             );
         }
-        const coinsUsed = Number(orderNotes.coinsUsed) || 0;
+        const coinsUsed = Number(order.coinsUsed) || 0;
         if (coinsUsed > 0) {
             batch.set(
                 db.collection("gamification").doc(userId),
@@ -407,13 +390,8 @@ async function verifyPayment(userId, data) {
             );
         }
 
-        await batch.commit();
         return { success: true };
-    } catch (error) {
-        if (error instanceof functions.https.HttpsError) throw error;
-        logger.error("Payment processing error:", error);
-        throw new functions.https.HttpsError("internal", "An error occurred while processing the payment.");
-    }
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -713,7 +691,7 @@ async function processRefund(callerId, data) {
 // Different shape from callables: takes (req, res) directly because
 // it's an `onRequest`, not `onCall`.
 async function handleRazorpayWebhook(req, res) {
-    const webhookSecret = functions.config().razorpay && functions.config().razorpay.webhook_secret;
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
     if (!webhookSecret) {
         // Without a real secret we'd HMAC-verify with a public default
         // and accept any forged webhook, marking unpaid orders SUCCESS.
@@ -740,25 +718,9 @@ async function handleRazorpayWebhook(req, res) {
 
     try {
         if (event === "payment.captured") {
-            const paymentObj = payload.payment.entity;
-            const razorpayOrderId = paymentObj.order_id;
-            const razorpayPaymentId = paymentObj.id;
-            const paymentsSnapshot = await db.collection("payments")
-                .where("razorpayOrderId", "==", razorpayOrderId)
-                .limit(1).get();
-            if (!paymentsSnapshot.empty) {
-                const doc = paymentsSnapshot.docs[0];
-                // Idempotent: skip if verifyPayment already finalised.
-                if (doc.data().status !== "SUCCESS") {
-                    await doc.ref.update({
-                        status: "SUCCESS",
-                        razorpayPaymentId,
-                        updatedAt: admin.firestore.FieldValue.serverTimestamp()
-                    });
-                }
-            } else {
-                logger.warn("Payment captured webhook received but order not found in DB.");
-            }
+            const capture = payload.payment.entity;
+            // Subscription invoices are handled by the subscription events below.
+            if (!capture.invoice_id) await finalizeCapture(capture);
         } else if (event === "payment.failed") {
             const paymentObj = payload.payment.entity;
             const razorpayOrderId = paymentObj.order_id;
@@ -768,10 +730,12 @@ async function handleRazorpayWebhook(req, res) {
                 .limit(1).get();
             if (!paymentsSnapshot.empty) {
                 const doc = paymentsSnapshot.docs[0];
-                await doc.ref.update({
-                    status: "FAILED",
-                    errorDetails: errorDescription,
-                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                await db.runTransaction(async tx => {
+                    const fresh = await tx.get(doc.ref);
+                    if (fresh.get("status") === "PENDING") tx.update(doc.ref, {
+                        status: "FAILED", errorDetails: errorDescription || "",
+                        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+                    });
                 });
             }
         } else if (event === "refund.processed") {
@@ -871,6 +835,7 @@ module.exports = {
     resolveDiscount,
     createRazorpayOrder,
     verifyPayment,
+    finalizeCapture,
     requestRefund,
     processRefund, handleRazorpayWebhook
 };

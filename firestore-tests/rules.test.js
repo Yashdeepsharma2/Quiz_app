@@ -22,6 +22,7 @@ const {
     setDoc,
     updateDoc,
     deleteDoc,
+    deleteField,
     getDoc,
     getDocs,
     query,
@@ -29,7 +30,8 @@ const {
     orderBy,
     serverTimestamp,
     arrayUnion,
-    arrayRemove
+    arrayRemove,
+    writeBatch
 } = require("firebase/firestore");
 
 const PROJECT_ID = "demo-quizx";
@@ -64,12 +66,68 @@ async function dbAs(uid, role = "STUDENT") {
     }
     // Seed the user doc so getUserRole() in rules resolves correctly.
     await env.withSecurityRulesDisabled(async (ctx) => {
-        await setDoc(doc(ctx.firestore(), `users/${uid}`), { userId: uid, role });
+        await setDoc(doc(ctx.firestore(), `users/${uid}`), { userId: uid, role, isBlocked: false });
     });
     return env.authenticatedContext(uid).firestore();
 }
 
 describe("users collection", () => {
+    it("requires auth, denies listing and cross-profile reads even for privileged roles", async () => {
+        await dbAs("creator", "CREATOR");
+        await assertFails(getDoc(doc(await dbAs(null), "users/creator")));
+        for (const role of ["STUDENT", "OWNER"]) {
+            const db = await dbAs("alice", role);
+            await assertFails(getDoc(doc(db, "users/creator")));
+            await assertFails(getDocs(collection(db, "users")));
+        }
+    });
+
+    it("no client bootstrap, privileged field mutations, deletes or field removal", async () => {
+        const fresh = env.authenticatedContext("fresh").firestore();
+        await assertFails(setDoc(doc(fresh, "users/fresh"), { role: "STUDENT", isBlocked: false }));
+        await assertFails(setDoc(doc(fresh, "users/fresh"), { displayName: "new" }));
+        const db = await dbAs("alice");
+        const ref = doc(db, "users/alice");
+        for (const field of ["role", "isBlocked", "accountStatus", "admin", "claims", "email", "emailVerified",
+            "verified", "activeSessions", "permissions", "userId", "phone", "createdAt"]) {
+            await assertFails(updateDoc(ref, { [field]: "changed", displayName: "test" }));
+        }
+        await assertFails(setDoc(ref, { displayName: "only" }));
+        await assertFails(deleteDoc(ref));
+        await assertSucceeds(updateDoc(ref, { displayName: "test" }));
+    });
+
+    it("validates changed profile names without blocking unrelated updates to legacy profiles", async () => {
+        const db = await dbAs("alice");
+        const ref = doc(db, "users/alice");
+        await assertSucceeds(updateDoc(ref, { displayName: "नाम Alice", searchName: "नाम alice" }));
+        for (const value of ["", "   ", "x".repeat(33), 123, null]) {
+            await assertFails(updateDoc(ref, { displayName: value }));
+        }
+        for (const value of ["", "   ", "x".repeat(129), 123, null]) {
+            await assertFails(updateDoc(ref, { searchName: value }));
+        }
+        await env.withSecurityRulesDisabled(async ctx => {
+            await updateDoc(doc(ctx.firestore(), "users/alice"), { displayName: "legacy name " + "x".repeat(40) });
+        });
+        await assertSucceeds(updateDoc(ref, { fcmTokens: arrayUnion("synthetic-token") }));
+        await assertSucceeds(updateDoc(ref, { displayName: "Alice", searchName: "alice" }));
+        await assertFails(updateDoc(ref, { displayName: deleteField() }));
+    });
+
+    it("blocked, missing or invalid status cannot read protected data or reactivate", async () => {
+        const db = env.authenticatedContext("locked").firestore();
+        for (const fields of [{}, { isBlocked: true }, { isBlocked: "false" },
+            { isBlocked: false, accountStatus: "BLOCKED" }, { isBlocked: false, accountStatus: "OTHER" }]) {
+            await env.withSecurityRulesDisabled(async ctx => {
+                await setDoc(doc(ctx.firestore(), "users/locked"), { role: "OWNER", ...fields });
+            });
+            await assertFails(getDoc(doc(db, "users/locked")));
+            await assertFails(getDoc(doc(db, "tests/item")));
+            await assertFails(updateDoc(doc(db, "users/locked"), { isBlocked: false, accountStatus: "ACTIVE" }));
+        }
+    });
+
     it("user can read own doc", async () => {
         const db = await dbAs("alice", "STUDENT");
         await assertSucceeds(getDoc(doc(db, "users/alice")));
@@ -86,6 +144,28 @@ describe("users collection", () => {
     it("user cannot self-promote to OWNER", async () => {
         const db = await dbAs("alice", "STUDENT");
         await assertFails(updateDoc(doc(db, "users/alice"), { role: "OWNER" }));
+    });
+});
+
+describe("question parent integrity", () => {
+    it("allows author edits and copies with new IDs but not reparenting existing public questions", async () => {
+        const author = await dbAs("author", "CREATOR");
+        const other = await dbAs("other", "CREATOR");
+        await env.withSecurityRulesDisabled(async ctx => {
+            const db = ctx.firestore();
+            await setDoc(doc(db, "tests/t1"), { createdBy: "author" });
+            await setDoc(doc(db, "tests/t2"), { createdBy: "author" });
+            await setDoc(doc(db, "tests/other"), { createdBy: "other" });
+            await setDoc(doc(db, "questions/q1"), { testId: "t1", questionId: "q1", section: "a" });
+        });
+        const ref = doc(author, "questions/q1");
+        await assertSucceeds(updateDoc(ref, { section: "b" }));
+        await assertFails(updateDoc(ref, { testId: "t2" }));
+        await assertFails(updateDoc(ref, { testId: "other" }));
+        await assertFails(updateDoc(ref, { testId: deleteField() }));
+        await assertFails(updateDoc(doc(other, "questions/q1"), { section: "c" }));
+        await assertSucceeds(setDoc(doc(author, "questions/copy"), { testId: "t2", questionId: "copy", section: "b" }));
+        await assertFails(setDoc(ref, { testId: "t2", questionId: "q1" }));
     });
 });
 
@@ -139,14 +219,33 @@ describe("results collection", () => {
         await assertFails(updateDoc(doc(db, "results/r1"), { score: 100 }));
     });
 
-    it("any authenticated user can read results (leaderboards)", async () => {
+    it("private results are owner-only, leaderboard projections are readable", async () => {
         const db = await dbAs("alice", "STUDENT");
         await env.withSecurityRulesDisabled(async (ctx) => {
             await setDoc(doc(ctx.firestore(), "results/r1"), {
                 resultId: "r1", userId: "bob", testId: "t1", score: 80
             });
         });
-        await assertSucceeds(getDoc(doc(db, "results/r1")));
+        await assertFails(getDoc(doc(db, "results/r1")));
+        await assertSucceeds(getDoc(doc(await dbAs("bob", "STUDENT"), "results/r1")));
+        await assertSucceeds(getDoc(doc(db, "leaderboard/r1")));
+        await assertFails(setDoc(doc(db, "leaderboard/r1"), { score: 42 }));
+    });
+});
+
+describe("creator follows", () => {
+    it("requires the current client's deterministic follow id and blocks duplicates under arbitrary IDs", async () => {
+        const alice = await dbAs("alice");
+        const payload = () => ({ followId: "alice_creator", userId: "alice", creatorId: "creator", createdAt: serverTimestamp() });
+        await assertSucceeds(setDoc(doc(alice, "creatorFollows/alice_creator"), payload()));
+        await assertFails(setDoc(doc(alice, "creatorFollows/another-id"), payload()));
+        await assertFails(setDoc(doc(alice, "creatorFollows/alice_"), { userId: "alice", creatorId: "", createdAt: serverTimestamp() }));
+        await assertFails(setDoc(doc(alice, "creatorFollows/alice_alice"), { userId: "alice", creatorId: "alice", createdAt: serverTimestamp() }));
+        // Legacy documents remain removable by their owner even if their ID differs.
+        await env.withSecurityRulesDisabled(async ctx => {
+            await setDoc(doc(ctx.firestore(), "creatorFollows/legacy-id"), { userId: "alice", creatorId: "creator" });
+        });
+        await assertSucceeds(deleteDoc(doc(alice, "creatorFollows/legacy-id")));
     });
 });
 
@@ -179,7 +278,7 @@ describe("report management collections", () => {
         await assertFails(updateDoc(reportRef, { status: "RESOLVED" }));
 
         const creatorDb = env.authenticatedContext("creator").firestore();
-        await assertSucceeds(getDoc(reportRef));
+        await assertSucceeds(getDoc(doc(creatorDb, "reportedQuestions", reportRef.id)));
         const queue = await assertSucceeds(getDocs(query(
             collection(creatorDb, "reportedQuestions"),
             where("status", "in", ["PENDING", "RE_EVALUATING"]),
@@ -189,7 +288,7 @@ describe("report management collections", () => {
         assert.equal(queue.size, 1);
 
         const otherDb = await dbAs("other", "STUDENT");
-        await assertFails(getDoc(reportRef));
+        await assertFails(getDoc(doc(otherDb, "reportedQuestions", reportRef.id)));
         await assertFails(getDocs(query(collection(otherDb, "reportedQuestions"), where("status", "==", "PENDING"))));
     });
 
@@ -522,6 +621,24 @@ describe("bookmarks collection", () => {
     });
 });
 
+describe("personal study data isolation", () => {
+    it("denies other users read, update and delete of notes and bookmarks", async () => {
+        const alice = await dbAs("alice");
+        const bob = await dbAs("bob");
+        await setDoc(doc(alice, "notes/a"), { userId: "alice", body: "synthetic", createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+        await setDoc(doc(alice, "bookmarks/alice_q"), { userId: "alice", bookmarkType: "QUESTION", questionId: "q", createdAt: serverTimestamp(), inRevisionSet: false });
+        for (const name of ["notes/a", "bookmarks/alice_q"]) {
+            const ref = doc(bob, name);
+            await assertFails(getDoc(ref));
+            await assertFails(deleteDoc(ref));
+            await assertFails(updateDoc(ref, name.startsWith("notes/") ? { body: "changed", updatedAt: serverTimestamp() } : { inRevisionSet: true }));
+        }
+        await assertSucceeds(getDocs(query(collection(alice, "notes"), where("userId", "==", "alice"))));
+        await assertFails(getDocs(query(collection(bob, "notes"), where("userId", "==", "alice"))));
+        await assertFails(getDocs(query(collection(bob, "bookmarks"), where("userId", "==", "alice"))));
+    });
+});
+
 describe("notes collection", () => {
     const { serverTimestamp } = require("firebase/firestore");
 
@@ -629,7 +746,7 @@ describe("liveSessions collection", () => {
         await assertSucceeds(getDoc(doc(db, "liveSessions/s1/participants/alice")));
     });
 
-    it("non-host non-self student cannot read another participant's row", async () => {
+    it("non-member cannot read another participant's row", async () => {
         const db = await dbAs("alice", "STUDENT");
         await seedSession("creator1");
         await env.withSecurityRulesDisabled(async (ctx) => {
@@ -638,6 +755,37 @@ describe("liveSessions collection", () => {
             });
         });
         await assertFails(getDoc(doc(db, "liveSessions/s1/participants/bob")));
+    });
+
+    it("active participants can query the leaderboard, but outsiders and departed participants cannot", async () => {
+        const alice = await dbAs("alice", "STUDENT");
+        const outsider = await dbAs("outsider", "STUDENT");
+        await seedSession("creator1");
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            const adminDb = ctx.firestore();
+            await setDoc(doc(adminDb, "liveSessions/s1/participants/alice"), { userId: "alice", score: 4, left: false });
+            await setDoc(doc(adminDb, "liveSessions/s1/participants/bob"), { userId: "bob", score: 5, left: false });
+        });
+        const leaderboard = (db) => query(collection(db, "liveSessions/s1/participants"), orderBy("score", "desc"));
+        await assertSucceeds(getDocs(leaderboard(alice)));
+        await assertFails(getDocs(leaderboard(outsider)));
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await updateDoc(doc(ctx.firestore(), "liveSessions/s1/participants/alice"), { left: true });
+        });
+        await assertFails(getDocs(leaderboard(alice)));
+        await assertFails(getDoc(doc(alice, "liveSessions/s1/participants/bob")));
+        await assertSucceeds(getDoc(doc(alice, "liveSessions/s1/participants/alice")));
+    });
+
+    it("orphan participant rows are not accessible after the session is removed", async () => {
+        const alice = await dbAs("alice", "STUDENT");
+        const host = await dbAs("creator1", "CREATOR");
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), "liveSessions/s1/participants/alice"), { userId: "alice", score: 0, left: false });
+        });
+        await assertFails(getDoc(doc(alice, "liveSessions/s1/participants/alice")));
+        await assertFails(getDocs(collection(alice, "liveSessions/s1/participants")));
+        await assertFails(getDocs(collection(host, "liveSessions/s1/participants")));
     });
 
     it("host can read any participant row (leaderboard)", async () => {
@@ -649,6 +797,7 @@ describe("liveSessions collection", () => {
             });
         });
         await assertSucceeds(getDoc(doc(db, "liveSessions/s1/participants/bob")));
+        await assertSucceeds(getDocs(query(collection(db, "liveSessions/s1/participants"), orderBy("score", "desc"))));
     });
 
     it("client cannot write to a participant row directly", async () => {
@@ -828,12 +977,44 @@ describe("testAttempts collection", () => {
     });
 });
 
+describe('role authority and private records', () => {
+    it('denies direct application, staff and audit access even for applicants and Owners', async () => {
+        for (const path of ['creatorRequests/r', 'staffPermissions/alice', 'systemLogs/l']) {
+            await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), path),
+                { userId: 'alice', status: 'PENDING', privateNotes: 'fixture' }));
+            for (const db of [await dbAs(null), await dbAs('alice'), await dbAs('other', 'CREATOR'), await dbAs('admin', 'OWNER')]) {
+                await assertFails(getDoc(doc(db, path)));
+                await assertFails(getDocs(collection(db, path.split('/')[0])));
+                await assertFails(setDoc(doc(db, path + 'new'), { userId: 'alice' }));
+                await assertFails(updateDoc(doc(db, path), { status: 'APPROVED' }));
+                await assertFails(deleteDoc(doc(db, path)));
+            }
+        }
+    });
+    it('ignores claims after demotion and denies blocked Owners and client projections', async () => {
+        const db = env.authenticatedContext('u', { role: 'OWNER', admin: true }).firestore();
+        const profile = doc(db, 'users/u');
+        await dbAs('u', 'OWNER');
+        for (const key of ['role','isBlocked','accountStatus','claims','creatorRequestStatus','creatorRequestId','isCreatorApproved','deleted']) {
+            await assertFails(updateDoc(profile, { [key]: 'forged' }));
+        }
+        const batch = doc(db, 'batches/b');
+        await assertSucceeds(setDoc(batch, { createdBy: 'u' }));
+        await dbAs('u');
+        await assertFails(updateDoc(batch, { name: 'no' }));
+        await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'users/u'), { role: 'OWNER', isBlocked: true }));
+        await assertFails(getDoc(profile));
+        await assertFails(getDoc(batch));
+        await assertFails(updateDoc(batch, { name: 'no' }));
+    });
+});
+
 describe("creatorRequests collection", () => {
     const { serverTimestamp } = require("firebase/firestore");
 
-    it("user can submit own pending creator request with serverTimestamp", async () => {
+    it("even a valid application requires a callable", async () => {
         const db = await dbAs("alice", "STUDENT");
-        await assertSucceeds(setDoc(doc(db, "creatorRequests/cr1"), {
+        await assertFails(setDoc(doc(db, "creatorRequests/cr1"), {
             requestId: "cr1", userId: "alice", status: "PENDING",
             createdAt: serverTimestamp()
         }));
@@ -865,13 +1046,113 @@ describe("creatorRequests collection", () => {
         await assertFails(updateDoc(doc(db, "creatorRequests/cr1"), { status: "APPROVED" }));
     });
 
-    it("owner can approve creator requests", async () => {
+    it("owner cannot bypass transactional review", async () => {
         const db = await dbAs("admin", "OWNER");
         await env.withSecurityRulesDisabled(async (ctx) => {
             await setDoc(doc(ctx.firestore(), "creatorRequests/cr1"), {
                 requestId: "cr1", userId: "alice", status: "PENDING", createdAt: new Date(0)
             });
         });
-        await assertSucceeds(updateDoc(doc(db, "creatorRequests/cr1"), { status: "APPROVED" }));
+        await assertFails(updateDoc(doc(db, "creatorRequests/cr1"), { status: "APPROVED" }));
+    });
+});
+
+describe("YouTube live access", () => {
+    it("keeps stream IDs outside the catalog and checks enrollment unless preview is enabled", async () => {
+        const teacher = await dbAs("teacher", "CREATOR");
+        const student = await dbAs("student");
+        const other = await dbAs("other");
+        await env.withSecurityRulesDisabled(async ctx => {
+            const db = ctx.firestore();
+            await setDoc(doc(db, "chapters/c"), { subjectId: "s" });
+            await setDoc(doc(db, "subjects/s"), { batchId: "b" });
+            await setDoc(doc(db, "enrollments/student_b"), { userId: "student", batchId: "b" });
+        });
+        const batch = writeBatch(teacher);
+        const content = doc(teacher, "contents/class");
+        batch.set(content, { createdBy: "teacher", chapterId: "c", type: "LIVE",
+            videoUrl: "youtube:live", isFreePreview: false });
+        batch.set(doc(teacher, "youtubeStreams/class"), { videoId: "abc123_XY-z" });
+        await assertSucceeds(batch.commit());
+        await assertSucceeds(getDoc(doc(student, "youtubeStreams/class")));
+        await assertFails(getDoc(doc(other, "youtubeStreams/class")));
+        await assertFails(getDocs(collection(student, "youtubeStreams")));
+        await assertFails(updateDoc(doc(student, "youtubeStreams/class"), { videoId: "abc123_XY-z" }));
+        await assertSucceeds(updateDoc(content, { isFreePreview: true }));
+        await assertSucceeds(getDoc(doc(other, "youtubeStreams/class")));
+        await assertFails(deleteDoc(content));
+        const removal = writeBatch(teacher);
+        removal.delete(content);
+        removal.delete(doc(teacher, "youtubeStreams/class"));
+        await assertSucceeds(removal.commit());
+    });
+});
+
+describe('Cloudinary private media references', () => {
+    it('only the test creator can query solution references in the editor', async () => {
+        const author = await dbAs('author', 'CREATOR');
+        const other = await dbAs('other', 'CREATOR');
+        await setDoc(doc(author, 'tests/mediaTest'), { createdBy: 'author' });
+        await setDoc(doc(author, 'questionsPrivate/mediaQ'), {
+            testId: 'mediaTest', explanationImage: 'private-reference'
+        });
+        const solutions = db => query(collection(db, 'questionsPrivate'), where('testId', '==', 'mediaTest'));
+        await assertSucceeds(getDocs(solutions(author)));
+        await assertFails(getDocs(solutions(other)));
+        await assertFails(getDocs(solutions(await dbAs('student'))));
+    });
+
+    it('only active room members can list the attachment feed', async () => {
+        const member = await dbAs('member');
+        const outsider = await dbAs('outsider');
+        const feed = db => collection(db, 'teamQuizRooms/r1/activity');
+        const membership = 'teamQuizRooms/r1/members/member';
+        await env.withSecurityRulesDisabled(async ctx => {
+            const db = ctx.firestore();
+            await setDoc(doc(db, membership), { left: false });
+            await setDoc(doc(feed(db), 'photo'), { attachment: 'private-id', createdAt: 1 });
+        });
+        // A dangling membership must not authorize access to orphaned activity.
+        await assertFails(getDocs(feed(member)));
+        await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'teamQuizRooms/r1'), { ownerId: 'member' }));
+        await assertSucceeds(getDocs(query(feed(member), orderBy('createdAt', 'desc'))));
+        await assertFails(getDocs(feed(outsider)));
+        await assertFails(setDoc(doc(feed(member), 'forged'), { attachment: 'fake' }));
+        await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), membership), { left: true }));
+        await assertFails(getDocs(feed(member)));
+        await env.withSecurityRulesDisabled(async ctx => {
+            const db = ctx.firestore();
+            await updateDoc(doc(db, membership), { left: false });
+            await deleteDoc(doc(db, 'teamQuizRooms/r1'));
+        });
+        await assertFails(getDocs(feed(member)));
+    });
+});
+
+describe('Google Drive PDF links', () => {
+    it('permits a single enrolled read but not link listing or changing the destination host', async () => {
+        const teacher = await dbAs('teacher', 'CREATOR');
+        const student = await dbAs('student');
+        const other = await dbAs('other');
+        await env.withSecurityRulesDisabled(async ctx => {
+            const db = ctx.firestore();
+            await setDoc(doc(db, 'chapters/c'), { subjectId: 's' });
+            await setDoc(doc(db, 'subjects/s'), { batchId: 'b' });
+            await setDoc(doc(db, 'enrollments/student_b'), { userId: 'student', batchId: 'b' });
+        });
+        const content = doc(teacher, 'contents/notes');
+        const link = doc(teacher, 'drivePdfs/notes');
+        const batch = writeBatch(teacher);
+        batch.set(content, { type: 'PDF', fileUrl: 'drive:pdf', isFreePreview: false, createdBy: 'teacher', chapterId: 'c' });
+        batch.set(link, { url: 'https://drive.usercontent.google.com/download?export=download&id=abcdef123456&resourcekey=0-test' });
+        await assertSucceeds(batch.commit());
+        await assertSucceeds(getDoc(doc(student, 'drivePdfs/notes')));
+        await assertFails(getDoc(doc(other, 'drivePdfs/notes')));
+        await assertFails(getDocs(collection(student, 'drivePdfs')));
+        await assertFails(updateDoc(link, { url: 'https://example.org/notes.pdf' }));
+        await assertSucceeds(updateDoc(content, { isFreePreview: true }));
+        await assertSucceeds(getDoc(doc(other, 'drivePdfs/notes')));
+        await assertFails(deleteDoc(content));
+        await assertSucceeds(writeBatch(teacher).delete(link).delete(content).commit());
     });
 });

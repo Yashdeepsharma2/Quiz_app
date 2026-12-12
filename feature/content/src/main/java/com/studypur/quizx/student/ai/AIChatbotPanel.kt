@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.ai
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,7 +48,7 @@ fun AIChatbotPanel(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("AI Doubt Solver", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+            Text(stringResource(R.string.ui_ai_doubt_solver), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
             IconButton(onClick = onClose) {
                 Icon(Icons.Filled.Close, contentDescription = "Close AI", tint = MaterialTheme.colorScheme.onPrimary)
             }
@@ -89,7 +91,7 @@ fun AIChatbotPanel(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.CenterStart
                     ) {
-                        Text("AI is thinking...", style = MaterialTheme.typography.labelSmall, color = Color.Gray, modifier = Modifier.padding(8.dp))
+                        Text(stringResource(R.string.ui_ai_is_thinking), style = MaterialTheme.typography.labelSmall, color = Color.Gray, modifier = Modifier.padding(8.dp))
                     }
                 }
             }
@@ -107,7 +109,7 @@ fun AIChatbotPanel(
                 value = inputText,
                 onValueChange = { inputText = it },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Ask your doubt...") },
+                placeholder = { Text(stringResource(R.string.ui_ask_your_doubt)) },
                 maxLines = 3,
                 enabled = !isTyping
             )

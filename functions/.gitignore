@@ -1,0 +1,8 @@
+node_modules/
+*.log
+.env*
+.secret*
+!.env.example
+!.env.local.example
+!.secret.local.example
+.runtimeconfig.json

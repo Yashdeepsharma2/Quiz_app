@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.battle
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,7 +75,7 @@ fun BattleResultScreen(
     val battle = state.battle
     if (state.isLoading || battle == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Loading result...")
+            Text(stringResource(R.string.ui_loading_result))
         }
         return
     }
@@ -130,7 +132,7 @@ fun BattleResultScreen(
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         BattlePlayerAvatar(avatarUrl = you?.avatarUrl.orEmpty(), size = 32.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("You")
+                        Text(stringResource(R.string.ui_you))
                     }
                     Text("${you?.score?.toInt() ?: 0}")
                 }
@@ -153,11 +155,11 @@ fun BattleResultScreen(
         Spacer(Modifier.height(32.dp))
 
         Button(onClick = onPlayAgain, modifier = Modifier.fillMaxWidth()) {
-            Text("Play again")
+            Text(stringResource(R.string.ui_play_again))
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-            Text("Done")
+            Text(stringResource(R.string.quiz_done))
         }
     }
 }

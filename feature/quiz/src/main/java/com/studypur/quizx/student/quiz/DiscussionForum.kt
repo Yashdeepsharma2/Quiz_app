@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.quiz
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,16 +46,16 @@ fun DiscussionForum(
     if (showReportDialog && commentToReport != null) {
         AlertDialog(
             onDismissRequest = { showReportDialog = false },
-            title = { Text("Report Comment") },
+            title = { Text(stringResource(R.string.ui_report_comment)) },
             text = {
                 Column {
-                    Text("Please provide a reason for reporting this comment:")
+                    Text(stringResource(R.string.ui_please_provide_a_reason_for_reporting_this_comment))
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = reportReason,
                         onValueChange = { reportReason = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Reason (e.g. spam, inappropriate)") }
+                        placeholder = { Text(stringResource(R.string.ui_reason_e_g_spam_inappropriate)) }
                     )
                 }
             },
@@ -72,12 +74,12 @@ fun DiscussionForum(
                     },
                     enabled = reportReason.isNotBlank()
                 ) {
-                    Text("Report")
+                    Text(stringResource(R.string.ui_report))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showReportDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.quiz_cancel))
                 }
             }
         )
@@ -97,7 +99,7 @@ fun DiscussionForum(
             }
         } else if (state.comments.isEmpty()) {
             Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("No comments yet. Start the discussion!")
+                Text(stringResource(R.string.ui_no_comments_yet_start_the_discussion))
             }
         } else {
             LazyColumn(
@@ -161,7 +163,7 @@ fun DiscussionForum(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 TextButton(onClick = { replyToComment = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.quiz_cancel))
                 }
             }
         }
@@ -174,7 +176,7 @@ fun DiscussionForum(
                 value = inputText,
                 onValueChange = { inputText = it },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Write a comment...") }
+                placeholder = { Text(stringResource(R.string.ui_write_a_comment)) }
             )
             Spacer(modifier = Modifier.width(8.dp))
             Button(
@@ -193,7 +195,7 @@ fun DiscussionForum(
                 },
                 enabled = inputText.isNotBlank()
             ) {
-                Text("Post")
+                Text(stringResource(R.string.ui_post))
             }
         }
     }
@@ -228,7 +230,7 @@ fun CommentItem(
                     ) {
                         if (comment.userId == currentUserId) {
                             DropdownMenuItem(
-                                text = { Text("Delete") },
+                                text = { Text(stringResource(R.string.action_delete)) },
                                 onClick = {
                                     expanded = false
                                     onDelete()
@@ -237,7 +239,7 @@ fun CommentItem(
                             )
                         } else {
                             DropdownMenuItem(
-                                text = { Text("Report") },
+                                text = { Text(stringResource(R.string.ui_report)) },
                                 onClick = {
                                     expanded = false
                                     onReport()
@@ -268,7 +270,7 @@ fun CommentItem(
                 IconButton(onClick = onReply, modifier = Modifier.size(24.dp)) {
                     Icon(Icons.Filled.Reply, contentDescription = "Reply", tint = Color.Gray)
                 }
-                Text("Reply", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text(stringResource(R.string.ui_reply), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
             }
         }
     }

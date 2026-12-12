@@ -181,12 +181,11 @@ class DashboardViewModel @Inject constructor(
                 // NEVER take down the dashboard load on a transient
                 // BroadcastIntent failure.
                 runCatching {
-                    com.studypur.quizx.widget.WidgetStateCache.write(
+                    if (GetSession.getUserId(appContext) == userId) com.studypur.quizx.widget.WidgetStateCache.write(
                         appContext,
                         streak = results.gamification.currentStreak,
                         coins = results.gamification.totalCoins
                     )
-                    com.studypur.quizx.widget.StreakWidgetProvider.requestUpdate(appContext)
                 }
             } catch (e: Exception) {
                 Logger.e("DashboardVM", "load failed", e)

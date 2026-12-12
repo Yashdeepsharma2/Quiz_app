@@ -1,5 +1,8 @@
 package com.studypur.quizx.live
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +49,7 @@ fun LiveHostScreen(
 
     if (session == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Loading session...")
+            Text(stringResource(R.string.ui_loading_session))
         }
         return
     }
@@ -99,7 +102,7 @@ fun LiveHostScreen(
                 onClick = { showEndDialog = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("End session")
+                Text(stringResource(R.string.ui_end_session))
             }
         }
 
@@ -116,16 +119,16 @@ fun LiveHostScreen(
     if (showEndDialog) {
         AlertDialog(
             onDismissRequest = { showEndDialog = false },
-            title = { Text("End session?") },
-            text = { Text("Players will see the final leaderboard. This cannot be resumed.") },
+            title = { Text(stringResource(R.string.ui_end_session_confirm)) },
+            text = { Text(stringResource(R.string.ui_players_will_see_the_final_leaderboard_this_cannot)) },
             confirmButton = {
                 TextButton(onClick = {
                     showEndDialog = false
                     viewModel.end()
-                }) { Text("End") }
+                }) { Text(stringResource(R.string.ui_end)) }
             },
             dismissButton = {
-                TextButton(onClick = { showEndDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showEndDialog = false }) { Text(stringResource(R.string.quiz_cancel)) }
             }
         )
     }
@@ -150,7 +153,7 @@ private fun HostLobby(state: LiveHostViewModel.UiState, onStart: () -> Unit) {
             enabled = !state.isWorking && (state.session?.participantCount ?: 0) > 0,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Start session")
+            Text(stringResource(R.string.ui_start_session))
         }
     }
 }
@@ -158,7 +161,7 @@ private fun HostLobby(state: LiveHostViewModel.UiState, onStart: () -> Unit) {
 @Composable
 private fun HostStarting(state: LiveHostViewModel.UiState) {
     Column {
-        Text("Live quiz starting...", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.ui_live_quiz_starting), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Text(
             text = "Question 1 unlocks in ${LiveStateEngine.formatTimeLeft(state.secondsRemaining)}.",
@@ -193,6 +196,7 @@ private fun HostQuestion(state: LiveHostViewModel.UiState, onAdvance: () -> Unit
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
+                if (!q?.imageUrl.isNullOrBlank()) coil.compose.AsyncImage(q?.imageUrl, null, Modifier.height(140.dp))
                 Text(
                     text = q?.questionText.orEmpty(),
                     style = MaterialTheme.typography.bodyLarge
@@ -200,7 +204,7 @@ private fun HostQuestion(state: LiveHostViewModel.UiState, onAdvance: () -> Unit
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("Players answering... live scores below.", style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.ui_players_answering_live_scores_below), style = MaterialTheme.typography.labelMedium)
         Spacer(Modifier.height(8.dp))
         Leaderboard(state.leaderboard)
 
@@ -255,7 +259,7 @@ private fun HostReveal(state: LiveHostViewModel.UiState, onAdvance: () -> Unit) 
 private fun HostEnded(state: LiveHostViewModel.UiState, onClose: () -> Unit) {
     val s = state.session ?: return
     Column {
-        Text("Session ended", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.ui_session_ended), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
 
         // Aggregated post-session view: average accuracy across questions
@@ -267,11 +271,11 @@ private fun HostEnded(state: LiveHostViewModel.UiState, onClose: () -> Unit) {
             Spacer(Modifier.height(12.dp))
         }
 
-        Text("Final leaderboard:", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.ui_final_leaderboard), style = MaterialTheme.typography.bodyMedium)
         Leaderboard(state.leaderboard)
         Spacer(Modifier.height(16.dp))
         Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-            Text("Done")
+            Text(stringResource(R.string.quiz_done))
         }
     }
 }
@@ -354,6 +358,7 @@ private fun Leaderboard(rows: List<LiveParticipant>) {
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                if (row.avatarUrl.isNotBlank()) coil.compose.AsyncImage(row.avatarUrl, null, Modifier.size(28.dp))
                 Text("#${ranked.rank} ${row.displayName.ifBlank { row.userId.take(6) }}")
                 Text("${row.score.toInt()}")
             }

@@ -1,0 +1,15 @@
+<resources>
+    <string name="auth_failed_safe">लॉगिन नहीं हुआ। अपनी जानकारी जाँचें या कोई दूसरा तरीका चुनें।</string>
+    <string name="auth_offline_safe">इंटरनेट कनेक्शन जाँचकर फिर कोशिश करें।</string>
+    <string name="auth_throttled">बहुत बार कोशिश की गई है। थोड़ी देर बाद फिर कोशिश करें।</string>
+    <string name="auth_cancelled">लॉगिन रद्द किया गया।</string>
+    <string name="auth_blocked">यह खाता ब्लॉक है। अगर यह गलती लगती है तो Quiz-X सहायता टीम से संपर्क करें।</string>
+    <string name="auth_unknown">खाते की पुष्टि नहीं हो सकी। इंटरनेट जाँचकर फिर कोशिश करें। समस्या बनी रहे तो Quiz-X सहायता टीम से संपर्क करें।</string>
+    <string name="auth_expired">आपका सत्र समाप्त हो गया है। लॉगआउट करके फिर लॉगिन करें।</string>
+    <string name="auth_other_provider">पहले वाला लॉगिन तरीका चुनें। कोई खाता नहीं जोड़ा गया है।</string>
+    <string name="auth_mail_safe">अगर इस पते पर लिंक भेजा जा सकता है, तो अपना इनबॉक्स जाँचें।</string>
+    <string name="auth_linked">ईमेल सत्यापित हुआ। खाते की फिर से जाँच होगी।</string>
+    <string name="auth_link_failed">नया लिंक मँगाएँ और उसी डिवाइस पर खोलें।</string>
+    <string name="auth_bad_phone">देश का कोड और फ़ोन नंबर जाँचें।</string>
+    <string name="auth_first_login">पहली बार आए हैं? Google, फ़ोन या मैजिक लिंक से खाता बनाएँ।</string>
+</resources>

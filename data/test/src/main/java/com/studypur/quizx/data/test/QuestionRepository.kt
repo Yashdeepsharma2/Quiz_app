@@ -8,18 +8,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.tasks.await
 
-/**
- * Public + private question reads + creator-side writes.
- *
- * Reads of `questionsPrivate` are denied by Firestore rules — those exist
- * only for the server-side `submitTestAttempt` Cloud Function. The methods
- * named `*Private*` here are for **creator writes only** (creators upload
- * answer keys when they author questions). Students never call them; their
- * grading flows through the Cloud Function which uses the admin SDK.
- *
- * Inline batching is the responsibility of the caller for legacy bulk-upload
- * paths (see [batchUpsert] for a single-batch helper for small writes).
- */
+/** Creators edit their own paired documents; students only read public questions. */
 interface QuestionRepository {
     suspend fun getQuestionsForTest(testId: String): List<Question>
     suspend fun getQuestionsByIds(questionIds: List<String>): List<Question>
@@ -29,7 +18,12 @@ interface QuestionRepository {
     suspend fun addQuestion(public: Question, private: QuestionPrivate)
 
     /** Atomically deletes the (public, private) pair for a given questionId. */
-    suspend fun deleteQuestion(questionId: String); suspend fun bulkAddParsed(testId: String, parsed: List<com.studypur.quizx.creator.questions.ParsedQuestion>)
+    suspend fun deleteQuestion(questionId: String)
+    suspend fun bulkDelete(ids: Collection<String>)
+    suspend fun bulkUpdateSection(ids: Collection<String>, section: String)
+    suspend fun bulkUpdateOrder(rows: List<Question>)
+    suspend fun updateQuestion(public: Question, private: QuestionPrivate?)
+    suspend fun bulkAddParsed(testId: String, parsed: List<com.studypur.quizx.creator.questions.ParsedQuestion>)
 }
 
 @Singleton
@@ -90,6 +84,35 @@ class QuestionRepositoryImpl @Inject constructor(
         batch.delete(firestore.collection(DbHelper.Collection.QUESTIONS).document(questionId))
         batch.delete(firestore.collection(DbHelper.Collection.QUESTIONS_PRIVATE).document(questionId))
         batch.commit().await()
+    }
+
+    override suspend fun updateQuestion(public: Question, private: QuestionPrivate?) {
+        if (private != null) addQuestion(public, private)
+        else firestore.collection(DbHelper.Collection.QUESTIONS).document(public.questionId).set(public).await()
+    }
+
+    override suspend fun bulkDelete(ids: Collection<String>) = editPairs(ids) { batch, ref -> batch.delete(ref) }
+
+    override suspend fun bulkUpdateSection(ids: Collection<String>, section: String) =
+        editPairs(ids) { batch, ref -> batch.update(ref, "section", section) }
+
+    override suspend fun bulkUpdateOrder(rows: List<Question>) {
+        val order = rows.mapIndexed { index, row -> row.questionId to index }.toMap()
+        editPairs(order.keys) { batch, ref -> batch.update(ref, "orderIndex", order.getValue(ref.id)) }
+    }
+
+    private suspend fun editPairs(
+        ids: Collection<String>,
+        edit: (com.google.firebase.firestore.WriteBatch, com.google.firebase.firestore.DocumentReference) -> Unit
+    ) {
+        ids.chunked(250).forEach { chunk ->
+            val batch = firestore.batch()
+            for (id in chunk) {
+                edit(batch, firestore.collection(DbHelper.Collection.QUESTIONS).document(id))
+                edit(batch, firestore.collection(DbHelper.Collection.QUESTIONS_PRIVATE).document(id))
+            }
+            batch.commit().await()
+        }
     }
 
     override suspend fun bulkAddParsed(

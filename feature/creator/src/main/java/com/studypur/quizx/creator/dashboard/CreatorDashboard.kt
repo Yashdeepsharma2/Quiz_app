@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.dashboard
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,7 +44,7 @@ fun CreatorDashboard(
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Text("Creator Dashboard", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.ui_creator_dashboard), style = MaterialTheme.typography.headlineMedium)
         Spacer(modifier = Modifier.height(16.dp))
 
         // Revenue & Stats Panel
@@ -51,7 +53,7 @@ fun CreatorDashboard(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("Revenue & Analytics Summary", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_revenue_analytics_summary), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(8.dp))
                 if (state.isLoading) {
                     CircularProgressIndicator()
@@ -68,7 +70,7 @@ fun CreatorDashboard(
 
         // Pinned Quizzes Panel
         if (state.pinnedQuizzes.isNotEmpty()) {
-            Text("Pinned Quizzes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.ui_pinned_quizzes), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
             state.pinnedQuizzes.forEach { quiz ->
                 Card(
@@ -97,27 +99,27 @@ fun CreatorDashboard(
         Spacer(modifier = Modifier.height(16.dp))
 
         Button(onClick = onManageBatchesClick) {
-            Text("Manage Batches & Quizzes")
+            Text(stringResource(R.string.ui_manage_batches_quizzes))
         }
         Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = onSeriesBuilderClick) {
-            Text("Test Series Builder")
+            Text(stringResource(R.string.ui_test_series_builder))
         }
         Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = onMyEarningsClick) {
-            Text("My Earnings & Payouts")
+            Text(stringResource(R.string.ui_my_earnings_payouts))
         }
         Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = onReviewReportsClick) {
-            Text("Review Student Reports")
+            Text(stringResource(R.string.ui_review_student_reports))
         }
         Spacer(modifier = Modifier.height(8.dp))
         Button(onClick = onReviewCommentReportsClick) {
-            Text("Review Comment Reports")
+            Text(stringResource(R.string.ui_review_comment_reports))
         }
         Spacer(modifier = Modifier.height(8.dp))
         Button(modifier = Modifier.fillMaxWidth(), onClick = onAnalyticsClick) {
-            Text("Analytics")
+            Text(stringResource(R.string.ui_analytics))
         }
     }
 
@@ -136,7 +138,7 @@ fun CreatorDashboard(
             },
             confirmButton = {
                 TextButton(onClick = { selectedQuizForStats = null }) {
-                    Text("Close")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         )

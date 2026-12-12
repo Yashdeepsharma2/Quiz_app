@@ -27,3 +27,26 @@ firestore-tests/node_modules/
 **/firebase-debug.log
 **/firestore-debug.log
 .firebaserc
+
+# Local environment and Firebase Emulator overrides. Commit templates only.
+.env
+.env.*
+!.env.example
+!.env.local.example
+.secret.local
+.runtimeconfig.json
+*.p12
+*.pfx
+
+# Local SDK/IDE, Firebase CLI state and server credentials
+.local/
+.idea/
+.kotlin/
+.firebase/
+*.pem
+*.key
+*service-account*.json
+*service_account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+application_default_credentials.json

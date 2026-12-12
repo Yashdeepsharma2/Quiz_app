@@ -1,71 +1,51 @@
 package com.studypur.quizx.auth.session
 
 import android.content.Context
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
-import com.studypur.quizx.common.Logger
 import com.studypur.quizx.common.SecurePrefs
-import java.util.UUID
 import kotlinx.coroutines.tasks.await
 
 object SessionManager {
-    private const val KEY_SESSION_ID = "session_id"
+    class Expired : Exception()
+    fun invalidate() { SaveSession.checked = null }
+    fun prepare(context: Context, remember: Boolean) = SaveSession.prepare(context, remember)
 
-    suspend fun registerSession(context: Context, userId: String): Result<String> {
-        return try {
-            val prefs = SecurePrefs.get(context)
-
-            var sessionId = prefs.getString(KEY_SESSION_ID, null)
-            if (sessionId == null) {
-                sessionId = UUID.randomUUID().toString()
-                prefs.edit().putString(KEY_SESSION_ID, sessionId).apply()
-            }
-
-            val functions = FirebaseFunctions.getInstance()
-            val data = hashMapOf("sessionId" to sessionId)
-
-            functions.getHttpsCallable("registerSession").call(data).await()
-
-            Result.success(sessionId)
-        } catch (e: Exception) {
-            Result.failure(e)
+    suspend fun verify(context: Context, uid: String): UserRole {
+        invalidate()
+        val prefs = SecurePrefs.get(context)
+        val id = prefs.getString("session_id", null) ?: throw Expired()
+        val pending = prefs.getBoolean("pending_login", false)
+        if (!pending && (!prefs.getBoolean("is_logged_in", false) || prefs.getString("user_id", null) != uid)) throw Expired()
+        fun checkIdentity() {
+            if (FirebaseAuth.getInstance().currentUser?.uid != uid || prefs.getString("session_id", null) != id ||
+                prefs.getLong("session_expires_at", 0L) <= System.currentTimeMillis()) throw Expired()
         }
+        val functions = FirebaseFunctions.getInstance()
+        val request = mapOf("sessionId" to id)
+        checkIdentity()
+        if (pending) {
+            // Keep the same id through lost responses/process death. Never register again on restore.
+            functions.getHttpsCallable("bootstrapUser").call().await()
+            checkIdentity()
+            functions.getHttpsCallable("registerSession").call(request).await()
+            checkIdentity()
+        }
+        val role = checkMembership(id)
+        checkIdentity()
+        SaveSession.verified(context, uid, role)
+        return role
     }
 
-    suspend fun validateSession(context: Context, userId: String): Boolean {
-        return try {
-            val db = FirebaseFirestore.getInstance()
-            val currentSessionId = SecurePrefs.get(context).getString(KEY_SESSION_ID, null)
-                ?: return false
-
-            val userRef = db.collection("users").document(userId)
-            val snapshot = userRef.get().await()
-
-            if (snapshot.exists()) {
-                val sessions = snapshot.get("activeSessions") as? List<String> ?: emptyList()
-                sessions.contains(currentSessionId)
-            } else {
-                false
-            }
-        } catch (e: Exception) {
-            // Assume valid on network failure to avoid logging out users offline.
-            Logger.w("SessionManager", "validateSession network failure (treating as valid)", e)
-            true
-        }
+    suspend fun checkMembership(id: String): UserRole {
+        val result = FirebaseFunctions.getInstance().getHttpsCallable("checkSession")
+            .call(mapOf("sessionId" to id)).await().data
+        return SessionResponse.verifiedRole(result)
     }
 
-    suspend fun removeSession(context: Context, userId: String) {
-        try {
-            val db = FirebaseFirestore.getInstance()
-            val currentSessionId = SecurePrefs.get(context).getString(KEY_SESSION_ID, null)
-            if (currentSessionId != null) {
-                val userRef = db.collection("users").document(userId)
-                userRef.update("activeSessions", FieldValue.arrayRemove(currentSessionId)).await()
-            }
-        } catch (e: Exception) {
-            // Ignore failure on logout — local prefs are cleared regardless.
-            Logger.w("SessionManager", "removeSession failed (local prefs cleared anyway)", e)
-        }
+    suspend fun removeSession(context: Context, uid: String) {
+        val id = SecurePrefs.get(context).getString("session_id", null) ?: return
+        if (FirebaseAuth.getInstance().currentUser?.uid != uid) return
+        FirebaseFunctions.getInstance().getHttpsCallable("removeSession").call(mapOf("sessionId" to id)).await()
     }
 }

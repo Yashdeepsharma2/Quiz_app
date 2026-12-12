@@ -24,19 +24,19 @@ android {
 dependencies {
     implementation(project(":common"))
 
-    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
+    api(platform(libs.firebase.bom))
     implementation("com.google.firebase:firebase-analytics")
-    implementation("com.google.firebase:firebase-firestore")
-    implementation("com.google.firebase:firebase-functions")
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.functions)
     implementation("com.google.firebase:firebase-storage")
-    implementation("com.google.firebase:firebase-auth")
-    implementation("com.google.firebase:firebase-crashlytics"); implementation("com.google.firebase:firebase-messaging")
+    implementation(libs.firebase.auth)
+    implementation("com.google.firebase:firebase-crashlytics"); implementation(libs.firebase.messaging)
     // Remote Config: powers feature flags + min-version enforcement.
     implementation("com.google.firebase:firebase-config")
     // Performance Monitoring SDK powers PerfTracer + automatic
     // network-request traces. Plugin is applied at :app level only.
-    implementation("com.google.firebase:firebase-perf")
+    api("com.google.firebase:firebase-perf")
 
     // Session helpers (.await on Tasks).
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+    implementation(libs.coroutines.play)
 }

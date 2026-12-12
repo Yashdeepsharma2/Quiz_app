@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.users
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -10,10 +12,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.functions.FirebaseFunctions
-import com.studypur.quizx.api.user.GetUserApi
+import com.studypur.quizx.data.admin.AdminRepository
+import com.studypur.quizx.auth.session.GetSession
+import androidx.compose.ui.platform.LocalContext
 import com.studypur.quizx.api.user.User
 import com.studypur.quizx.auth.session.UserRole
-import com.studypur.quizx.common.Logger
 import com.studypur.quizx.ui.state.ErrorState
 import com.studypur.quizx.ui.state.LoadingState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,6 +30,7 @@ import kotlinx.coroutines.tasks.await
 
 @HiltViewModel
 class UserDetailsViewModel @Inject constructor(
+    private val directory: AdminRepository,
     private val functions: FirebaseFunctions
 ) : ViewModel() {
 
@@ -42,18 +46,17 @@ class UserDetailsViewModel @Inject constructor(
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     fun load(userId: String) {
-        _state.update { it.copy(isLoading = true, error = null, message = null) }
+        _state.update { UiState() }
         viewModelScope.launch {
             try {
-                val user = GetUserApi.getUser(userId)
+                val user = directory.roleDirectory(userId).singleOrNull()
                 if (user == null) {
                     _state.update { it.copy(isLoading = false, error = "User not found") }
                 } else {
                     _state.update { it.copy(isLoading = false, user = user) }
                 }
             } catch (e: Exception) {
-                Logger.e("UserDetailsVM", "load failed", e)
-                _state.update { it.copy(isLoading = false, error = e.message ?: "Failed to load user") }
+                _state.update { it.copy(isLoading = false, error = "Unable to load user. Check access and retry.") }
             }
         }
     }
@@ -69,14 +72,13 @@ class UserDetailsViewModel @Inject constructor(
         _state.update { it.copy(isUpdating = true, error = null, message = null) }
         viewModelScope.launch {
             try {
-                functions.getHttpsCallable("updateUserRole")
+                val result = functions.getHttpsCallable("updateUserRole")
                     .call(mapOf("targetUserId" to targetUserId, "newRole" to newRole.name))
                     .await()
-                _state.update { it.copy(isUpdating = false, message = "Role updated to ${newRole.name}.") }
+                check((result.data as? Map<*, *>)?.get("success") == true)
                 load(targetUserId)
             } catch (e: Exception) {
-                Logger.e("UserDetailsVM", "updateRole failed", e)
-                _state.update { it.copy(isUpdating = false, error = e.message ?: "Failed to update role") }
+                _state.update { UiState(isLoading = false, error = "Role change not confirmed. Refresh before retrying.") }
             }
         }
     }
@@ -92,8 +94,7 @@ class UserDetailsViewModel @Inject constructor(
                 _state.update { it.copy(isUpdating = false, message = "User ${if (isBlocked) "blocked" else "unblocked"} successfully.") }
                 load(targetUserId)
             } catch (e: Exception) {
-                Logger.e("UserDetailsVM", "toggleBlockUser failed", e)
-                _state.update { it.copy(isUpdating = false, error = e.message ?: "Failed to update block state") }
+                _state.update { it.copy(isUpdating = false, error = "Failed to update block state") }
             }
         }
     }
@@ -109,8 +110,7 @@ class UserDetailsViewModel @Inject constructor(
                 _state.update { it.copy(isUpdating = false, message = "User deleted successfully.") }
                 load(targetUserId)
             } catch (e: Exception) {
-                Logger.e("UserDetailsVM", "deleteUser failed", e)
-                _state.update { it.copy(isUpdating = false, error = e.message ?: "Failed to delete user") }
+                _state.update { it.copy(isUpdating = false, error = "Failed to delete user") }
             }
         }
     }
@@ -159,6 +159,7 @@ private fun UserDetailsBody(
     onBlockUser: (Boolean) -> Unit,
     onDeleteUser: () -> Unit
 ) {
+    val isSelf = user.userId == GetSession.getUserId(LocalContext.current)
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -168,12 +169,12 @@ private fun UserDetailsBody(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (user.deleted) {
                     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.small) {
-                        Text("DELETED", color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(4.dp))
+                        Text(stringResource(R.string.ui_deleted), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(4.dp))
                     }
                 }
                 if (user.isBlocked) {
                     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.small) {
-                        Text("BLOCKED", color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(4.dp))
+                        Text(stringResource(R.string.ui_blocked), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(4.dp))
                     }
                 }
             }
@@ -193,13 +194,13 @@ private fun UserDetailsBody(
         )
 
         Spacer(Modifier.height(24.dp))
-        Text("Change role", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.ui_change_role), style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.height(8.dp))
 
         UserRole.values().forEach { candidate ->
             val isCurrent = candidate == user.roleEnum
             OutlinedButton(
-                enabled = !isUpdating && !isCurrent && !user.deleted,
+                enabled = !isSelf && !isUpdating && !isCurrent && !user.deleted,
                 onClick = { onChangeRole(candidate) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
             ) {
@@ -208,11 +209,11 @@ private fun UserDetailsBody(
         }
 
         Spacer(Modifier.height(24.dp))
-        Text("Moderation", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.ui_moderation), style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.height(8.dp))
 
         OutlinedButton(
-            enabled = !isUpdating && !user.deleted,
+            enabled = !user.roleEnum.isOwner && !isUpdating && !user.deleted,
             onClick = { onBlockUser(!user.isBlocked) },
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             colors = ButtonDefaults.outlinedButtonColors(
@@ -223,7 +224,7 @@ private fun UserDetailsBody(
         }
 
         Button(
-            enabled = !isUpdating && !user.deleted,
+            enabled = !user.roleEnum.isOwner && !isUpdating && !user.deleted,
             onClick = { showDeleteConfirm = true },
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             colors = ButtonDefaults.buttonColors(
@@ -231,7 +232,7 @@ private fun UserDetailsBody(
                 contentColor = MaterialTheme.colorScheme.onError
             )
         ) {
-            Text("Delete User")
+            Text(stringResource(R.string.ui_delete_user))
         }
 
         if (errorMessage != null) {
@@ -246,19 +247,19 @@ private fun UserDetailsBody(
         if (showDeleteConfirm) {
             AlertDialog(
                 onDismissRequest = { showDeleteConfirm = false },
-                title = { Text("Delete User") },
-                text = { Text("Are you sure you want to delete this user? This will scrub their PII, purge ephemeral data, and delete their Firebase Auth account. This action cannot be undone.") },
+                title = { Text(stringResource(R.string.ui_delete_user)) },
+                text = { Text(stringResource(R.string.ui_are_you_sure_you_want_to_delete_this_user_this_will)) },
                 confirmButton = {
                     TextButton(onClick = {
                         showDeleteConfirm = false
                         onDeleteUser()
                     }) {
-                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showDeleteConfirm = false }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.quiz_cancel))
                     }
                 }
             )

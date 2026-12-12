@@ -1,5 +1,9 @@
 package com.studypur.quizx.creator.batch
 
+import com.studypur.quizx.creator.components.ThumbnailPicker
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -71,12 +76,13 @@ fun EditBatch(
             batch = requireNotNull(loadState.batch),
             isSaving = saveState.isSaving,
             saveError = saveState.error?.message,
-            onSave = { title, desc, st, exam, price, disc, isDemo ->
+            onSave = { title, thumbnailUrl, desc, st, exam, price, disc, isDemo ->
                 val userId = GetSession.getUserId(context) ?: return@EditBatchForm
                 saveVm.submit(
                     creatorId = userId,
                     existingBatchId = batchId,
                     title = title,
+                    thumbnailUrl = thumbnailUrl,
                     description = desc,
                     stateField = st,
                     examName = exam,
@@ -98,6 +104,7 @@ private fun EditBatchForm(
     saveError: String?,
     onSave: (
         title: String,
+        thumbnailUrl: String,
         description: String,
         state: String,
         examName: String,
@@ -106,6 +113,8 @@ private fun EditBatchForm(
         isDemo: Boolean
     ) -> Unit
 ) {
+    var thumbnailUrl by remember { mutableStateOf(batch.thumbnailUrl) }
+    var uploadingCover by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf(batch.title) }
     var description by remember { mutableStateOf(batch.description) }
     var state by remember { mutableStateOf(batch.state) }
@@ -122,18 +131,19 @@ private fun EditBatchForm(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
+        ThumbnailPicker("batchThumbnail", thumbnailUrl, { uploadingCover = it }) { thumbnailUrl = it }
+        OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.ui_title)) }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text(stringResource(R.string.ui_description)) }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = state, onValueChange = { state = it }, label = { Text("State") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = state, onValueChange = { state = it }, label = { Text(stringResource(R.string.ui_state)) }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = examName, onValueChange = { examName = it }, label = { Text("Exam Name") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = examName, onValueChange = { examName = it }, label = { Text(stringResource(R.string.ui_exam_name)) }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = priceStr,
             onValueChange = { priceStr = it },
-            label = { Text("Price") },
+            label = { Text(stringResource(R.string.ui_price)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
         )
@@ -141,7 +151,7 @@ private fun EditBatchForm(
         OutlinedTextField(
             value = discountedPriceStr,
             onValueChange = { discountedPriceStr = it },
-            label = { Text("Discounted Price") },
+            label = { Text(stringResource(R.string.ui_discounted_price)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
         )
@@ -151,7 +161,7 @@ private fun EditBatchForm(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(checked = isDemo, onCheckedChange = { isDemo = it })
-            Text("Is Demo Batch?")
+            Text(stringResource(R.string.ui_is_demo_batch_confirm))
         }
         Spacer(Modifier.height(16.dp))
 
@@ -159,6 +169,7 @@ private fun EditBatchForm(
             onClick = {
                 onSave(
                     title,
+                    thumbnailUrl,
                     description,
                     state,
                     examName,
@@ -167,7 +178,7 @@ private fun EditBatchForm(
                     isDemo
                 )
             },
-            enabled = !isSaving && title.isNotBlank() && description.isNotBlank() &&
+            enabled = !uploadingCover && !isSaving && title.isNotBlank() && description.isNotBlank() &&
                 state.isNotBlank() && examName.isNotBlank() && priceStr.isNotBlank()
         ) {
             Text(if (isSaving) "Saving..." else "Save changes")

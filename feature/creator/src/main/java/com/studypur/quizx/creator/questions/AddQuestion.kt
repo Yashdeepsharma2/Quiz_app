@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.questions
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -163,7 +165,7 @@ fun RawTextAddTab(
                 OutlinedTextField(
                     value = sectionName,
                     onValueChange = { sectionName = it },
-                    label = { Text("Target Folder/Section (Optional)") },
+                    label = { Text(stringResource(R.string.ui_target_folder_section_optional)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -172,7 +174,7 @@ fun RawTextAddTab(
                     onValueChange = {
                         rawText = it
                     },
-                    label = { Text("Bulk Questions Text") },
+                    label = { Text(stringResource(R.string.ui_bulk_questions_text)) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(300.dp),
@@ -259,7 +261,7 @@ fun AiGenerationTab(
                 OutlinedTextField(
                     value = topic,
                     onValueChange = { topic = it },
-                    label = { Text("Topic (e.g., Python Basics, History of India)") },
+                    label = { Text(stringResource(R.string.ui_topic_e_g_python_basics_history_of_india)) },
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -269,14 +271,14 @@ fun AiGenerationTab(
                     OutlinedTextField(
                         value = count,
                         onValueChange = { if (it.length <= 2) count = it.filter { char -> char.isDigit() } },
-                        label = { Text("Count (max 50)") },
+                        label = { Text(stringResource(R.string.ui_count_max_50)) },
                         modifier = Modifier.weight(1f)
                     )
 
                     OutlinedTextField(
                         value = difficulty,
                         onValueChange = { difficulty = it },
-                        label = { Text("Difficulty") },
+                        label = { Text(stringResource(R.string.ui_difficulty)) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -417,11 +419,11 @@ fun ZipImportTab(
                 OutlinedTextField(
                     value = sectionName,
                     onValueChange = { sectionName = it },
-                    label = { Text("Target Folder/Section (Optional)") },
+                    label = { Text(stringResource(R.string.ui_target_folder_section_optional)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Upload a ZIP file containing questions (.txt, .json) and images (.png, .jpg).")
+                Text(stringResource(R.string.ui_upload_a_zip_file_containing_questions_txt_json_and))
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Button(

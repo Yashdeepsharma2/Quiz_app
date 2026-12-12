@@ -4,7 +4,10 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isAuthenticated() {
-      return request.auth != null;
+      // The required status is the existing boolean, not a role or a client default.
+      return request.auth != null && userDoc().isBlocked == false && userDoc().get('deleted', false) == false &&
+        userDoc().role in ['STUDENT', 'CREATOR', 'OWNER'] &&
+        (!('accountStatus' in userDoc()) || userDoc().accountStatus == 'ACTIVE');
     }
 
     function userDoc() {
@@ -24,52 +27,50 @@ service cloud.firestore {
     }
 
     function ownsBatch(batchId) {
-      return isAuthenticated() &&
+      return isCreator() &&
         get(/databases/$(database)/documents/batches/$(batchId)).data.createdBy == request.auth.uid;
     }
 
     function ownsTest(testId) {
-      return isAuthenticated() &&
+      return isCreator() &&
         get(/databases/$(database)/documents/tests/$(testId)).data.createdBy == request.auth.uid;
     }
 
     function ownsQuestion(questionId) {
-      return isAuthenticated() && questionId is string &&
+      return isCreator() && questionId is string &&
         exists(/databases/$(database)/documents/questions/$(questionId)) &&
         ownsTest(get(/databases/$(database)/documents/questions/$(questionId)).data.testId);
     }
 
     match /users/{userId} {
-      allow read: if isAuthenticated() &&
-        (request.auth.uid == userId || isOwner() || resource.data.role in ["CREATOR", "OWNER"]);
-      // The user owns their profile doc and may write to it freely
-      // EXCEPT for `role` (server-only via updateUserRole CF) and
-      // `activeSessions` (Cloud Function bounded — registerSession,
-      // logoutOtherDevices). Self-edit fields like displayName and
-      // avatarUrl fall through cleanly because they're not in the
-      // protected set. Removal-only edits to activeSessions stay
-      // permitted so the explicit-logout client flow keeps working.
+      // Blocked status is reported by the callable, never by exposing a blocked profile.
+      allow get: if request.auth != null && request.auth.uid == userId && isAuthenticated();
+      allow list, create, delete: if false;
+      function validChangedNames() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        return (!changed.hasAny(['displayName']) ||
+                  (request.resource.data.displayName is string && request.resource.data.displayName.size() > 0 &&
+                   request.resource.data.displayName.size() <= 32 && request.resource.data.displayName.matches('.*[^\\s].*'))) &&
+               (!changed.hasAny(['searchName']) ||
+                  (request.resource.data.searchName is string && request.resource.data.searchName.size() > 0 &&
+                   request.resource.data.searchName.size() <= 128 && request.resource.data.searchName.matches('.*[^\\s].*')));
+      }
       allow update: if isAuthenticated() && request.auth.uid == userId &&
-        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'activeSessions']) ||
-         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeSessions']) &&
-          request.resource.data.activeSessions.size() < resource.data.activeSessions.size()));
-      allow create: if isAuthenticated() && request.auth.uid == userId &&
-        (!request.resource.data.keys().hasAny(['role', 'activeSessions']) ||
-         (request.resource.data.role == "STUDENT" &&
-          !request.resource.data.keys().hasAny(['activeSessions'])));
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['displayName', 'searchName', 'avatarUrl', 'fcmTokens']) && validChangedNames();
     }
 
     match /batches/{batchId} {
       allow read: if isAuthenticated();
       allow create: if isCreator() && request.resource.data.createdBy == request.auth.uid;
-      allow update, delete: if isAuthenticated() && resource.data.createdBy == request.auth.uid &&
+      allow update, delete: if isCreator() && resource.data.createdBy == request.auth.uid &&
         request.resource.data.createdBy == resource.data.createdBy;
     }
 
     match /tests/{testId} {
       allow read: if isAuthenticated();
       allow create: if isCreator() && request.resource.data.createdBy == request.auth.uid;
-      allow update, delete: if isAuthenticated() && resource.data.createdBy == request.auth.uid &&
+      allow update, delete: if isCreator() && resource.data.createdBy == request.auth.uid &&
         request.resource.data.createdBy == resource.data.createdBy;
     }
 
@@ -78,41 +79,91 @@ service cloud.firestore {
     match /questions/{questionId} {
       allow read: if isAuthenticated();
       allow create: if isCreator() && ownsTest(request.resource.data.testId);
-      allow update, delete: if isAuthenticated() && ownsTest(resource.data.testId);
+      // Existing question IDs cannot be reassigned to a different test.
+      // Editors preserve testId; copying a question creates a fresh ID.
+      allow update: if isCreator() && ownsTest(resource.data.testId) &&
+        request.resource.data.testId == resource.data.testId;
+      allow delete: if isCreator() && ownsTest(resource.data.testId);
     }
 
-    // Private question payloads (correctAnswer, explanation). Clients must
-    // never read or write these directly; submitTestAttempt is the only consumer
-    // (admin SDK bypasses rules), and creator writes go through the same paired
-    // batch as the public doc using the admin-eligible Cloud Function path.
-    // For now creators write directly via admin batches from AddQuestion.kt
-    // because question creation already requires CREATOR auth — we still allow
-    // creator writes here so the existing creator UX works without an extra
-    // Cloud Function, but reads stay denied.
+    // Only the test's creator may load private fields in the question editor.
+    // Students get server-authored review entries after submission instead.
     match /questionsPrivate/{questionId} {
-      allow read: if false;
+      allow read, delete: if isCreator() && ownsTest(resource.data.testId);
       allow create: if isCreator() && ownsTest(request.resource.data.testId);
-      allow update, delete: if isAuthenticated() && ownsTest(resource.data.testId);
+      allow update: if isCreator() && ownsTest(resource.data.testId) &&
+        request.resource.data.testId == resource.data.testId;
     }
 
     match /subjects/{subjectId} {
       allow read: if isAuthenticated();
       allow create: if isCreator() && ownsBatch(request.resource.data.batchId);
-      allow update, delete: if isAuthenticated() && ownsBatch(resource.data.batchId);
+      allow update, delete: if isCreator() && ownsBatch(resource.data.batchId);
     }
 
     match /chapters/{chapterId} {
       allow read: if isAuthenticated();
       allow create: if isCreator() &&
         ownsBatch(get(/databases/$(database)/documents/subjects/$(request.resource.data.subjectId)).data.batchId);
-      allow update, delete: if isAuthenticated() &&
+      allow update, delete: if isCreator() &&
         ownsBatch(get(/databases/$(database)/documents/subjects/$(resource.data.subjectId)).data.batchId);
     }
 
     match /contents/{contentId} {
       allow read: if isAuthenticated();
       allow create: if isCreator() && request.resource.data.createdBy == request.auth.uid;
-      allow update, delete: if isAuthenticated() && resource.data.createdBy == request.auth.uid;
+      allow update: if isCreator() && resource.data.createdBy == request.auth.uid &&
+        request.resource.data.createdBy == resource.data.createdBy;
+      // Prevent an orphaned stream from being claimed by recreating its content ID.
+      allow delete: if isCreator() && resource.data.createdBy == request.auth.uid &&
+        !existsAfter(/databases/$(database)/documents/youtubeStreams/$(contentId)) &&
+        !existsAfter(/databases/$(database)/documents/drivePdfs/$(contentId));
+    }
+
+    function enrolled(chapterId) {
+      let subjectId = get(/databases/$(database)/documents/chapters/$(chapterId)).data.subjectId;
+      let batchId = get(/databases/$(database)/documents/subjects/$(subjectId)).data.batchId;
+      let enrollmentId = request.auth.uid + '_' + batchId;
+      let enrollment = get(/databases/$(database)/documents/enrollments/$(enrollmentId)).data;
+      return enrollment.userId == request.auth.uid && enrollment.batchId == batchId;
+    }
+
+    // The searchable catalog contains a marker, not a reusable Drive link.
+    match /drivePdfs/{contentId} {
+      function canReadPdf() {
+        let c = get(/databases/$(database)/documents/contents/$(contentId)).data;
+        return c.type == 'PDF' && c.fileUrl == 'drive:pdf' &&
+          ((isCreator() && c.createdBy == request.auth.uid) || c.isFreePreview == true || isOwner() || enrolled(c.chapterId));
+      }
+      function canPublishPdf() {
+        let c = getAfter(/databases/$(database)/documents/contents/$(contentId)).data;
+        return c.createdBy == request.auth.uid && c.type == 'PDF' && c.fileUrl == 'drive:pdf' &&
+          request.resource.data.keys().hasOnly(['url']) &&
+          request.resource.data.url.matches('^https://drive[.]usercontent[.]google[.]com/download[?]export=download&id=[a-zA-Z0-9_-]{10,200}(&resourcekey=[a-zA-Z0-9_-]{1,200})?$');
+      }
+      allow get: if isAuthenticated() && canReadPdf();
+      allow create, update: if isCreator() && canPublishPdf();
+      allow delete: if isCreator() &&
+        get(/databases/$(database)/documents/contents/$(contentId)).data.createdBy == request.auth.uid;
+    }
+
+    // Live video IDs must not be exposed by the searchable contents collection.
+    match /youtubeStreams/{contentId} {
+      function canWatch() {
+        let c = get(/databases/$(database)/documents/contents/$(contentId)).data;
+        return c.type == 'LIVE' && c.videoUrl == 'youtube:live' &&
+          ((isCreator() && c.createdBy == request.auth.uid) || c.isFreePreview == true || isOwner() || enrolled(c.chapterId));
+      }
+      function canPublish() {
+        let c = getAfter(/databases/$(database)/documents/contents/$(contentId)).data;
+        return c.createdBy == request.auth.uid && c.type == 'LIVE' && c.videoUrl == 'youtube:live' &&
+          request.resource.data.keys().hasOnly(['videoId']) &&
+          request.resource.data.videoId.matches('^[a-zA-Z0-9_-]{11}$');
+      }
+      allow get: if isAuthenticated() && canWatch();
+      allow create, update: if isCreator() && canPublish();
+      allow delete: if isCreator() &&
+        get(/databases/$(database)/documents/contents/$(contentId)).data.createdBy == request.auth.uid;
     }
 
     // Enrollments are written exclusively by Cloud Functions: `enrollFreeBatch`
@@ -163,12 +214,12 @@ service cloud.firestore {
     }
 
     match /creatorPayoutDetails/{userId} {
-      allow read: if isAuthenticated() && (request.auth.uid == userId || isOwner());
+      allow read: if isCreator() && (request.auth.uid == userId || isOwner());
       allow write: if isAuthenticated() && request.auth.uid == userId && isCreator();
     }
 
     match /payoutRequests/{requestId} {
-      allow read: if isAuthenticated() &&
+      allow read: if isCreator() &&
         (resource.data.creatorId == request.auth.uid || isOwner());
       allow create: if isCreator() &&
         request.resource.data.keys().hasOnly(['requestId', 'creatorId', 'amount', 'status', 'createdAt']) &&
@@ -190,17 +241,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    match /creatorRequests/{requestId} {
-      allow read: if isAuthenticated() &&
-        (resource.data.userId == request.auth.uid || isOwner());
-      // createdAt must be server-stamped; client-set timestamps blocked.
-      allow create: if isAuthenticated() &&
-        request.resource.data.userId == request.auth.uid &&
-        request.resource.data.status == "PENDING" &&
-        request.resource.data.createdAt == request.time;
-      allow update: if isOwner();
-      allow delete: if false;
-    }
+    // Private applications, staff grants and logs are available only through
+    // projected, active-role checked callables. No direct client writes, even for OWNER.
+    match /creatorRequests/{requestId} { allow read, write: if false; }
+    match /staffPermissions/{userId} { allow read, write: if false; }
+    match /systemLogs/{logId} { allow read, write: if false; }
 
     match /creatorFollows/{followId} {
       allow read: if isAuthenticated() &&
@@ -208,7 +253,9 @@ service cloud.firestore {
       allow create: if isAuthenticated() &&
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.creatorId is string &&
+        request.resource.data.creatorId.size() > 0 &&
         request.resource.data.creatorId != request.auth.uid &&
+        followId == request.auth.uid + "_" + request.resource.data.creatorId &&
         request.resource.data.createdAt == request.time;
       allow update: if false;
       allow delete: if isAuthenticated() &&
@@ -219,7 +266,7 @@ service cloud.firestore {
     // replies are server-only through report_management Cloud Functions.
     match /reportedQuestions/{reportId} {
       allow read: if isAuthenticated() &&
-        (resource.data.reporterId == request.auth.uid || resource.data.testOwnerId == request.auth.uid || ownsTest(resource.data.testId) || isOwner());
+        (resource.data.reporterId == request.auth.uid || (isCreator() && resource.data.testOwnerId == request.auth.uid) || ownsTest(resource.data.testId) || isOwner());
       allow create: if isAuthenticated() &&
         request.resource.data.keys().hasOnly([
           'reportId', 'questionId', 'testId', 'testOwnerId', 'reporterId', 'reason', 'status', 'timestamp'
@@ -240,7 +287,7 @@ service cloud.firestore {
       match /replies/{replyId} {
         allow read: if isAuthenticated() &&
           (get(/databases/$(database)/documents/reportedQuestions/$(reportId)).data.reporterId == request.auth.uid ||
-           get(/databases/$(database)/documents/reportedQuestions/$(reportId)).data.testOwnerId == request.auth.uid ||
+           (isCreator() && get(/databases/$(database)/documents/reportedQuestions/$(reportId)).data.testOwnerId == request.auth.uid) ||
            ownsTest(get(/databases/$(database)/documents/reportedQuestions/$(reportId)).data.testId) ||
            isOwner());
         allow write: if false;
@@ -249,7 +296,7 @@ service cloud.firestore {
 
     match /reportedComments/{reportId} {
       allow read: if isAuthenticated() &&
-        (resource.data.reporterId == request.auth.uid || resource.data.testOwnerId == request.auth.uid || ownsQuestion(resource.data.questionId) || isOwner());
+        (resource.data.reporterId == request.auth.uid || (isCreator() && resource.data.testOwnerId == request.auth.uid) || ownsQuestion(resource.data.questionId) || isOwner());
       allow create: if isAuthenticated() &&
         request.resource.data.keys().hasOnly([
           'reportId', 'commentId', 'questionId', 'testId', 'testOwnerId', 'reporterId', 'reason', 'status', 'timestamp'
@@ -272,7 +319,7 @@ service cloud.firestore {
       match /replies/{replyId} {
         allow read: if isAuthenticated() &&
           (get(/databases/$(database)/documents/reportedComments/$(reportId)).data.reporterId == request.auth.uid ||
-           get(/databases/$(database)/documents/reportedComments/$(reportId)).data.testOwnerId == request.auth.uid ||
+           (isCreator() && get(/databases/$(database)/documents/reportedComments/$(reportId)).data.testOwnerId == request.auth.uid) ||
            ownsQuestion(get(/databases/$(database)/documents/reportedComments/$(reportId)).data.questionId) ||
            isOwner());
         allow write: if false;
@@ -347,7 +394,7 @@ service cloud.firestore {
     }
 
     match /earningsLedger/{earningId} {
-      allow read: if isAuthenticated() && resource.data.creatorId == request.auth.uid;
+      allow read: if isCreator() && resource.data.creatorId == request.auth.uid;
       allow write: if false;
     }
 
@@ -388,6 +435,10 @@ service cloud.firestore {
     // which scores the attempt and recomputes ranks server-side. Clients can only
     // read; this prevents score tampering and rank manipulation.
     match /results/{resultId} {
+       allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+       allow write: if false;
+    }
+    match /leaderboard/{entryId} {
        allow read: if isAuthenticated();
        allow write: if false;
     }
@@ -500,10 +551,21 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow write: if false;
 
-      // Participants are visible to authenticated session viewers so
-      // students can render the live leaderboard. Writes stay server-only.
+      // Leaderboard reads require the host or an active participant. A
+      // participant may still read their own row after leaving. Parent check
+      // also prevents orphaned subcollections from exposing participant data.
       match /participants/{userId} {
-        allow read: if isAuthenticated();
+        function canViewParticipants() {
+          let session = /databases/$(database)/documents/liveSessions/$(sessionId);
+          let membership = /databases/$(database)/documents/liveSessions/$(sessionId)/participants/$(request.auth.uid);
+          return exists(session) && (
+            get(session).data.hostId == request.auth.uid ||
+            (exists(membership) && get(membership).data.get('left', true) == false)
+          );
+        }
+        allow get: if isAuthenticated() &&
+          ((request.auth.uid == userId && exists(/databases/$(database)/documents/liveSessions/$(sessionId))) || canViewParticipants());
+        allow list: if isAuthenticated() && canViewParticipants();
         allow write: if false;
       }
     }
@@ -518,7 +580,11 @@ service cloud.firestore {
       }
 
       match /activity/{activityId} {
-        allow read: if isAuthenticated();
+        // Deleting a room does not delete its subcollections. Never treat an
+        // orphaned membership as authorization to read retained activity.
+        allow read: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/teamQuizRooms/$(roomId)) &&
+          get(/databases/$(database)/documents/teamQuizRooms/$(roomId)/members/$(request.auth.uid)).data.left == false;
         allow write: if false;
       }
     }

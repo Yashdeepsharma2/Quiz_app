@@ -1,5 +1,10 @@
 package com.studypur.quizx.live
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,12 +53,12 @@ fun LiveStudentScreen(
     val session = state.session
     if (session == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Connecting...")
+            Text(stringResource(R.string.ui_connecting))
         }
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         StudentHeader(session = session, score = state.me?.score ?: 0.0)
         Spacer(Modifier.height(16.dp))
 
@@ -77,7 +82,7 @@ fun LiveStudentScreen(
                 onClick = { viewModel.leave(onClose) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Leave session")
+                Text(stringResource(R.string.ui_leave_session))
             }
         }
 
@@ -112,7 +117,7 @@ private fun StudentHeader(session: LiveSession, score: Double) {
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("Your score", style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.ui_your_score), style = MaterialTheme.typography.labelSmall)
                 Text("${score.toInt()}", style = MaterialTheme.typography.titleMedium)
             }
         }
@@ -122,7 +127,7 @@ private fun StudentHeader(session: LiveSession, score: Double) {
 @Composable
 private fun StudentLobby(session: LiveSession) {
     Column {
-        Text("Waiting for the host to start...", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.ui_waiting_for_the_host_to_start), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(
             text = "${session.totalQuestions} questions queued",
@@ -135,7 +140,7 @@ private fun StudentLobby(session: LiveSession) {
 @Composable
 private fun StudentStarting(state: LiveStudentViewModel.UiState) {
     Column {
-        Text("Starting soon", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.ui_starting_soon), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(
             text = "First question opens in ${LiveStateEngine.formatTimeLeft(state.secondsRemaining)}.",
@@ -177,17 +182,18 @@ private fun StudentQuestion(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
+                if (!q?.imageUrl.isNullOrBlank()) coil.compose.AsyncImage(q?.imageUrl, null, Modifier.height(140.dp))
                 Text(text = q?.questionText.orEmpty(), style = MaterialTheme.typography.bodyLarge)
             }
         }
         Spacer(Modifier.height(12.dp))
         if (answered) {
-            Text("Answer locked in. Waiting for others...", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.ui_answer_locked_in_waiting_for_others), style = MaterialTheme.typography.bodyMedium)
         } else {
-            AnswerButton("A", q?.optionA.orEmpty(), state.isSubmitting) { onSubmit("A") }
-            AnswerButton("B", q?.optionB.orEmpty(), state.isSubmitting) { onSubmit("B") }
-            AnswerButton("C", q?.optionC.orEmpty(), state.isSubmitting) { onSubmit("C") }
-            AnswerButton("D", q?.optionD.orEmpty(), state.isSubmitting) { onSubmit("D") }
+            AnswerButton("A", q?.optionA.orEmpty(), q?.optionAImageUrl.orEmpty(), state.isSubmitting) { onSubmit("A") }
+            AnswerButton("B", q?.optionB.orEmpty(), q?.optionBImageUrl.orEmpty(), state.isSubmitting) { onSubmit("B") }
+            AnswerButton("C", q?.optionC.orEmpty(), q?.optionCImageUrl.orEmpty(), state.isSubmitting) { onSubmit("C") }
+            AnswerButton("D", q?.optionD.orEmpty(), q?.optionDImageUrl.orEmpty(), state.isSubmitting) { onSubmit("D") }
         }
     }
 }
@@ -195,7 +201,7 @@ private fun StudentQuestion(
 @Composable
 private fun StudentTimeUp() {
     Column {
-        Text("Time's up.", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.ui_time_s_up), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(
             text = "Waiting for the host to reveal the answer.",
@@ -208,7 +214,7 @@ private fun StudentTimeUp() {
 @Composable
 private fun StudentReveal(state: LiveStudentViewModel.UiState) {
     Column {
-        Text("Question complete.", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.ui_question_complete), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(
             text = "Waiting for the host to advance...",
@@ -221,7 +227,7 @@ private fun StudentReveal(state: LiveStudentViewModel.UiState) {
 @Composable
 private fun StudentEnded(state: LiveStudentViewModel.UiState, onClose: () -> Unit) {
     Column {
-        Text("Session ended", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.ui_session_ended), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         state.let {
             val rank = LiveStateEngine.rankParticipants(it.leaderboard)
@@ -239,19 +245,20 @@ private fun StudentEnded(state: LiveStudentViewModel.UiState, onClose: () -> Uni
         )
         Spacer(Modifier.height(16.dp))
         Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-            Text("Done")
+            Text(stringResource(R.string.quiz_done))
         }
     }
 }
 
 @Composable
-private fun AnswerButton(letter: String, text: String, disabled: Boolean, onClick: () -> Unit) {
+private fun AnswerButton(letter: String, text: String, image: String, disabled: Boolean, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        enabled = !disabled && text.isNotBlank(),
+        enabled = !disabled && (text.isNotBlank() || image.isNotBlank()),
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
     ) {
         Text("$letter.  $text")
+        if (image.isNotBlank()) coil.compose.AsyncImage(image, letter, Modifier.height(96.dp))
     }
 }
 
@@ -259,7 +266,7 @@ private fun AnswerButton(letter: String, text: String, disabled: Boolean, onClic
 private fun Leaderboard(rows: List<LiveParticipant>, currentUserId: String) {
     if (rows.isEmpty()) return
     Column {
-        Text("Leaderboard", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.cd_leaderboard), style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(4.dp))
         LazyColumn(modifier = Modifier.fillMaxWidth().height(180.dp)) {
             items(LiveStateEngine.rankParticipants(rows)) { ranked ->
@@ -269,6 +276,7 @@ private fun Leaderboard(rows: List<LiveParticipant>, currentUserId: String) {
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    if (row.avatarUrl.isNotBlank()) coil.compose.AsyncImage(row.avatarUrl, null, Modifier.size(28.dp))
                     Text(
                         text = "#${ranked.rank} " + (row.displayName.ifBlank { row.userId.take(6) }) + if (isMe) " (you)" else "",
                         style = MaterialTheme.typography.bodyMedium,

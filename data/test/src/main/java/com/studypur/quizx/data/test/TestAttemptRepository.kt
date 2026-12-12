@@ -11,7 +11,7 @@ import kotlinx.coroutines.tasks.await
  * Test attempt CRUD.
  *
  * The flow:
- *   - StartTest (or its repository wrapper) checks for an existing
+ *   - AttemptStore checks for an existing
  *     IN_PROGRESS attempt for (userId, testId) and resumes it; otherwise
  *     creates a new one with `startedAt = now`.
  *   - SaveAnswer updates `answers` map as the user picks options.
@@ -32,21 +32,14 @@ interface TestAttemptRepository {
 
     /** Patches the answers map on an existing attempt without touching status. */
     suspend fun saveAnswer(attemptId: String, questionId: String, selectedOption: String)
-    suspend fun saveProgress(
-        attemptId: String,
-        answers: Map<String, String>,
-        currentIndex: Int,
-        markedForReview: Set<String>,
-        questionTimeMs: Map<String, Long> = emptyMap()
-    )
+    suspend fun saveProgress(snapshot: TestAttempt)
     suspend fun pauseAttempt(attempt: TestAttempt): TestAttempt
     suspend fun resumeAttempt(attempt: TestAttempt): TestAttempt
 
     /**
      * High-level "start or resume" helper. Returns an existing IN_PROGRESS
      * attempt for (userId, testId) if one exists, otherwise creates a fresh
-     * attempt and returns it. This is the suspend equivalent of the legacy
-     * [com.studypur.quizx.test_engine.StartTest] callback shape.
+     * attempt and returns it.
      */
     suspend fun startOrResumeAttempt(userId: String, testId: String): TestAttempt
 
@@ -95,25 +88,19 @@ class TestAttemptRepositoryImpl @Inject constructor(
             .await()
     }
 
-    override suspend fun saveProgress(
-        attemptId: String,
-        answers: Map<String, String>,
-        currentIndex: Int,
-        markedForReview: Set<String>,
-        questionTimeMs: Map<String, Long>
-    ) {
+    override suspend fun saveProgress(snapshot: TestAttempt) {
         firestore.collection(DbHelper.Collection.TEST_ATTEMPTS)
-            .document(attemptId)
-            .update(
-                mapOf(
-                    "answers" to answers,
-                    "currentIndex" to currentIndex,
-                    "markedForReview" to markedForReview.toList(),
-                    "questionTimeMs" to questionTimeMs,
-                    "lastSavedAt" to System.currentTimeMillis()
-                )
-            )
-            .await()
+            .document(snapshot.attemptId)
+            .update(mapOf(
+                "answers" to snapshot.answers,
+                "currentIndex" to snapshot.currentIndex,
+                "markedForReview" to snapshot.markedForReview,
+                "questionTimeMs" to snapshot.questionTimeMs,
+                "lastSavedAt" to snapshot.lastSavedAt,
+                "status" to snapshot.status,
+                "pausedAt" to snapshot.pausedAt,
+                "totalPausedMs" to snapshot.totalPausedMs
+            )).await()
     }
 
     override suspend fun pauseAttempt(attempt: TestAttempt): TestAttempt {

@@ -3,7 +3,6 @@ package com.studypur.quizx.common
 import android.content.Context
 import com.studypur.quizx.auth.session.GetSession
 import com.studypur.quizx.auth.session.Logout
-import com.studypur.quizx.auth.session.SaveSession
 import com.studypur.quizx.auth.session.UserRole
 
 /**
@@ -25,11 +24,6 @@ object AuthManager {
     fun isOwner(context: Context): Boolean = role(context).isOwner
 
     fun isCreatorOrAbove(context: Context): Boolean = role(context).isCreatorOrAbove
-
-    /** Persist the session locally and register it with the backend. */
-    fun saveSession(context: Context, userId: String, role: UserRole = UserRole.STUDENT) {
-        SaveSession.execute(context, userId, role)
-    }
 
     /**
      * Sign out: clear local prefs, sign Firebase out, drop server

@@ -142,13 +142,13 @@ function seedDb() {
         ],
         batches: [
             ["batch-title", {
-                title: "Banking Foundation", description: "Start preparing",
+                status: "published", title: "Banking Foundation", description: "Start preparing",
                 examName: "IBPS", title_lowercase: "banking foundation", examName_lowercase: "ibps",
                 purchaseCount: 10, thumbnailUrl: "https://images.example/batch.png",
                 isPaid: true, price: 599, discountedPrice: 499, internalSecret: "not-public"
             }],
             ["batch-exam", {
-                title: "Railway Complete", examName: "Banking PO",
+                status: "published", title: "Railway Complete", examName: "Banking PO",
                 title_lowercase: "railway complete", examName_lowercase: "banking po",
                 purchaseCount: 2, isPaid: false, internalSecret: "also-not-public"
             }]
@@ -185,30 +185,28 @@ test("server-renders the homepage, filters scheduled banners, and uses safe link
     assert.equal(response.headers["x-content-type-options"], "nosniff");
 });
 
-test("JSON search matches titles and exam names for batches and tests without leaking private fields", async () => {
+test("JSON search returns published batches but suppresses tests pending visibility policy", async () => {
     const handler = createHomepageHandler(seedDb());
     const response = makeResponse();
     await handler(makeRequest("/home.json?q=banking", { headers: { host: "quizx.studypur.com" } }), response);
 
     assert.equal(response.statusCode, 200);
     assert.deepEqual(response.body.batches.map((row) => row.id), ["batch-title", "batch-exam"]);
-    assert.deepEqual(response.body.tests.map((row) => row.id), ["test-title", "test-exam"]);
+    assert.deepEqual(response.body.tests, []);
     assert.equal(response.body.query, "banking");
     assert.equal("internalSecret" in response.body.batches[0], false);
-    assert.equal("internalSecret" in response.body.tests[0], false);
-    assert.equal("thumbnailUrl" in response.body.tests[0] && response.body.tests[0].thumbnailUrl.startsWith("javascript:"), false);
 });
 
-test("share cards return escaped metadata and a usable fallback image", async () => {
+test("published batch share cards return escaped metadata and a usable fallback image", async () => {
     const db = new FakeDb({
-        tests: [["test-1", {
-            title: '<img src=x onerror="alert(1)">', description: "A useful test",
+        batches: [["batch-1", {
+            status: "published", title: '<img src=x onerror="alert(1)">', description: "A useful test",
             totalQuestions: 40, duration: 30, privateNotes: "must not leave server"
         }]]
     });
     const handler = createHomepageHandler(db);
     const response = makeResponse();
-    await handler(makeRequest("/s/test/test-1", { headers: { host: "quizx.studypur.com" } }), response);
+    await handler(makeRequest("/s/batch/batch-1", { headers: { host: "quizx.studypur.com" } }), response);
 
     assert.equal(response.statusCode, 200);
     assert.match(response.body, /property="og:title" content="&lt;img/);
@@ -239,4 +237,34 @@ test("unsupported methods and unknown paths fail with the right status", async (
     const pathResponse = makeResponse();
     await handler(makeRequest("/unknown"), pathResponse);
     assert.equal(pathResponse.statusCode, 404);
+});
+
+test('public endpoints fail closed for unknown, draft, deleted and quiz records', async () => {
+    const db = new FakeDb({
+        batches: [
+            ['live', { status: 'published', title: 'Bank Live', title_lowercase: 'bank live', purchaseCount: 7, createdBy: 'blocked-creator' }],
+            ['draft', { status: 'draft', title: 'Bank Draft', title_lowercase: 'bank draft', purchaseCount: 6 }],
+            ['missing', { title: 'Bank Unknown', title_lowercase: 'bank unknown', purchaseCount: 5 }],
+            ['deleted', { status: 'published', deleted: true, title: 'Bank Deleted', title_lowercase: 'bank deleted', purchaseCount: 4 }]
+        ],
+        tests: [['quiz', { status: 'published', title: 'Bank Quiz', title_lowercase: 'bank quiz', attemptCount: 1 }]]
+    });
+    const handler = createHomepageHandler(db);
+    for (const path of ['/home.json', '/home.json?q=bank']) {
+        const res = makeResponse(); await handler(makeRequest(path), res);
+        assert.equal(res.statusCode, 200);
+        assert.deepEqual(res.body.batches.map(row => row.id), ['live']);
+        assert.deepEqual(res.body.tests, []);
+        assert.equal(res.headers['cache-control'], 'no-store');
+    }
+    for (const path of ['/s/batch/draft?format=json', '/s/batch/missing?format=json', '/s/batch/deleted?format=json', '/s/test/quiz?format=json']) {
+        const res = makeResponse(); await handler(makeRequest(path), res);
+        assert.equal(res.statusCode, 404);
+        assert.equal(res.headers['cache-control'], 'no-store');
+    }
+    const res = makeResponse(); await handler(makeRequest('/s/batch/live?format=json'), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.resource.id, 'live');
+    assert.equal('createdBy' in res.body.resource, false);
+    assert.equal(res.headers['cache-control'], 'no-store');
 });

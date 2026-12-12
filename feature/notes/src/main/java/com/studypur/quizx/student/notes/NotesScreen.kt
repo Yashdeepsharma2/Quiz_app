@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.notes
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,7 +66,7 @@ fun NotesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("My Notes") },
+                title = { Text(stringResource(R.string.profile_my_notes)) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -133,16 +135,16 @@ fun NotesScreen(
     deleting?.let { note ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete note?") },
+            title = { Text(stringResource(R.string.notes_delete_title)) },
             text = { Text("\"${note.title.ifBlank { note.body.take(40) }}\" will be removed.") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.delete(note.noteId)
                     deleting = null
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deleting = null }) { Text("Cancel") }
+                TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.quiz_cancel)) }
             }
         )
     }
@@ -207,7 +209,7 @@ fun NoteEditorDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it.take(120) },
-                    label = { Text("Title (optional)") },
+                    label = { Text(stringResource(R.string.notes_title_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -215,7 +217,7 @@ fun NoteEditorDialog(
                 OutlinedTextField(
                     value = body,
                     onValueChange = { body = it.take(4000) },
-                    label = { Text("Body") },
+                    label = { Text(stringResource(R.string.notes_body_hint)) },
                     modifier = Modifier.fillMaxWidth().height(200.dp)
                 )
             }
@@ -224,10 +226,10 @@ fun NoteEditorDialog(
             TextButton(
                 onClick = { onSave(title, body) },
                 enabled = title.isNotBlank() || body.isNotBlank()
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.edit_profile_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.quiz_cancel)) }
         }
     )
 }

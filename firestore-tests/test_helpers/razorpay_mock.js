@@ -175,6 +175,9 @@ function installRazorpayMock() {
  * setting CLOUD_RUNTIME_CONFIG before any `functions.config()` call.
  */
 function setRazorpayTestConfig() {
+    process.env.RAZORPAY_KEY_ID = "rzp_test_mock";
+    process.env.RAZORPAY_KEY_SECRET = "rzp_test_mock_secret";
+    process.env.RAZORPAY_WEBHOOK_SECRET = "rzp_test_mock_webhook";
     process.env.CLOUD_RUNTIME_CONFIG = JSON.stringify({
         razorpay: {
             key_id: "rzp_test_mock",

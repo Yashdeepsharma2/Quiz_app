@@ -11,8 +11,7 @@ let _genAI = null;
 function getGenAI() {
     if (_genAI) return _genAI;
     const { GoogleGenerativeAI } = require("@google/generative-ai");
-    const key = process.env.GEMINI_API_KEY ||
-        (functions.config().gemini && functions.config().gemini.api_key);
+    const key = process.env.GEMINI_API_KEY;
     if (!key) {
         throw new functions.https.HttpsError(
             "failed-precondition",
@@ -21,6 +20,11 @@ function getGenAI() {
     }
     _genAI = new GoogleGenerativeAI(key);
     return _genAI;
+}
+
+function flashModel() {
+    const model = process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest";
+    return getGenAI().getGenerativeModel({ model });
 }
 
 async function solveAIDoubt(userId, data) {
@@ -48,12 +52,13 @@ ${safeContext}
 Student's Doubt: "${safeQuery}"`;
 
     try {
-        const model = getGenAI().getGenerativeModel({ model: "gemini-1.5-flash" });
+        const model = flashModel();
         const result = await model.generateContent(prompt);
         const text = result.response.text();
         return { text: text || "I am having trouble understanding that right now. Could you rephrase?" };
     } catch (e) {
-        logger.error("solveAIDoubt failed", e);
+        if (e instanceof functions.https.HttpsError) throw e;
+        logger.error("solveAIDoubt failed", { status: e?.status ?? "unknown" });
         throw new functions.https.HttpsError("internal", "AI request failed.");
     }
 }
@@ -93,13 +98,14 @@ Example format:
 ]`;
 
     try {
-        const model = getGenAI().getGenerativeModel({ model: "gemini-1.5-flash" });
+        const model = flashModel();
         const result = await model.generateContent(prompt);
         // Return raw text — the Android client's QuestionParser already
         // handles this format, so we don't reshape on the server.
         return { rawText: result.response.text() || "" };
     } catch (e) {
-        logger.error("generateAIQuestions failed", e);
+        if (e instanceof functions.https.HttpsError) throw e;
+        logger.error("generateAIQuestions failed", { status: e?.status ?? "unknown" });
         throw new functions.https.HttpsError("internal", "AI request failed.");
     }
 }
@@ -127,11 +133,12 @@ Current Explanation (if any): ${safeExplanation}
 Enhanced Explanation:`;
 
     try {
-        const model = getGenAI().getGenerativeModel({ model: "gemini-1.5-flash" });
+        const model = flashModel();
         const result = await model.generateContent(prompt);
         return { text: result.response.text() || "" };
     } catch (e) {
-        logger.error("enhanceAIExplanation failed", e);
+        if (e instanceof functions.https.HttpsError) throw e;
+        logger.error("enhanceAIExplanation failed", { status: e?.status ?? "unknown" });
         throw new functions.https.HttpsError("internal", "AI request failed.");
     }
 }
@@ -152,11 +159,12 @@ Input JSON:
 ${JSON.stringify(questionPayload, null, 2)}`;
 
     try {
-        const model = getGenAI().getGenerativeModel({ model: "gemini-1.5-flash" });
+        const model = flashModel();
         const result = await model.generateContent(prompt);
         return { rawText: result.response.text() || "" };
     } catch (e) {
-        logger.error("translateQuestion failed", e);
+        if (e instanceof functions.https.HttpsError) throw e;
+        logger.error("translateQuestion failed", { status: e?.status ?? "unknown" });
         throw new functions.https.HttpsError("internal", "AI request failed.");
     }
 }

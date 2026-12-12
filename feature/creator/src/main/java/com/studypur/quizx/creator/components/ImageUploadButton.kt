@@ -12,19 +12,22 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.google.firebase.storage.FirebaseStorage
+import androidx.compose.ui.platform.LocalContext
+import com.studypur.quizx.media.MediaApi
 import com.studypur.quizx.common.Logger
 import com.studypur.quizx.ui.state.AppMessage
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
-import java.util.UUID
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun ImageUploadButton(
     testId: String,
+    kind: String = "question",
+    onBusy: (Boolean) -> Unit = {},
     onImageUploaded: (String) -> Unit
 ) {
     var isUploading by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val showMessage = AppMessage.show()
 
@@ -33,18 +36,18 @@ fun ImageUploadButton(
     ) { uri: Uri? ->
         if (uri != null) {
             isUploading = true
+            onBusy(true)
             scope.launch {
                 try {
-                    val storageRef = FirebaseStorage.getInstance().reference
-                        .child("question_images/$testId/${UUID.randomUUID()}")
-                    storageRef.putFile(uri).await()
-                    val downloadUrl = storageRef.downloadUrl.await().toString()
-                    onImageUploaded(downloadUrl)
+                    onImageUploaded(MediaApi.upload(context, uri, kind, testId))
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Logger.e("ImageUploadButton", "Image upload failed", e)
-                    showMessage("Image upload failed: ${e.message}")
+                    showMessage(context.getString(com.studypur.quizx.core.ui.R.string.media_error))
                 } finally {
                     isUploading = false
+                    onBusy(false)
                 }
             }
         }
@@ -58,6 +61,18 @@ fun ImageUploadButton(
     } else {
         IconButton(onClick = { launcher.launch("image/*") }) {
             Icon(Icons.Default.Image, contentDescription = "Upload Image")
+        }
+    }
+}
+
+@Composable
+fun ThumbnailPicker(kind: String, url: String, onBusy: (Boolean) -> Unit, onChange: (String) -> Unit) {
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(com.studypur.quizx.core.ui.R.string.media_thumbnail))
+        ImageUploadButton("", kind, onBusy, onChange)
+        if (url.isNotBlank()) {
+            coil.compose.AsyncImage(url, null, Modifier.size(64.dp))
+            androidx.compose.material3.TextButton(onClick = { onChange("") }) { androidx.compose.material3.Text("×") }
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.batch
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,7 +65,7 @@ fun ManageBatches(
             onClick = onCreateBatchClick,
             modifier = Modifier.padding(16.dp).fillMaxWidth()
         ) {
-            Text("Create New Batch")
+            Text(stringResource(R.string.ui_create_new_batch))
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
@@ -99,7 +101,7 @@ fun ManageBatches(
                                             folderRenameText = folder
                                             showEditFolderDialog = folder
                                         }) {
-                                            Text("Rename Folder")
+                                            Text(stringResource(R.string.ui_rename_folder))
                                         }
                                     }
                                 }
@@ -119,13 +121,13 @@ fun ManageBatches(
 
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             TextButton(onClick = { onAddSubjectClick(batch.batchId) }) {
-                                                Text("Subjects")
+                                                Text(stringResource(R.string.ui_subjects))
                                             }
                                             TextButton(onClick = { onCreateQuizClick(batch.batchId) }) {
-                                                Text("Manage Quizzes")
+                                                Text(stringResource(R.string.ui_manage_quizzes))
                                             }
                                             TextButton(onClick = { showAddQuizModal = batch.batchId }) {
-                                                Text("Add Quizzes")
+                                                Text(stringResource(R.string.ui_add_quizzes))
                                             }
                                         }
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -151,13 +153,13 @@ fun ManageBatches(
                                                 batchFolderText = batch.folder
                                                 showBatchFolderDialog = batch
                                             }) {
-                                                Text("Folder")
+                                                Text(stringResource(R.string.ui_folder))
                                             }
                                             TextButton(onClick = { onEditBatchClick(batch.batchId) }) {
-                                                Text("Edit")
+                                                Text(stringResource(R.string.action_edit))
                                             }
                                             TextButton(onClick = { viewModel.delete(batch.batchId) }) {
-                                                Text("Delete")
+                                                Text(stringResource(R.string.action_delete))
                                             }
                                         }
                                     }
@@ -173,12 +175,12 @@ fun ManageBatches(
     if (showEditFolderDialog != null) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showEditFolderDialog = null },
-            title = { Text("Rename Folder") },
+            title = { Text(stringResource(R.string.ui_rename_folder)) },
             text = {
                 androidx.compose.material3.OutlinedTextField(
                     value = folderRenameText,
                     onValueChange = { folderRenameText = it },
-                    label = { Text("Folder Name") }
+                    label = { Text(stringResource(R.string.ui_folder_name)) }
                 )
             },
             confirmButton = {
@@ -186,12 +188,12 @@ fun ManageBatches(
                     viewModel.renameFolder(showEditFolderDialog!!, folderRenameText)
                     showEditFolderDialog = null
                 }) {
-                    Text("Rename")
+                    Text(stringResource(R.string.ui_rename))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEditFolderDialog = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.quiz_cancel))
                 }
             }
         )
@@ -200,12 +202,12 @@ fun ManageBatches(
     if (showBatchFolderDialog != null) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showBatchFolderDialog = null },
-            title = { Text("Assign Folder") },
+            title = { Text(stringResource(R.string.ui_assign_folder)) },
             text = {
                 androidx.compose.material3.OutlinedTextField(
                     value = batchFolderText,
                     onValueChange = { batchFolderText = it },
-                    label = { Text("Folder Name") }
+                    label = { Text(stringResource(R.string.ui_folder_name)) }
                 )
             },
             confirmButton = {
@@ -213,12 +215,12 @@ fun ManageBatches(
                     viewModel.updateBatchFolder(showBatchFolderDialog!!.batchId, batchFolderText)
                     showBatchFolderDialog = null
                 }) {
-                    Text("Assign")
+                    Text(stringResource(R.string.ui_assign))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showBatchFolderDialog = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.quiz_cancel))
                 }
             }
         )
@@ -233,11 +235,11 @@ fun ManageBatches(
                 shape = MaterialTheme.shapes.medium
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Select Quizzes to Add", style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.ui_select_quizzes_to_add), style = MaterialTheme.typography.titleLarge)
                     Spacer(modifier = Modifier.height(16.dp))
 
                     if (userTests.isEmpty()) {
-                        Text("No quizzes found.")
+                        Text(stringResource(R.string.ui_no_quizzes_found))
                     } else {
                         LazyColumn(modifier = Modifier.weight(1f)) {
                             items(userTests, key = { it.testId }) { test ->
@@ -271,7 +273,7 @@ fun ManageBatches(
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(onClick = { showAddQuizModal = null }) {
-                            Text("Cancel")
+                            Text(stringResource(R.string.quiz_cancel))
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(

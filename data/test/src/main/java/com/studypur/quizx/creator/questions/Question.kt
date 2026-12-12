@@ -3,7 +3,7 @@ package com.studypur.quizx.creator.questions
 /**
  * Public question metadata stored in `questions/{questionId}`. Anything readable
  * by students belongs here. Correct answers and explanations live in [QuestionPrivate]
- * and are kept server-only.
+ * and are never available in student-facing question documents.
  */
 data class Question(
     val questionId: String = "",
@@ -31,14 +31,15 @@ data class Question(
 
 /**
  * Private question payload stored in `questionsPrivate/{questionId}`. Firestore
- * rules deny client read/write; only the `submitTestAttempt` Cloud Function
- * (admin SDK) reads these to grade attempts and embed review data into results.
+ * rules restrict editing and reading to the test creator. The grading function
+ * embeds the review in the submitting student’s result.
  */
 data class QuestionPrivate(
     val questionId: String = "",
     val testId: String = "",
     val correctAnswer: String = "",
     val explanation: String = "",
+    val explanationImage: String = "",
     val type: String = "MULTIPLE_CHOICE",
     val section: String = "",
     val orderIndex: Int = 0

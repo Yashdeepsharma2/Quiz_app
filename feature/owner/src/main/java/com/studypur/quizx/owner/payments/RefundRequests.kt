@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.payments
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,13 +63,13 @@ fun RefundRequests(viewModel: RefundRequestsViewModel = hiltViewModel()) {
                 ) { Text(if (isApproval) "Process refund" else "Reject request") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDecision = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingDecision = null }) { Text(stringResource(R.string.quiz_cancel)) }
             }
         )
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Refund Requests", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.ui_refund_requests), style = MaterialTheme.typography.headlineMedium)
         Spacer(modifier = Modifier.height(16.dp))
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -115,7 +117,7 @@ private fun RefundRequestCard(
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Text("Reason", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.refund_dialog_reason_label), style = MaterialTheme.typography.labelLarge)
             Text(request.reason, style = MaterialTheme.typography.bodyMedium)
             Spacer(modifier = Modifier.height(12.dp))
             Row(
@@ -125,7 +127,7 @@ private fun RefundRequestCard(
                 TextButton(
                     enabled = !isWorking,
                     onClick = { onDecision(ACTION_REJECT) }
-                ) { Text("Reject", color = MaterialTheme.colorScheme.error) }
+                ) { Text(stringResource(R.string.ui_reject), color = MaterialTheme.colorScheme.error) }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
                     enabled = !isWorking,

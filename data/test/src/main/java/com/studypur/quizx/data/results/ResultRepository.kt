@@ -52,6 +52,7 @@ class ResultRepositoryImpl @Inject constructor(
 
     override suspend fun getResultByAttempt(attemptId: String): ResultModel? {
         val snap = firestore.collection(DbHelper.Collection.RESULTS)
+            .whereEqualTo("userId", requireNotNull(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid))
             .whereEqualTo("attemptId", attemptId)
             .limit(1)
             .get()
@@ -87,7 +88,7 @@ class ResultRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getTopScores(limit: Long): List<ResultModel> =
-        firestore.collection(DbHelper.Collection.RESULTS)
+        firestore.collection("leaderboard")
             .orderBy("score", Query.Direction.DESCENDING)
             .limit(limit)
             .get()
@@ -99,7 +100,7 @@ class ResultRepositoryImpl @Inject constructor(
         val out = mutableListOf<ResultModel>()
         // whereIn cap is 30 ids per query — chunk to be safe.
         testIds.chunked(30).forEach { chunk ->
-            val snap = firestore.collection(DbHelper.Collection.RESULTS)
+            val snap = firestore.collection("leaderboard")
                 .whereIn("testId", chunk)
                 .get()
                 .await()

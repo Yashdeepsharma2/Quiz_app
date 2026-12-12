@@ -1,6 +1,6 @@
 package com.studypur.quizx.buildlogic
 
-import com.android.build.gradle.LibraryExtension
+import com.android.build.api.dsl.LibraryExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
@@ -21,7 +21,6 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
 
             extensions.configure<LibraryExtension> {
                 configureKotlinAndroid(this)
-                defaultConfig.targetSdk = 35
                 // Library modules don't ship their own consumer ProGuard
                 // rules unless they need to keep specific reflection
                 // targets. Feature modules can opt in by adding

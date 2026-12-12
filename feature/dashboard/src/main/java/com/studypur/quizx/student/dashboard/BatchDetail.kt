@@ -121,10 +121,10 @@ fun BatchDetail(
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     Button(onClick = { onViewMaterialsClick(batchId) }) {
-                        Text(stringResource(com.studypur.quizx.R.string.batch_detail_materials))
+                        Text(stringResource(com.studypur.quizx.core.ui.R.string.batch_detail_materials))
                     }
                     Button(onClick = { onViewQuizzesClick(batchId) }) {
-                        Text(stringResource(com.studypur.quizx.R.string.batch_detail_quizzes))
+                        Text(stringResource(com.studypur.quizx.core.ui.R.string.batch_detail_quizzes))
                     }
                 }
 
@@ -147,9 +147,9 @@ fun BatchDetail(
                 ) {
                     Text(
                         if (current.isPaid && priceToPay > 0)
-                            stringResource(com.studypur.quizx.R.string.batch_detail_buy_format, priceToPay.toString())
+                            stringResource(com.studypur.quizx.core.ui.R.string.batch_detail_buy_format, priceToPay.toString())
                         else
-                            stringResource(com.studypur.quizx.R.string.batch_detail_enroll_free)
+                            stringResource(com.studypur.quizx.core.ui.R.string.batch_detail_enroll_free)
                     )
                 }
             }

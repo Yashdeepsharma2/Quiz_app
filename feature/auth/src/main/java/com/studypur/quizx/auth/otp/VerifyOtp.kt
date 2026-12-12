@@ -32,7 +32,6 @@ object VerifyOtp {
                     if (user != null) {
                         AuthUserWriter.ensureUser(
                             userId = user.uid,
-                            phoneNumber = phoneNumber,
                             onSuccess = onSuccess,
                             onError = onError
                         )

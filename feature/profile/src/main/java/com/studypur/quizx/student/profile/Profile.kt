@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.studypur.quizx.R
+import com.studypur.quizx.core.ui.R
 import com.studypur.quizx.auth.session.GetSession
 import kotlinx.coroutines.launch
 
@@ -47,6 +47,7 @@ fun Profile(
 ) {
     val context = LocalContext.current
     val userId = GetSession.getUserId(context).orEmpty()
+    val sessionRole = GetSession.getUserRole(context)
     LaunchedEffect(userId) { viewModel.load(userId) }
     val state by viewModel.state.collectAsState()
     val user = state.user
@@ -167,7 +168,7 @@ fun Profile(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    val badgeColor = when (currentUser.roleEnum) {
+                    val badgeColor = when (sessionRole) {
                         com.studypur.quizx.auth.session.UserRole.OWNER -> Color(0xFFFFD700)
                         com.studypur.quizx.auth.session.UserRole.CREATOR -> Color(0xFF800080)
                         com.studypur.quizx.auth.session.UserRole.STUDENT -> Color(0xFF0000FF)
@@ -176,7 +177,7 @@ fun Profile(
                     @OptIn(ExperimentalMaterial3Api::class)
                     Badge(containerColor = badgeColor) {
                         Text(
-                            text = currentUser.roleEnum.name,
+                            text = sessionRole.name,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             color = Color.White
                         )
@@ -246,7 +247,7 @@ fun Profile(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            if (currentUser.roleEnum == com.studypur.quizx.auth.session.UserRole.STUDENT) {
+            if (sessionRole == com.studypur.quizx.auth.session.UserRole.STUDENT) {
                 Button(
                     onClick = onBecomeCreatorClick,
                     modifier = Modifier.fillMaxWidth()
@@ -256,7 +257,7 @@ fun Profile(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            if (currentUser.roleEnum == com.studypur.quizx.auth.session.UserRole.OWNER) {
+            if (sessionRole == com.studypur.quizx.auth.session.UserRole.OWNER) {
                 Button(
                     onClick = onAdminPanelClick,
                     modifier = Modifier.fillMaxWidth()
@@ -278,7 +279,7 @@ fun Profile(
                 onClick = onFavouriteCategoriesClick,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Favourite Categories")
+                Text(stringResource(R.string.ui_favourite_categories))
             }
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -286,7 +287,7 @@ fun Profile(
                 onClick = onStudentAnalyticsClick,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Performance Analytics")
+                Text(stringResource(R.string.ui_performance_analytics))
             }
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -294,7 +295,7 @@ fun Profile(
                 onClick = onQuizHistoryClick,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Quiz Attempt History")
+                Text(stringResource(R.string.ui_quiz_attempt_history))
             }
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -302,7 +303,7 @@ fun Profile(
                 onClick = onMyReportsClick,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("My Reports & Replies")
+                Text(stringResource(R.string.ui_my_reports_replies))
             }
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -318,7 +319,7 @@ fun Profile(
                 onClick = onTasksClick,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("My To-Do Tasks")
+                Text(stringResource(R.string.ui_my_to_do_tasks))
             }
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -423,6 +424,7 @@ fun Profile(
             // Account deletion — Play Store policy requires this be reachable
             // from inside the app, not only from a website.
             TextButton(
+                enabled = !sessionRole.isOwner,
                 onClick = onDeleteAccountClick,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.textButtonColors(

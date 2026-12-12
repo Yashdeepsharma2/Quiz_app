@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.quiz
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -107,7 +109,7 @@ fun ManageQuiz(
                 value = state.searchQuery,
                 onValueChange = { viewModel.updateSearchQuery(it) },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Search by title...") },
+                placeholder = { Text(stringResource(R.string.ui_search_by_title)) },
                 singleLine = true
             )
 
@@ -155,21 +157,21 @@ fun ManageQuiz(
                 FilterChip(
                     selected = state.activeFilters.contains(QuizFilter.DEMO),
                     onClick = { viewModel.toggleFilter(QuizFilter.DEMO) },
-                    label = { Text("Demo") }
+                    label = { Text(stringResource(R.string.ui_demo)) }
                 )
             }
             item {
                 FilterChip(
                     selected = state.activeFilters.contains(QuizFilter.PAID),
                     onClick = { viewModel.toggleFilter(QuizFilter.PAID) },
-                    label = { Text("Paid") }
+                    label = { Text(stringResource(R.string.ui_paid)) }
                 )
             }
             item {
                 FilterChip(
                     selected = state.activeFilters.contains(QuizFilter.PINNED),
                     onClick = { viewModel.toggleFilter(QuizFilter.PINNED) },
-                    label = { Text("Pinned") }
+                    label = { Text(stringResource(R.string.ui_pinned)) }
                 )
             }
         }
@@ -267,11 +269,11 @@ fun ManageQuiz(
                     deletingTest = null
                     viewModel.delete(testId)
                 }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deletingTest = null }) { Text("Cancel") }
+                TextButton(onClick = { deletingTest = null }) { Text(stringResource(R.string.quiz_cancel)) }
             }
         )
     }
@@ -280,7 +282,7 @@ fun ManageQuiz(
     duplicatingTest?.let { test ->
         AlertDialog(
             onDismissRequest = { duplicatingTest = null },
-            title = { Text("Duplicate Quiz") },
+            title = { Text(stringResource(R.string.ui_duplicate_quiz)) },
             text = {
                 Column {
                     Text(
@@ -293,7 +295,7 @@ fun ManageQuiz(
                     OutlinedTextField(
                         value = duplicateTitle,
                         onValueChange = { duplicateTitle = it },
-                        label = { Text("Clone Title") },
+                        label = { Text(stringResource(R.string.ui_clone_title)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -310,11 +312,11 @@ fun ManageQuiz(
                         viewModel.duplicate(sourceId, uid, title)
                     }
                 ) {
-                    Text("Duplicate")
+                    Text(stringResource(R.string.ui_duplicate))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { duplicatingTest = null }) { Text("Cancel") }
+                TextButton(onClick = { duplicatingTest = null }) { Text(stringResource(R.string.quiz_cancel)) }
             }
         )
     }
@@ -358,13 +360,13 @@ private fun TestRow(
                         if (test.isDemo) {
                             AssistChip(
                                 onClick = onToggleDemo,
-                                label = { Text("Demo", style = MaterialTheme.typography.labelSmall) }
+                                label = { Text(stringResource(R.string.ui_demo), style = MaterialTheme.typography.labelSmall) }
                             )
                         }
                         if (test.isPaid) {
                             AssistChip(
                                 onClick = {},
-                                label = { Text("Paid", style = MaterialTheme.typography.labelSmall) }
+                                label = { Text(stringResource(R.string.ui_paid), style = MaterialTheme.typography.labelSmall) }
                             )
                         }
                     }
@@ -379,21 +381,21 @@ private fun TestRow(
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onAddQuestion, modifier = Modifier.weight(1f)) { Text("Add") }
-                OutlinedButton(onClick = onManageQuestions, modifier = Modifier.weight(1f)) { Text("Manage") }
+                Button(onClick = onAddQuestion, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.ui_add)) }
+                OutlinedButton(onClick = onManageQuestions, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.ui_manage)) }
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onHostLive, modifier = Modifier.weight(1f)) {
-                    Text("Host Live")
+                    Text(stringResource(R.string.ui_host_live))
                 }
                 OutlinedButton(onClick = onManageAttempts, modifier = Modifier.weight(1f)) {
-                    Text("Manage Attempts")
+                    Text(stringResource(R.string.ui_manage_attempts))
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = onEdit) { Text("Edit") }
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.action_edit)) }
                 TextButton(enabled = !isWorking, onClick = onDuplicateRequest) {
                     Text(if (isWorking) "Working..." else "Duplicate")
                 }
@@ -401,7 +403,7 @@ private fun TestRow(
                 if (availableSeries.isNotEmpty()) {
                     Box {
                         TextButton(enabled = !isWorking, onClick = { seriesMenuExpanded = true }) {
-                            Text("To Series")
+                            Text(stringResource(R.string.ui_to_series))
                         }
                         DropdownMenu(
                             expanded = seriesMenuExpanded,
@@ -449,7 +451,7 @@ private fun TestRow(
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     )
-                ) { Text("Delete") }
+                ) { Text(stringResource(R.string.action_delete)) }
             }
         }
     }

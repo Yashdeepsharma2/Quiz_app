@@ -134,16 +134,23 @@ async function joinLiveSession(userId, data) {
     const sessionRef = db.collection(LIVE_SESSIONS_COLLECTION).doc(sessionId);
     const participantRef = sessionRef.collection("participants").doc(userId);
 
+    const avatarUrl = (await db.collection("users").doc(userId).get()).data()?.avatarUrl || "";
     await db.runTransaction(async (tx) => {
-        const existing = await tx.get(participantRef);
+        // The lobby or join code may change after the lookup and before the
+        // transaction. Never recreate access for a closed or deleted lobby.
+        const [session, existing] = await Promise.all([tx.get(sessionRef), tx.get(participantRef)]);
+        if (!session.exists || session.data().status !== "LOBBY" || session.data().joinCode !== code) {
+            throw new functions.https.HttpsError("failed-precondition", "Session is no longer open.");
+        }
         const now = Date.now();
         if (existing.exists) {
             // Re-join (lost connection); refresh lastSeenAt + clear `left`.
-            tx.update(participantRef, { lastSeenAt: now, left: false });
+            tx.update(participantRef, { lastSeenAt: now, left: false, avatarUrl });
             return;
         }
         tx.set(participantRef, {
             userId,
+            avatarUrl,
             displayName: typeof displayName === "string" ? displayName.slice(0, 64) : "",
             joinedAt: now,
             score: 0,

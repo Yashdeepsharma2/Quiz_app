@@ -1,5 +1,7 @@
 package com.studypur.quizx.live
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -64,7 +66,7 @@ fun LiveCreateScreen(
         OutlinedTextField(
             value = seconds,
             onValueChange = { seconds = it.filter { ch -> ch.isDigit() }.take(3) },
-            label = { Text("Seconds per question") },
+            label = { Text(stringResource(R.string.live_host_seconds_label)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )

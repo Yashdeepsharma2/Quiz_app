@@ -1,0 +1,7 @@
+1. What is the capital of India?
+A. Mumbai
+B. New Delhi
+C. Kolkata
+D. Chennai
+Answer: B
+Explanation: New Delhi is the capital.

@@ -75,6 +75,8 @@ function createReportManagementHandlers({
     async function loadUser(userId) {
         const snap = await firestore.collection("users").doc(userId).get();
         const user = snap.exists ? (snap.data() || {}) : {};
+        const access = require('../access');
+        access.requireProfileRole(user, access.roles);
         return {
             ...user,
             role: typeof user.role === "string" ? user.role : "STUDENT",

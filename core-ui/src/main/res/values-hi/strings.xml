@@ -1,0 +1,368 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Hindi translations.
+
+  STATUS: Machine-generated then self-reviewed by an LLM. Has NOT been
+  reviewed by a native Hindi speaker yet. Common loanwords (बुकमार्क, ओटीपी,
+  सेव, एडिट, रिफ़्रेश, लॉग आउट, रिफ़ंड, डाउनलोड, साइन-इन) are intentionally retained because Indian app
+  users recognise them better than full-Sanskrit equivalents — confirm this
+  preference with your reviewer.
+
+  Open questions for the reviewer:
+  - Whether to use "क्विज़-एक्स" or keep "QuizX" as a brand mark.
+  - Sentence-final ending: "हों।" vs "हों" (with vs without purna viraam) —
+    used both ways in popular apps; pick one and apply consistently.
+  - Formal vs informal "you" form: currently using polite plural (आपका,
+    शामिल हों). Confirm this matches your target audience's expectations.
+
+  Phase 4 additions translate "refund" as "रिफ़ंड" (loanword); some
+  publishers prefer "धन वापसी" — flag for the reviewer.
+
+  See `docs/HINDI_REVIEW_NOTES.md` for the full list of strings flagged for
+  manual review. File is at full parity with values/strings.xml as of
+  Phase 4 additions: My Payments + Refunds, My Downloads, Account Recovery.
+-->
+<resources>
+    <string name="app_name">क्विज़-एक्स</string>
+
+    <string name="nav_home">होम</string>
+    <string name="nav_my_courses">मेरे कोर्स</string>
+    <string name="nav_history">इतिहास</string>
+    <string name="nav_profile">प्रोफ़ाइल</string>
+
+    <string name="action_save">सेव</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_delete">हटाएँ</string>
+    <string name="action_edit">एडिट करें</string>
+    <string name="action_retry">पुनः प्रयास करें</string>
+    <string name="action_close">बंद करें</string>
+    <string name="action_back">वापस</string>
+    <string name="action_next">अगला</string>
+    <string name="action_submit">जमा करें</string>
+    <string name="action_search">खोजें</string>
+    <string name="action_refresh">रिफ़्रेश करें</string>
+    <string name="action_logout">लॉग आउट करें</string>
+    <string name="action_done">हो गया</string>
+
+    <string name="auth_login_title">QuizX में आपका स्वागत है</string>
+    <string name="auth_login_phone_hint">फ़ोन नंबर</string>
+    <string name="auth_login_email_hint">ईमेल पता</string>
+    <string name="auth_login_send_otp">ओटीपी भेजें</string>
+    <string name="auth_login_send_link">मैजिक लिंक भेजें</string>
+    <string name="auth_login_google">Google से जारी रखें</string>
+    <string name="auth_login_remember_me">इस डिवाइस पर मुझे याद रखें</string>
+    <string name="auth_login_use_email">ईमेल का उपयोग करें</string>
+    <string name="auth_login_use_phone">फ़ोन का उपयोग करें</string>
+    <string name="auth_otp_title">ओटीपी सत्यापित करें</string>
+    <string name="auth_otp_resend">ओटीपी फिर भेजें</string>
+    <string name="auth_otp_resent">ओटीपी पुनः भेज दिया गया।</string>
+
+    <string name="dashboard_continue_learning">सीखना जारी रखें</string>
+    <string name="dashboard_recommended">अनुशंसित</string>
+    <string name="dashboard_popular_tests">लोकप्रिय मॉक टेस्ट</string>
+    <string name="dashboard_no_courses_title">अभी कोई कोर्स नहीं</string>
+    <string name="dashboard_no_courses_cta">उपलब्ध बैच देखें</string>
+    <string name="dashboard_join_live_title">लाइव क्विज़</string>
+    <string name="dashboard_join_live_subtitle">कोड डालकर लाइव सेशन में शामिल हों।</string>
+    <string name="dashboard_join_live_action">शामिल हों</string>
+
+    <string name="profile_my_bookmarks">मेरे बुकमार्क</string>
+    <string name="profile_offers">ऑफ़र</string>
+    <string name="profile_my_notes">मेरे नोट्स</string>
+    <string name="profile_refer_earn">रेफ़र करें और पुरस्कार पाएँ</string>
+    <string name="profile_link_email">ईमेल लिंक करें / रिकवरी सेट करें</string>
+    <string name="profile_settings">सेटिंग्स</string>
+    <string name="profile_become_creator">क्रिएटर बनें</string>
+    <string name="profile_admin_panel">एडमिन पैनल</string>
+    <string name="profile_logout_confirm_title">लॉग आउट करें?</string>
+    <string name="profile_logout_confirm_message">अपने खाते में पहुँचने के लिए आपको पुनः साइन इन करना होगा।</string>
+    <string name="profile_logout_confirm_progress">लॉग आउट हो रहा है…</string>
+
+    <string name="offline_banner">ऑफ़लाइन मोड - कैश्ड डेटा दिख रहा है</string>
+    <string name="error_generic">कुछ गड़बड़ हो गई। कृपया फिर से प्रयास करें।</string>
+    <string name="error_network">सर्वर तक नहीं पहुँचा जा सका।</string>
+
+    <string name="empty_no_data_title">कोई डेटा नहीं</string>
+    <string name="empty_offline_title">आप ऑफ़लाइन हैं</string>
+    <string name="empty_offline_description">अपना कनेक्शन जाँचें और पुनः प्रयास करें।</string>
+
+    <string name="bookmarks_empty_title">अभी कोई बुकमार्क नहीं</string>
+    <string name="bookmarks_empty_description">क्विज़ रिव्यू में किसी प्रश्न पर बुकमार्क आइकन दबाकर उसे यहाँ सेव करें।</string>
+    <string name="notes_empty_title">अभी कोई नोट नहीं</string>
+    <string name="notes_empty_description">पहला नोट बनाने के लिए + दबाएँ।</string>
+    <string name="notes_new">नया नोट</string>
+    <string name="notes_edit">नोट संपादित करें</string>
+    <string name="notes_title_hint">शीर्षक (वैकल्पिक)</string>
+    <string name="notes_body_hint">विवरण</string>
+
+    <string name="live_join_title">लाइव क्विज़ में शामिल हों</string>
+    <string name="live_join_hint">अपने होस्ट द्वारा साझा किया गया 6-अक्षर कोड दर्ज करें।</string>
+    <string name="live_join_code_label">कोड</string>
+    <string name="live_host_create_title">लाइव क्विज़ होस्ट करें</string>
+    <string name="live_host_seconds_label">प्रति प्रश्न सेकंड</string>
+    <string name="live_host_create_button">सेशन बनाएँ</string>
+
+    <string name="notifications_title">सूचनाएँ</string>
+    <string name="notifications_empty">अभी कोई सूचना नहीं।</string>
+
+    <!-- Pagination footers — added in Phase 1 UI Load-more wiring. -->
+    <string name="pagination_load_older_bookmarks">पुराने बुकमार्क लोड करें</string>
+    <string name="pagination_load_older_results">पुराने परिणाम लोड करें</string>
+    <string name="pagination_load_older_reports">पुरानी रिपोर्ट्स लोड करें</string>
+
+    <!-- Notes screen confirmations -->
+    <string name="notes_delete_title">नोट हटाएँ?</string>
+    <string name="notes_delete_message">यह नोट स्थायी रूप से हटा दिया जाएगा।</string>
+
+    <!-- Battle history — added in Phase 1. -->
+    <string name="battle_history_title">बैटल इतिहास</string>
+    <string name="battle_history_empty_title">अभी कोई बैटल नहीं</string>
+    <string name="battle_history_empty_description">किसी अन्य छात्र के साथ खेली गई बैटलें यहाँ दिखेंगी।</string>
+    <string name="battle_history_error_title">बैटल इतिहास लोड नहीं हो सका</string>
+    <string name="battle_outcome_won">जीत</string>
+    <string name="battle_outcome_lost">हार</string>
+    <string name="battle_outcome_draw">ड्रा</string>
+    <string name="battle_outcome_self_forfeit">आपने हार मानी</string>
+    <string name="battle_outcome_other_forfeit">प्रतिद्वंद्वी ने हार मानी</string>
+    <string name="battle_outcome_in_progress">जारी है</string>
+
+    <!-- Resume live session prompt — added in Phase 1. -->
+    <string name="live_resume_title">लाइव क्लास फिर से शुरू करें?</string>
+    <string name="live_resume_message">आप अभी भी \"%1$s\" में भागीदार हैं। फिर से शामिल होने के लिए "Resume" दबाएँ।</string>
+    <string name="live_resume_message_default">एक लाइव क्लास</string>
+    <string name="live_resume_action">फिर से शुरू करें</string>
+    <string name="live_resume_dismiss">अभी नहीं</string>
+
+    <!-- Batch detail buttons -->
+    <string name="batch_detail_materials">सामग्री</string>
+    <string name="batch_detail_quizzes">क्विज़</string>
+    <string name="batch_detail_enroll_free">मुफ़्त में नामांकन करें</string>
+    <string name="batch_detail_buy_format">₹%1$s में खरीदें</string>
+
+    <!-- Force-update gate — added in Phase 3. -->
+    <string name="force_update_title">अपडेट आवश्यक</string>
+    <string name="force_update_default_message">QuizX का नया संस्करण उपलब्ध है। जारी रखने के लिए कृपया अपडेट करें।</string>
+    <string name="force_update_action">अभी अपडेट करें</string>
+
+    <!-- LiveHost analytics — added in Phase 3. -->
+    <string name="live_host_avg_accuracy_format">औसत सटीकता: %1$d%%</string>
+    <string name="live_host_question_label_format">प्र.%1$d</string>
+    <string name="live_host_question_stats_format">%1$d/%2$d · %3$d%%</string>
+    <string name="live_host_round_correct_format">%1$d में से %2$d सही</string>
+    <string name="live_host_round_accuracy_format">%1$d%% सटीकता</string>
+    <string name="live_host_round_answered_format">%1$d/%2$d ने उत्तर दिया</string>
+
+    <!-- Payment flow snackbars -->
+    <string name="payment_unable_to_start">भुगतान शुरू नहीं हो सका।</string>
+    <string name="payment_couldnt_create_order_format">ऑर्डर नहीं बना सका: %1$s</string>
+    <string name="payment_initiation_error_format">भुगतान शुरू करने में त्रुटि: %1$s</string>
+    <string name="payment_unknown_error">अज्ञात त्रुटि</string>
+    <string name="payment_unlocked_free">मुफ़्त में सफलतापूर्वक अनलॉक किया गया।</string>
+    <string name="payment_unlock_failed_format">अनलॉक विफल: %1$s</string>
+
+    <!-- Session events -->
+    <string name="session_logged_out_other_device">किसी अन्य डिवाइस से लॉग आउट कर दिया गया।</string>
+
+    <!-- My Payments + Refunds — added in Phase 4. -->
+    <string name="my_payments_title">मेरे भुगतान</string>
+    <string name="my_payments_empty_title">अभी कोई भुगतान नहीं</string>
+    <string name="my_payments_empty_description">आपकी की गई खरीदारी यहाँ दिखेगी।</string>
+    <string name="my_payments_error_title">भुगतान लोड नहीं हो सके</string>
+    <string name="my_payments_amount_format">राशि: ₹%1$s</string>
+    <string name="my_payments_status_format">स्थिति: %1$s</string>
+    <string name="refund_request_button">रिफ़ंड का अनुरोध करें</string>
+    <string name="refund_status_pending">रिफ़ंड लंबित</string>
+    <string name="refund_status_approved">रिफ़ंड हो गया</string>
+    <string name="refund_status_rejected">रिफ़ंड अस्वीकृत</string>
+    <string name="refund_dialog_title">रिफ़ंड का अनुरोध करें</string>
+    <string name="refund_dialog_summary_format">%2$s के लिए ₹%1$s का रिफ़ंड।</string>
+    <string name="refund_dialog_reason_prompt">कारण बताएँ ताकि हम जल्दी समीक्षा कर सकें:</string>
+    <string name="refund_dialog_reason_label">कारण</string>
+    <string name="refund_dialog_char_count_format">%1$d/%2$d अक्षर</string>
+    <string name="refund_dialog_submit">जमा करें</string>
+    <string name="refund_dialog_submitting">जमा हो रहा है…</string>
+    <string name="refund_submitted_success">रिफ़ंड अनुरोध जमा कर दिया गया।</string>
+
+    <!-- My Downloads — added in Phase 4. -->
+    <string name="my_downloads_title">मेरे डाउनलोड</string>
+    <string name="my_downloads_empty_title">अभी तक कुछ डाउनलोड नहीं</string>
+    <string name="my_downloads_empty_description">किसी वीडियो या पीडीएफ़ पर डाउनलोड आइकन दबाकर उसे ऑफ़लाइन इस्तेमाल के लिए सेव करें।</string>
+    <string name="my_downloads_error_title">डाउनलोड सूची नहीं मिल सकी</string>
+    <string name="my_downloads_delete_title">डाउनलोड हटाएँ?</string>
+    <string name="my_downloads_delete_message_format">\"%1$s\" इस डिवाइस से हटा दिया जाएगा। यदि आप अभी भी नामांकित हैं तो आप बाद में पुनः डाउनलोड कर सकते हैं।</string>
+    <string name="my_downloads_delete_video_label">डाउनलोड हटाएँ</string>
+
+    <!-- Account recovery — added in Phase 4. -->
+    <string name="recovery_title">साइन इन करने में परेशानी?</string>
+    <string name="recovery_email_heading">ईमेल से साइन-इन लिंक पाएँ</string>
+    <string name="recovery_email_description">अपने खाते से लिंक किया गया ईमेल पता दर्ज करें। आप बिना पासवर्ड वाला साइन-इन लिंक या पासवर्ड रीसेट ईमेल मंगा सकते हैं।</string>
+    <string name="recovery_email_label">ईमेल पता</string>
+    <string name="recovery_send_link">साइन-इन लिंक भेजें</string>
+    <string name="recovery_send_password_reset">पासवर्ड रीसेट ईमेल भेजें</string>
+    <string name="recovery_sending">भेजा जा रहा है…</string>
+    <string name="recovery_link_sent">साइन-इन लिंक भेज दिया गया। अपना इनबॉक्स देखें।</string>
+    <string name="recovery_password_reset_sent">पासवर्ड रीसेट ईमेल भेज दिया गया। अपना इनबॉक्स देखें।</string>
+    <string name="recovery_invalid_email">कृपया एक वैध ईमेल पता दर्ज करें।</string>
+    <string name="recovery_send_link_failed">लिंक नहीं भेजा जा सका।</string>
+    <string name="recovery_password_reset_failed">पासवर्ड रीसेट ईमेल नहीं भेजा जा सका।</string>
+    <string name="recovery_lost_both_heading">फ़ोन और ईमेल दोनों तक पहुँच नहीं?</string>
+    <string name="recovery_lost_both_description">किसी भी पते से support@studypur.com पर ईमेल करें। हम खरीद इतिहास और हाल की गतिविधि का उपयोग करके आपके खाते की पुष्टि करेंगे, और फिर एक रिकवरी चैनल फिर से लिंक करेंगे।</string>
+    <string name="login_trouble_action">साइन इन करने में परेशानी?</string>
+
+    <!-- Profile entries added in Phase 4 -->
+    <string name="profile_battle_history">बैटल इतिहास</string>
+    <string name="profile_my_payments">मेरे भुगतान और रिफ़ंड</string>
+    <string name="profile_my_downloads">मेरे डाउनलोड</string>
+
+    <!-- Dashboard module-by-module migration. Loanwords + short labels
+         translated below; longer strings (search hint, partial-load error)
+         omitted intentionally so runtime falls back to English while
+         awaiting translator review. -->
+    <string name="dashboard_explore_categories">श्रेणियाँ देखें</string>
+    <string name="dashboard_recommended_for_you">आपके लिए सुझाव</string>
+    <string name="dashboard_see_all">सभी देखें</string>
+    <string name="dashboard_no_recommendations">अभी कोई सुझाव नहीं।</string>
+    <string name="dashboard_no_popular_tests">कोई लोकप्रिय टेस्ट नहीं मिला।</string>
+    <string name="dashboard_attempt_now">अभी हल करें</string>
+    <string name="dashboard_progress_format">%1$d%% पूरा</string>
+    <string name="dashboard_test_meta_format">%1$d प्रश्न • %2$d मिनट</string>
+    <string name="dashboard_price_format">₹%1$s</string>
+    <string name="dashboard_streak_format">🔥 %1$d</string>
+    <string name="dashboard_coins_format">🪙 %1$d</string>
+
+    <!-- Long-form copy added back in for parity with values/. Both flagged
+         for translator review — these are full sentences and the
+         machine translation may need rephrasing for natural Hindi. -->
+    <string name="dashboard_partial_load_error">कुछ कंटेंट लोड नहीं हो सका। फिर से प्रयास करने के लिए नीचे खींचें।</string>
+    <string name="dashboard_search_hint">परीक्षा, बैच, टेस्ट खोजें…</string>
+    <!-- contentDescription strings (talkback). -->
+    <string name="cd_refresh">रिफ़्रेश</string>
+    <string name="cd_leaderboard">लीडरबोर्ड</string>
+    <string name="cd_notifications">सूचनाएँ</string>
+    <string name="cd_profile">प्रोफ़ाइल</string>
+    <string name="cd_search">खोजें</string>
+    <string name="cd_play">चलाएँ</string>
+
+    <!-- Profile legacy entries — translator review needed for the longer
+         description strings; loanwords and headings translated here. -->
+    <string name="profile_title">मेरी प्रोफ़ाइल</string>
+    <string name="profile_user_id_format">यूज़र ID: %1$s</string>
+    <string name="profile_phone_format">फ़ोन: %1$s</string>
+    <string name="profile_achievements_heading">मेरी उपलब्धियाँ</string>
+    <string name="profile_no_badges">अभी कोई बैज नहीं। सीखते रहें!</string>
+    <string name="profile_about_heading">के बारे में</string>
+    <string name="profile_privacy_policy">गोपनीयता नीति</string>
+    <string name="profile_terms_of_service">सेवा की शर्तें</string>
+    <string name="profile_refund_policy">रिफ़ंड नीति</string>
+    <string name="profile_delete_account">खाता हटाएँ</string>
+    <string name="profile_user_not_found">उपयोगकर्ता डेटा नहीं मिला।</string>
+
+    <!-- Edit Profile screen (Phase 5) -->
+    <string name="profile_edit_action">प्रोफ़ाइल एडिट करें</string>
+    <string name="edit_profile_title">प्रोफ़ाइल एडिट करें</string>
+    <string name="edit_profile_avatar_heading">प्रोफ़ाइल फ़ोटो</string>
+    <string name="edit_profile_change_photo">फ़ोटो बदलें</string>
+    <string name="edit_profile_uploading">अपलोड हो रहा है…</string>
+    <string name="edit_profile_display_name_heading">डिस्प्ले नाम</string>
+    <string name="edit_profile_display_name_label">डिस्प्ले नाम</string>
+    <string name="edit_profile_display_name_help">बैटल, लाइव क्लास और लीडरबोर्ड में दूसरे छात्रों को दिखाया जाएगा।</string>
+    <string name="edit_profile_display_name_count_format">%1$d/%2$d</string>
+    <string name="edit_profile_save">सेव करें</string>
+    <string name="edit_profile_saving">सेव हो रहा है…</string>
+    <string name="edit_profile_saved">सेव हो गया।</string>
+    <string name="edit_profile_default_name_format">उपयोगकर्ता %1$s</string>
+
+    <!-- Profile settings -->
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_theme">थीम</string>
+    <string name="settings_language">भाषा</string>
+    <string name="settings_system">सिस्टम</string>
+    <string name="settings_light">लाइट</string>
+    <string name="settings_dark">डार्क</string>
+    <string name="settings_language_english">अंग्रेज़ी</string>
+    <string name="settings_language_hindi">हिंदी</string>
+
+    <!-- Creator application -->
+    <string name="creator_request_title">क्रिएटर बनें</string>
+    <string name="creator_request_description">हमें बताएँ कि आप क्या पढ़ाना चाहते हैं। पब्लिशिंग एक्सेस देने से पहले ओनर क्रिएटर आवेदन की समीक्षा करते हैं।</string>
+    <string name="creator_request_display_name">क्रिएटर/डिस्प्ले नाम *</string>
+    <string name="creator_request_subjects">आपके विषय या परीक्षाएँ *</string>
+    <string name="creator_request_experience">शिक्षण अनुभव *</string>
+    <string name="creator_request_portfolio">सैंपल चैनल या पोर्टफ़ोलियो लिंक</string>
+    <string name="creator_request_bio">छोटा शिक्षण प्लान *</string>
+    <string name="creator_request_submit">आवेदन जमा करें</string>
+
+    <!-- Email verification status (Phase 5) -->
+    <string name="profile_email_verified">ईमेल सत्यापित</string>
+    <string name="profile_email_unverified">ईमेल सत्यापित नहीं</string>
+    <string name="profile_email_verify_send">सत्यापन ईमेल भेजें</string>
+    <string name="profile_email_verify_sending">भेजा जा रहा है…</string>
+    <string name="profile_email_verify_sent">सत्यापन ईमेल भेज दिया गया। अपना इनबॉक्स देखें।</string>
+    <string name="profile_email_verify_failed_format">नहीं भेजा जा सका: %1$s</string>
+    <string name="profile_email_verify_no_email">सत्यापन के लिए पहले ईमेल लिंक करें।</string>
+
+    <!-- Notification mark-all-read + deep-link (Phase 5) -->
+    <string name="notifications_mark_all_read">सभी पढ़ी हुई के रूप में चिह्नित करें</string>
+    <string name="notifications_mark_all_read_done">सभी सूचनाएँ पढ़ी हुई के रूप में चिह्नित।</string>
+    <string name="notifications_mark_all_read_failed">सभी को पढ़ी हुई चिह्नित नहीं किया जा सका।</string>
+
+    <!-- Subscriptions (Phase 6) -->
+    <string name="subscriptions_title">योजनाएँ और सदस्यताएँ</string>
+    <string name="subscriptions_empty_title">अभी कोई योजना उपलब्ध नहीं</string>
+    <string name="subscriptions_empty_description">जल्द ही जाँचें — आपके क्रिएटर ने अभी तक कोई सब्सक्रिप्शन योजना प्रकाशित नहीं की है।</string>
+    <string name="subscriptions_error_title">योजनाएँ लोड नहीं हो सकीं</string>
+    <string name="subscriptions_price_format">₹%1$s / %2$s</string>
+    <string name="subscriptions_period_monthly">महीना</string>
+    <string name="subscriptions_period_quarterly">तिमाही</string>
+    <string name="subscriptions_period_yearly">वर्ष</string>
+    <string name="subscriptions_subscribe">सब्सक्राइब करें</string>
+    <string name="subscriptions_subscribing">सब्सक्राइब हो रहा है…</string>
+    <string name="subscriptions_active_label">सक्रिय</string>
+    <string name="subscriptions_pending_label">लंबित</string>
+    <string name="subscriptions_cancelled_label">रद्द हो रहा है — नवीनीकरण तक पहुँच रहेगी</string>
+    <string name="subscriptions_cancel">सब्सक्रिप्शन रद्द करें</string>
+    <string name="subscriptions_cancel_dialog_title">यह सब्सक्रिप्शन रद्द करें?</string>
+    <string name="subscriptions_cancel_dialog_message">वर्तमान बिलिंग अवधि के अंत तक आपकी पहुँच रहेगी। उसके बाद सब्सक्रिप्शन का नवीनीकरण नहीं होगा।</string>
+    <string name="subscriptions_cancel_confirm">हाँ, रद्द करें</string>
+    <string name="subscriptions_cancel_keep">सब्सक्रिप्शन रखें</string>
+    <string name="subscriptions_cancel_done">सब्सक्रिप्शन रद्द करने का अनुरोध स्वीकार किया गया।</string>
+    <string name="subscriptions_includes_format">%1$d बैच शामिल हैं</string>
+    <string name="subscriptions_includes_all">वर्तमान और भविष्य के सभी बैच शामिल हैं</string>
+    <string name="subscriptions_failed_format">पूरा नहीं हो सका: %1$s</string>
+    <string name="profile_my_subscriptions">मेरी सदस्यताएँ</string>
+
+    <!-- Home-screen widget (Phase 8) -->
+    <string name="widget_streak_label">स्ट्रीक</string>
+    <string name="widget_coins_label">सिक्के</string>
+    <string name="widget_streak_emoji">🔥</string>
+    <string name="widget_coin_emoji">🪙</string>
+    <string name="widget_streak_description">QuizX से दैनिक स्ट्रीक और सिक्कों का बैलेंस।</string>
+    <string name="quiz_pending">उत्तर इस डिवाइस पर सहेजे गए हैं। सिंक का इंतज़ार है।</string>
+    <string name="quiz_result_unavailable">परिणाम उपलब्ध नहीं है। फिर से प्रयास करें।</string>
+    <string name="quiz_confirm">परीक्षा जमा करें?</string>
+    <string name="quiz_confirm_message">आपके मौजूदा उत्तर जमा हो जाएंगे। इसके बाद आप इन्हें बदल नहीं सकेंगे।</string>
+    <string name="quiz_cancel">रद्द करें</string>
+    <string name="quiz_rough">रफ़</string>
+    <string name="quiz_submit">जमा करें</string>
+    <string name="quiz_palette">प्रश्न सूची</string>
+    <string name="quiz_questions">प्रश्न सूची</string>
+    <string name="quiz_clear_answer">उत्तर हटाएँ</string>
+    <string name="quiz_prev">पिछला</string>
+    <string name="quiz_next">अगला</string>
+    <string name="quiz_rough_work">रफ़ कार्य</string>
+    <string name="quiz_new">नया</string>
+    <string name="quiz_undo">पूर्ववत करें</string>
+    <string name="quiz_redo">दोहराएँ</string>
+    <string name="quiz_clear">साफ़ करें</string>
+    <string name="quiz_math">गणित के नोट्स</string>
+    <string name="quiz_done">हो गया</string>
+    <string name="quiz_submit_now">अभी जमा करें</string>
+    <string name="quiz_submitting">जमा हो रहा है…</string>
+    <string name="quiz_unavailable">परीक्षा उपलब्ध नहीं है</string>
+    <string name="quiz_empty">परीक्षा लोड नहीं हुई या इसमें कोई प्रश्न नहीं है।</string>
+    <string name="quiz_load_error">परीक्षा लोड नहीं हो सकी।</string>
+    <string name="quiz_saved">परीक्षा सहेज ली गई है। सिंक का इंतज़ार है।</string>
+    <string name="quiz_paused">परीक्षा रोक दी गई है।</string>
+    <string name="quiz_resumed">परीक्षा फिर से शुरू हो गई है।</string>
+    <string name="quiz_write_error">प्रगति सहेजी नहीं गई। फिर से प्रयास करें।</string>
+</resources>

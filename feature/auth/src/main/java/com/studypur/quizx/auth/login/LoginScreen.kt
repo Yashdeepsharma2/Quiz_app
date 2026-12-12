@@ -1,29 +1,19 @@
 package com.studypur.quizx.auth.login
 
 import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.studypur.quizx.R
-import com.studypur.quizx.api.user.GetUserApi
-import com.studypur.quizx.auth.email.SendEmailLink
-import com.studypur.quizx.auth.otp.SendOtp
-import com.studypur.quizx.auth.otp.VerifyOtp
-import com.studypur.quizx.auth.session.SaveSession
-import com.studypur.quizx.auth.email.EmailPasswordAuth
-import com.studypur.quizx.ui.state.AppMessage
-import kotlinx.coroutines.launch
+import com.studypur.quizx.core.ui.R
 
 private data class Country(val name: String, val dialCode: String, val flag: String)
 
@@ -40,57 +30,20 @@ private val SupportedCountries = listOf(
     Country("Bangladesh", "+880", "🇧🇩")
 )
 
-fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
 @Composable
-fun LoginScreen(
-    onNavigateToOtp: (verificationId: String, phoneNumber: String, rememberMe: Boolean) -> Unit,
-    onEmailLinkSent: () -> Unit,
-    onAutoLoginSuccess: () -> Unit = {},
-    onTroubleSigningIn: () -> Unit = {},
-    onNavigateToRegister: () -> Unit = {}
-) {
-    val context = LocalContext.current
-    val showMessage = AppMessage.show()
-    val coroutineScope = rememberCoroutineScope()
+fun LoginScreen(vm: AuthViewModel, activity: Activity, onTroubleSigningIn: () -> Unit) {
+    val state by vm.state.collectAsState()
+    val isLoading = state.busy
     var isEmailLogin by remember { mutableStateOf(false) }
     var isPasswordLogin by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var isLoading by remember { mutableStateOf(false) }
     var rememberMe by remember { mutableStateOf(true) }
     var selectedCountry by remember { mutableStateOf(SupportedCountries.first()) }
     var countryMenuExpanded by remember { mutableStateOf(false) }
-    val googleLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        GoogleAuth.handleResult(
-            data = result.data,
-            onSuccess = { userId ->
-                coroutineScope.launch {
-                    val role = GetUserApi.getUser(userId)?.roleEnum
-                        ?: com.studypur.quizx.auth.session.UserRole.STUDENT
-                    SaveSession.execute(context, userId, role, rememberMe)
-                    com.studypur.quizx.common.Analytics.loginSuccess("google")
-                    isLoading = false
-                    onAutoLoginSuccess()
-                }
-            },
-            onError = { exception ->
-                isLoading = false
-                com.studypur.quizx.common.Analytics.loginFailure("google", exception.message)
-                showMessage(exception.message ?: "Google sign-in failed")
-            }
-        )
-    }
-
     Column(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxSize().verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -100,17 +53,7 @@ fun LoginScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedButton(
-            onClick = {
-                isLoading = true
-                com.studypur.quizx.common.Analytics.loginStart("google")
-                try {
-                    googleLauncher.launch(GoogleAuth.signInIntent(context))
-                } catch (e: Exception) {
-                    isLoading = false
-                    com.studypur.quizx.common.Analytics.loginFailure("google", e.message)
-                    showMessage(e.message ?: "Google sign-in failed")
-                }
-            },
+            onClick = { vm.google(activity, rememberMe) },
             modifier = Modifier.fillMaxWidth(),
             enabled = !isLoading
         ) {
@@ -123,15 +66,17 @@ fun LoginScreen(
             @OptIn(ExperimentalMaterial3Api::class)
             FilterChip(
                 selected = !isEmailLogin,
+                enabled = !isLoading,
                 onClick = { isEmailLogin = false; input = "" },
-                label = { Text("Phone") }
+                label = { Text(stringResource(R.string.ui_phone)) }
             )
             Spacer(modifier = Modifier.width(16.dp))
             @OptIn(ExperimentalMaterial3Api::class)
             FilterChip(
                 selected = isEmailLogin,
+                enabled = !isLoading,
                 onClick = { isEmailLogin = true; input = "" },
-                label = { Text("Email") }
+                label = { Text(stringResource(R.string.ui_email)) }
             )
         }
 
@@ -141,7 +86,7 @@ fun LoginScreen(
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
-                label = { Text("Email Address") },
+                label = { Text(stringResource(R.string.ui_email_address)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
@@ -153,8 +98,9 @@ fun LoginScreen(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Password") },
+                    label = { Text(stringResource(R.string.ui_password)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     enabled = !isLoading
@@ -163,7 +109,7 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { isPasswordLogin = !isPasswordLogin }) {
+                TextButton(enabled = !isLoading, onClick = { isPasswordLogin = !isPasswordLogin }) {
                     Text(if (isPasswordLogin) "Use Magic Link Instead" else "Use Password Instead")
                 }
             }
@@ -179,7 +125,7 @@ fun LoginScreen(
                         value = "${selectedCountry.flag} ${selectedCountry.dialCode}",
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Code") },
+                        label = { Text(stringResource(R.string.live_join_code_label)) },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryMenuExpanded)
                         },
@@ -209,7 +155,7 @@ fun LoginScreen(
                     onValueChange = { newValue ->
                         input = newValue.filter { it.isDigit() }.take(15)
                     },
-                    label = { Text("Phone Number") },
+                    label = { Text(stringResource(R.string.ui_phone_number)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     modifier = Modifier.weight(1f),
                     singleLine = true,
@@ -236,104 +182,10 @@ fun LoginScreen(
 
         Button(
             onClick = {
-                if (input.isNotBlank()) {
-                    val activity = context.findActivity()
-                    if (activity == null) {
-                        showMessage("Activity context not found")
-                        return@Button
-                    }
-                    isLoading = true
-
-                    if (isEmailLogin) {
-                        if (isPasswordLogin) {
-                            if (password.isBlank()) {
-                                isLoading = false
-                                showMessage("Please enter a password.")
-                                return@Button
-                            }
-                            com.studypur.quizx.common.Analytics.loginStart("email_password")
-                            EmailPasswordAuth.signInWithEmailAndPassword(
-                                email = input.trim(),
-                                password = password,
-                                onSuccess = { userId ->
-                                    coroutineScope.launch {
-                                        val role = GetUserApi.getUser(userId)?.roleEnum
-                                            ?: com.studypur.quizx.auth.session.UserRole.STUDENT
-                                        SaveSession.execute(context, userId, role, rememberMe)
-                                        com.studypur.quizx.common.Analytics.loginSuccess("email_password")
-                                        isLoading = false
-                                        onAutoLoginSuccess()
-                                    }
-                                },
-                                onError = { exception ->
-                                    isLoading = false
-                                    com.studypur.quizx.common.Analytics.loginFailure("email_password", exception.message)
-                                    showMessage(exception.message ?: "Login failed")
-                                }
-                            )
-                        } else {
-                            com.studypur.quizx.common.Analytics.loginStart("email")
-                            SendEmailLink.execute(
-                                context = context,
-                                email = input.trim(),
-                                rememberMe = rememberMe,
-                                onSuccess = {
-                                    isLoading = false
-                                    showMessage("Link sent! Check your email.")
-                                    onEmailLinkSent()
-                                },
-                                onError = { exception ->
-                                    isLoading = false
-                                    com.studypur.quizx.common.Analytics.loginFailure("email", exception.message)
-                                    showMessage(exception.message ?: "Login failed")
-                                }
-                            )
-                        }
-                    } else {
-                        if (input.length < 6) {
-                            isLoading = false
-                            showMessage("Enter a valid phone number.")
-                            return@Button
-                        }
-                        val fullNumber = "${selectedCountry.dialCode}$input"
-                        com.studypur.quizx.common.Analytics.loginStart("phone")
-                        SendOtp.execute(
-                            activity = activity,
-                            phoneNumber = fullNumber,
-                            onCodeSent = { verificationId ->
-                                isLoading = false
-                                onNavigateToOtp(verificationId, fullNumber, rememberMe)
-                            },
-                            onVerificationCompleted = { credential ->
-                                // Google Play Services auto-retrieved the OTP from SMS.
-                                // Sign in immediately so the user never sees the OTP screen.
-                                VerifyOtp.signInWithCredential(
-                                    credential = credential,
-                                    phoneNumber = fullNumber,
-                                    onSuccess = { userId ->
-                                        coroutineScope.launch {
-                                            val role = GetUserApi.getUser(userId)?.roleEnum
-                                                ?: com.studypur.quizx.auth.session.UserRole.STUDENT
-                                            SaveSession.execute(context, userId, role, rememberMe)
-                                            com.studypur.quizx.common.Analytics.loginSuccess("phone_auto")
-                                            isLoading = false
-                                            onAutoLoginSuccess()
-                                        }
-                                    },
-                                    onError = { ex ->
-                                        isLoading = false
-                                        com.studypur.quizx.common.Analytics.loginFailure("phone_auto", ex.message)
-                                        showMessage(ex.message ?: "Auto sign-in failed")
-                                    }
-                                )
-                            },
-                            onVerificationFailed = { exception ->
-                                isLoading = false
-                                com.studypur.quizx.common.Analytics.loginFailure("phone", exception.message)
-                                showMessage(exception.message ?: "Login failed")
-                            }
-                        )
-                    }
+                when {
+                    !isEmailLogin -> vm.sendOtp(activity, selectedCountry.dialCode, input, rememberMe)
+                    isPasswordLogin -> vm.password(input.trim(), password, rememberMe)
+                    else -> vm.mail(input.trim(), rememberMe)
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -362,12 +214,8 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            TextButton(
-                onClick = onNavigateToRegister,
-                enabled = !isLoading
-            ) {
-                Text("Sign Up")
-            }
+            Text(stringResource(R.string.auth_first_login), modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall)
             TextButton(
                 onClick = onTroubleSigningIn,
                 enabled = !isLoading

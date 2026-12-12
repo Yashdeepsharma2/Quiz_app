@@ -16,17 +16,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.studypur.quizx.common.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
-import java.io.FileOutputStream
-import java.net.URL
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 
 @Composable
-fun SecurePdfViewer(pdfUrl: String, localFile: File?, watermarkText: String) {
+fun SecurePdfViewer(contentId: String, pdfUrl: String, localFile: File?, watermarkText: String) {
     com.studypur.quizx.ui.state.SecureScreen()
     val context = LocalContext.current
     var pdfRenderer by remember { mutableStateOf<PdfRenderer?>(null) }
@@ -37,36 +38,41 @@ fun SecurePdfViewer(pdfUrl: String, localFile: File?, watermarkText: String) {
     // Mutex to ensure thread-safe access to PdfRenderer (only one page can be open at a time)
     val pdfMutex = remember { Mutex() }
 
-    LaunchedEffect(pdfUrl, localFile) {
-        withContext(Dispatchers.IO) {
-            try {
-                val file = localFile ?: run {
-                    // Download to temp file if not local
-                    val tempFile = File.createTempFile("temp_pdf", ".pdf", context.cacheDir)
-                    URL(pdfUrl).openStream().use { input ->
-                        FileOutputStream(tempFile).use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-                    tempFile
+    var retry by remember { mutableStateOf(0) }
+    LaunchedEffect(contentId, pdfUrl, localFile, retry) {
+        isLoading = true
+        error = null
+        pdfRenderer = null
+        var renderer: PdfRenderer? = null
+        var temporary: File? = null
+        try {
+            val opened = withContext(Dispatchers.IO) {
+                val file = localFile ?: File.createTempFile("preview_", ".pdf", context.cacheDir).also {
+                    temporary = it
+                    fetchPdf(contentId, pdfUrl, it)
                 }
-
                 val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-                val renderer = PdfRenderer(descriptor)
-                pdfRenderer = renderer
-                pageCount = renderer.pageCount
-            } catch (e: Exception) {
-                Logger.e("SecurePdfViewer", "PDF render failed", e)
-                error = e.localizedMessage ?: "Failed to load PDF"
-            } finally {
-                isLoading = false
+                try {
+                    PdfRenderer(descriptor).also { renderer = it }
+                } catch (e: Exception) {
+                    descriptor.close()
+                    throw e
+                }
             }
-        }
-    }
-
-    DisposableEffect(pdfRenderer) {
-        onDispose {
-            pdfRenderer?.close()
+            pdfRenderer = opened
+            pageCount = opened.pageCount
+            isLoading = false
+            awaitCancellation()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error = context.getString(R.string.drive_pdf_error)
+            isLoading = false
+        } finally {
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                pdfMutex.withLock { renderer?.close() }
+                temporary?.delete()
+            }
         }
     }
 
@@ -74,7 +80,12 @@ fun SecurePdfViewer(pdfUrl: String, localFile: File?, watermarkText: String) {
         if (isLoading) {
             CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
         } else if (error != null) {
-            Text(text = "Error: $error", color = Color.Red, modifier = Modifier.align(Alignment.Center))
+            Column(Modifier.align(Alignment.Center).padding(16.dp)) {
+                Text(text = error.orEmpty(), color = Color.Red)
+                androidx.compose.material3.TextButton(onClick = { retry++ }) {
+                    Text(stringResource(R.string.content_retry))
+                }
+            }
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(pageCount) { index ->
@@ -98,19 +109,14 @@ fun PdfPage(pdfRenderer: PdfRenderer?, pageIndex: Int, mutex: Mutex) {
             pdfRenderer?.let { renderer ->
                 try {
                     val b = mutex.withLock {
-                        val page = renderer.openPage(pageIndex)
-                        // Render at high resolution
-                        val w = context.resources.displayMetrics.widthPixels
-                        val h = (w.toFloat() / page.width * page.height).toInt()
-                        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                        // Fill white background before rendering
-                        val canvas = android.graphics.Canvas(bmp)
-                        canvas.drawColor(android.graphics.Color.WHITE)
-                        canvas.drawBitmap(bmp, 0f, 0f, null)
-
-                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        page.close()
-                        bmp
+                        renderer.openPage(pageIndex).use { page ->
+                            val width = context.resources.displayMetrics.widthPixels.coerceIn(1, 2400)
+                            val height = (width.toFloat() / page.width * page.height).toInt().coerceIn(1, 4096)
+                            val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                            image.eraseColor(android.graphics.Color.WHITE)
+                            page.render(image, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            image
+                        }
                     }
                     bitmap = b
                 } catch (e: Exception) {

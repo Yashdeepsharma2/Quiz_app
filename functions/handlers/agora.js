@@ -24,10 +24,8 @@ const AGORA_TOKEN_TTL_SECONDS = 2 * 60 * 60; // 2h
 let _agoraConfig = null;
 function getAgoraConfig() {
     if (_agoraConfig) return _agoraConfig;
-    const appId = process.env.AGORA_APP_ID ||
-        (functions.config().agora && functions.config().agora.app_id);
-    const appCertificate = process.env.AGORA_APP_CERTIFICATE ||
-        (functions.config().agora && functions.config().agora.app_certificate);
+    const appId = process.env.AGORA_APP_ID;
+    const appCertificate = process.env.AGORA_APP_CERTIFICATE;
     if (!appId || !appCertificate) {
         throw new functions.https.HttpsError(
             "failed-precondition",
@@ -59,21 +57,14 @@ async function getAgoraToken(userId, data) {
         throw new functions.https.HttpsError("failed-precondition", "Content is not a live class.");
     }
     const channelName = content.videoUrl;
-    if (typeof channelName !== "string" || !channelName.trim()) {
+    if (typeof channelName !== "string" || !channelName.trim() || channelName === "youtube:live") {
         throw new functions.https.HttpsError("failed-precondition", "Live channel not configured.");
     }
 
     if (role === "publisher") {
-        // Either the creator who owns the content, or an OWNER.
-        if (content.createdBy !== userId) {
-            const userSnap = await db.collection("users").doc(userId).get();
-            const userRole = userSnap.exists ? (userSnap.data().role || "") : "";
-            if (userRole !== "OWNER") {
-                throw new functions.https.HttpsError(
-                    "permission-denied",
-                    "Only the content creator can broadcast."
-                );
-            }
+        const publisherRole = await require('../bootstrap').requireRole(userId, ['CREATOR', 'OWNER']);
+        if (publisherRole !== 'OWNER' && content.createdBy !== userId) {
+            throw new functions.https.HttpsError('permission-denied', 'Only the content creator can broadcast.');
         }
     } else {
         // Audience: must be enrolled in the parent batch. Resolve the
@@ -103,7 +94,7 @@ async function getAgoraToken(userId, data) {
         // for testing; otherwise must be enrolled.
         const userSnap = await db.collection("users").doc(userId).get();
         const userRole = userSnap.exists ? (userSnap.data().role || "") : "";
-        if (userRole !== "OWNER" && content.createdBy !== userId) {
+        if (userRole !== "OWNER" && !(userRole === "CREATOR" && content.createdBy === userId)) {
             const enrollmentId = `${userId}_${batchId}`;
             const enrollSnap = await db.collection("enrollments").doc(enrollmentId).get();
             if (!enrollSnap.exists) {

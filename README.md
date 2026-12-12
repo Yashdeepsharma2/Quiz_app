@@ -19,19 +19,13 @@ Package: `com.studypur.quizx`. Min SDK 24, target SDK 35.
 
 ### Set up local credentials
 
-1. Copy the example file:
+1. Create ignored local configuration files from templates (existing files are preserved):
    ```
-   cp local.properties.example local.properties
+   python3 scripts/setup_local_config.py
    ```
-2. Fill in real values for `AI_API_KEY`, `RAZORPAY_KEY_ID`, `AGORA_APP_ID`, and the release-signing fields. The example file documents what each is for.
-3. Place your Firebase config: `app/google-services.json` (download from the Firebase console).
-4. Configure server-side Razorpay secrets (the secret + webhook secret are NOT bundled with the APK):
-   ```
-   firebase functions:config:set \
-     razorpay.key_id="rzp_test_..." \
-     razorpay.key_secret="..." \
-     razorpay.webhook_secret="..."
-   ```
+2. Set the public `RAZORPAY_KEY_ID` in `local.properties`. Configure release signing separately. Do not put server secrets in the Android project.
+3. Place the Firebase client config in `app/google-services.json`.
+4. Set the server secrets in Firebase Secret Manager. See [rollout and verification](docs/STABILIZATION.md) **before** deploying this version, including the leaderboard and search backfill.
 
 ### Build and run
 
@@ -40,22 +34,23 @@ Package: `com.studypur.quizx`. Min SDK 24, target SDK 35.
 ./gradlew :app:installDebug                 # install on connected device
 ./gradlew :app:bundleRelease                # build signed AAB for Play
 ./gradlew :app:lintDebug                    # lint
-./gradlew :app:testDebugUnitTest            # JVM unit tests
+./gradlew testDebugUnitTest            # JVM unit tests
 ./gradlew :app:connectedDebugAndroidTest    # Compose UI smoke tests (needs device)
 ```
 
 ### Deploy backend
 
 ```bash
-cd functions && npm install && cd ..
+cd functions && npm ci && cd ..
 firebase deploy --only functions,firestore:rules,firestore:indexes
 ```
 
 ### Run Firestore security-rules tests
 
 ```bash
+npm ci --prefix functions
 cd firestore-tests
-npm install
+npm ci
 npm test                                    # spins up the emulator + runs Mocha suite
 ```
 

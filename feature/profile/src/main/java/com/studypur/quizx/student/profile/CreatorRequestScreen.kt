@@ -31,14 +31,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.studypur.quizx.R
-import com.studypur.quizx.auth.session.GetSession
+import com.studypur.quizx.core.ui.R
+import com.studypur.quizx.auth.session.CreatorStatus
+import androidx.compose.runtime.LaunchedEffect
 import com.studypur.quizx.ui.state.AppMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreatorRequestScreen(
-    onRequestSubmitted: () -> Unit,
+    serverStatus: CreatorStatus?,
     onNavigateBack: () -> Unit,
     viewModel: CreatorRequestViewModel = hiltViewModel()
 ) {
@@ -46,6 +47,7 @@ fun CreatorRequestScreen(
     val showMessage = AppMessage.show()
     val state by viewModel.state.collectAsState()
 
+    LaunchedEffect(serverStatus) { viewModel.refresh() }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -71,6 +73,28 @@ fun CreatorRequestScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            val error = state.error
+            if (state.isLoading) {
+                CircularProgressIndicator()
+                return@Column
+            }
+            if (error != null) {
+                Text(stringResource(error), color = MaterialTheme.colorScheme.error)
+                Button(onClick = viewModel::refresh) { Text(stringResource(R.string.action_retry)) }
+                return@Column
+            }
+            state.status?.let { status ->
+                val label = when (status) {
+                    CreatorStatus.PENDING -> R.string.application_pending
+                    CreatorStatus.APPROVED -> R.string.application_approved
+                    CreatorStatus.REJECTED -> R.string.application_rejected
+                }
+                Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+                if (status != CreatorStatus.REJECTED) {
+                    OutlinedButton(onClick = viewModel::refresh) { Text(stringResource(R.string.role_refresh)) }
+                    return@Column
+                }
+            }
             Text(
                 text = stringResource(R.string.creator_request_description),
                 style = MaterialTheme.typography.bodyLarge,
@@ -122,12 +146,7 @@ fun CreatorRequestScreen(
 
             Button(
                 onClick = {
-                    val userId = GetSession.getUserId(context).orEmpty()
-                    viewModel.apply(
-                        userId = userId,
-                        onSubmitted = onRequestSubmitted,
-                        onMessage = { showMessage(it) }
-                    )
+                    viewModel.submit { showMessage(context.getString(R.string.application_required)) }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.isSubmitting

@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.earnings
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +49,7 @@ fun MyEarnings(
             onRetry = { viewModel.load(userId) }
         )
         else -> Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            Text("My Earnings", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.ui_my_earnings), style = MaterialTheme.typography.headlineMedium)
             Spacer(modifier = Modifier.height(16.dp))
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -100,12 +102,12 @@ fun MyEarnings(
             Spacer(modifier = Modifier.height(16.dp))
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Button(onClick = onUpdateDetailsClick) { Text("Payout Details") }
-                Button(onClick = onRequestPayoutClick) { Text("Request Payout") }
+                Button(onClick = onUpdateDetailsClick) { Text(stringResource(R.string.ui_payout_details)) }
+                Button(onClick = onRequestPayoutClick) { Text(stringResource(R.string.ui_request_payout)) }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-            Text("Recent Transactions", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.ui_recent_transactions), style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(8.dp))
 
             if (state.ledgerEntries.isEmpty()) {

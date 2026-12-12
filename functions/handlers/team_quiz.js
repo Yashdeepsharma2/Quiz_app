@@ -55,6 +55,7 @@ async function createTeamQuizRoom(userId, data) {
     const roomRef = db.collection(ROOMS).doc();
     const memberRef = roomRef.collection("members").doc(userId);
     const now = Date.now();
+    const avatarUrl = (await db.collection("users").doc(userId).get()).data()?.avatarUrl || "";
     const safeName = typeof displayName === "string" ? displayName.slice(0, 64) : "";
     await db.runTransaction(async tx => {
         tx.set(roomRef, {
@@ -76,6 +77,7 @@ async function createTeamQuizRoom(userId, data) {
         tx.set(memberRef, {
             userId,
             displayName: safeName,
+            avatarUrl,
             role: "OWNER",
             joinedAt: now,
             lastSeenAt: now,
@@ -101,23 +103,32 @@ async function joinTeamQuizRoom(userId, data) {
     const roomRef = snap.docs[0].ref;
     const memberRef = roomRef.collection("members").doc(userId);
     const now = Date.now();
+    const avatarUrl = (await db.collection("users").doc(userId).get()).data()?.avatarUrl || "";
     const safeName = typeof displayName === "string" ? displayName.slice(0, 64) : "";
     await db.runTransaction(async tx => {
-        const member = await tx.get(memberRef);
+        // The lobby may have started or been deleted since the code query.
+        const [room, member] = await Promise.all([tx.get(roomRef), tx.get(memberRef)]);
+        if (!room.exists || room.data().status !== "LOBBY" ||
+            room.data().joinCode !== joinCode.toUpperCase().trim()) {
+            throw new functions.https.HttpsError("failed-precondition", "Room is no longer open.");
+        }
+        const alreadyActive = member.exists && member.data().left === false;
         if (member.exists) {
-            tx.update(memberRef, { left: false, lastSeenAt: now, displayName: safeName });
+            tx.update(memberRef, { left: false, lastSeenAt: now, avatarUrl, displayName: safeName });
         } else {
             tx.set(memberRef, {
                 userId,
                 displayName: safeName,
+                avatarUrl,
                 role: "MEMBER",
                 joinedAt: now,
                 lastSeenAt: now,
                 left: false
             });
-            tx.update(roomRef, { memberIds: admin.firestore.FieldValue.arrayUnion(userId) });
         }
-        await writeActivity(tx, roomRef, userId, safeName, "joined the room");
+        // Rejoining must restore the index used for room visibility.
+        tx.update(roomRef, { memberIds: admin.firestore.FieldValue.arrayUnion(userId) });
+        if (!alreadyActive) await writeActivity(tx, roomRef, userId, safeName, "joined the room");
     });
     return { roomId: roomRef.id };
 }

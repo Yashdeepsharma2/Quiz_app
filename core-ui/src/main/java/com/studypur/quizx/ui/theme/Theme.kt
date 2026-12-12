@@ -26,6 +26,9 @@ private val StudentLightColors = lightColorScheme(
     onBackground = md_theme_light_onBackground,
     surface = md_theme_light_surface,
     onSurface = md_theme_light_onSurface,
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFFE2E8F0),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF3E4A5B),
+    outline = androidx.compose.ui.graphics.Color(0xFF68768A),
 )
 
 private val StudentDarkColors = darkColorScheme(
@@ -47,6 +50,9 @@ private val StudentDarkColors = darkColorScheme(
     onBackground = md_theme_dark_onBackground,
     surface = md_theme_dark_surface,
     onSurface = md_theme_dark_onSurface,
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF313C4B),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFCCD5E2),
+    outline = androidx.compose.ui.graphics.Color(0xFF9AA9BB),
 )
 
 private val CreatorLightColors = lightColorScheme(
@@ -62,6 +68,9 @@ private val CreatorLightColors = lightColorScheme(
     onBackground = md_theme_light_onBackground,
     surface = md_theme_light_surface,
     onSurface = md_theme_light_onSurface,
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFFE2E8F0),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF3E4A5B),
+    outline = androidx.compose.ui.graphics.Color(0xFF68768A),
 )
 
 private val CreatorDarkColors = darkColorScheme(
@@ -77,6 +86,9 @@ private val CreatorDarkColors = darkColorScheme(
     onBackground = md_theme_dark_onBackground,
     surface = md_theme_dark_surface,
     onSurface = md_theme_dark_onSurface,
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF313C4B),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFCCD5E2),
+    outline = androidx.compose.ui.graphics.Color(0xFF9AA9BB),
 )
 
 private val OwnerLightColors = lightColorScheme(
@@ -92,6 +104,9 @@ private val OwnerLightColors = lightColorScheme(
     onBackground = md_theme_light_onBackground,
     surface = md_theme_light_surface,
     onSurface = md_theme_light_onSurface,
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFFE2E8F0),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF3E4A5B),
+    outline = androidx.compose.ui.graphics.Color(0xFF68768A),
 )
 
 private val OwnerDarkColors = darkColorScheme(
@@ -107,6 +122,9 @@ private val OwnerDarkColors = darkColorScheme(
     onBackground = md_theme_dark_onBackground,
     surface = md_theme_dark_surface,
     onSurface = md_theme_dark_onSurface,
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF313C4B),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFCCD5E2),
+    outline = androidx.compose.ui.graphics.Color(0xFF9AA9BB),
 )
 
 /**
@@ -128,6 +146,8 @@ fun QuizXTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
+        typography = QuizXTypography,
+        shapes = QuizXShapes,
         content = content
     )
 }

@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.users
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,8 +23,7 @@ import com.studypur.quizx.ui.state.LoadingState
  * surfaces their current role; tapping a row opens [UserDetails] which
  * supports role changes via the `updateUserRole` Cloud Function.
  *
- * The list query is intentionally bounded — we read up to 200 most-recently-
- * created users. Adding pagination is a follow-up; at platform scale you'd
+ * The list query is intentionally bounded — we read up to 200 accounts. Adding pagination is a follow-up; at platform scale you'd
  * want a server-side search index (Algolia / Typesense) anyway.
  */
 @Composable
@@ -53,7 +54,7 @@ fun ManageUsers(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Search by UID or phone") },
+            label = { Text(stringResource(R.string.ui_search_by_uid_or_phone)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(16.dp)
         )
@@ -64,7 +65,7 @@ fun ManageUsers(
             FilterChip(
                 selected = roleFilter == null,
                 onClick = { roleFilter = null },
-                label = { Text("All") }
+                label = { Text(stringResource(R.string.ui_all)) }
             )
             UserRole.entries.forEach { role ->
                 FilterChip(
@@ -81,7 +82,7 @@ fun ManageUsers(
             }
             loadError != null -> ErrorState(
                 title = "Couldn't load users",
-                description = loadError?.message,
+                description = stringResource(R.string.role_retry),
                 onRetry = { viewModel.load() }
             )
             filtered.isEmpty() -> EmptyState(

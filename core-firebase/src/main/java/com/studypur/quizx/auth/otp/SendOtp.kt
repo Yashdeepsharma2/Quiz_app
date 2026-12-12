@@ -20,6 +20,8 @@ object SendOtp {
         onVerificationFailed: (Exception) -> Unit,
         forceResend: Boolean = false
     ) {
+        val completed = onVerificationCompleted
+        val failed = onVerificationFailed
         val auth = FirebaseAuth.getInstance()
 
         val builder = PhoneAuthOptions.newBuilder(auth)
@@ -28,11 +30,11 @@ object SendOtp {
             .setActivity(activity)
             .setCallbacks(object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
                 override fun onVerificationCompleted(credential: PhoneAuthCredential) {
-                    onVerificationCompleted(credential)
+                    completed(credential)
                 }
 
                 override fun onVerificationFailed(e: FirebaseException) {
-                    onVerificationFailed(e)
+                    failed(e)
                 }
 
                 override fun onCodeSent(

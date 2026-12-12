@@ -15,6 +15,9 @@ android {
 }
 
 dependencies {
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.coroutines.play)
+    implementation("com.google.firebase:firebase-functions")
     implementation(project(":common"))
     implementation(project(":core-ui"))
     implementation(project(":core-firebase"))

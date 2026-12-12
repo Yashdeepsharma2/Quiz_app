@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import android.content.Intent
 import android.net.Uri
-import com.studypur.quizx.R
+import com.studypur.quizx.core.ui.R
 import com.studypur.quizx.banner.HomepageBanner
 import com.studypur.quizx.auth.session.GetSession
 import com.studypur.quizx.student.purchases.CourseProgressTracker
@@ -118,41 +118,37 @@ fun DashboardScreen(
     ) {
         item {
             // --- TOP BAR ---
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
+            // Separate the brand and actions so large text or translated labels do not
+            // compete with four fixed-size touch targets on compact screens.
             Text("QuizX", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Streak & Coin Badges
-                if (gamificationData.currentStreak > 0 || gamificationData.totalCoins > 0) {
-                    Row(
-                        modifier = Modifier
-                            .background(MaterialTheme.colorScheme.surfaceVariant, shape = CircleShape)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(stringResource(R.string.dashboard_streak_format, gamificationData.currentStreak), style = MaterialTheme.typography.labelMedium, color = Color(0xFFE65100))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.dashboard_coins_format, gamificationData.totalCoins), style = MaterialTheme.typography.labelMedium, color = Color(0xFFF57F17))
-                    }
-                }
-
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 IconButton(onClick = ::triggerRefresh, enabled = !isRefreshing) {
                     Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.cd_refresh))
                 }
                 IconButton(onClick = onLeaderboardClick) {
-                    Icon(Icons.Filled.EmojiEvents, contentDescription = stringResource(R.string.cd_leaderboard), tint = Color(0xFFFFD700))
+                    Icon(Icons.Filled.EmojiEvents, contentDescription = stringResource(R.string.cd_leaderboard), tint = MaterialTheme.colorScheme.primary)
                 }
                 IconButton(onClick = onNotificationClick) {
                     Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.cd_notifications))
                 }
                 IconButton(onClick = onProfileClick) {
                     Icon(Icons.Filled.Person, contentDescription = stringResource(R.string.cd_profile))
+                }
+            }
+            if (gamificationData.currentStreak > 0 || gamificationData.totalCoins > 0) {
+                Column(
+                    modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(stringResource(R.string.dashboard_streak_format, gamificationData.currentStreak), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.dashboard_coins_format, gamificationData.totalCoins), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
