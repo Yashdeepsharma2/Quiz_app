@@ -2,6 +2,7 @@ package com.studypur.quizx.data.reports
 
 import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.functions.FirebaseFunctions
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.tasks.await
@@ -30,6 +31,7 @@ interface OperationsReportRepository {
 
 @Singleton
 class OperationsReportRepositoryImpl @Inject constructor(
+    private val functions: FirebaseFunctions,
     private val firestore: FirebaseFirestore
 ) : OperationsReportRepository {
 
@@ -43,9 +45,9 @@ class OperationsReportRepositoryImpl @Inject constructor(
         val pendingPayouts = firestore.collection("payoutRequests")
             .whereEqualTo("status", "PENDING")
             .count().get(AggregateSource.SERVER).await().count
-        val pendingCreators = firestore.collection("creatorRequests")
-            .whereEqualTo("status", "PENDING")
-            .count().get(AggregateSource.SERVER).await().count
+        val response = functions.getHttpsCallable("countPendingCreatorRequests").call().await().data as Map<*, *>
+        check(response["success"] == true)
+        val pendingCreators = (response["count"] as Number).toLong()
         val pendingRefunds = firestore.collection("refundRequests")
             .whereEqualTo("status", "PENDING")
             .count().get(AggregateSource.SERVER).await().count

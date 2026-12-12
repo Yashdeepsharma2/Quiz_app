@@ -16,7 +16,7 @@ async function enrollFreeBatch(userId, data) {
     await enforceRateLimit({ action: "enrollFreeBatch", userId, windowMs: 60000, maxPerWindow: 10 });
 
     const { batchId } = data || {};
-    if (!batchId || typeof batchId !== "string") {
+    if (typeof batchId !== "string" || !batchId || batchId.length > 128 || batchId.includes("/")) {
         throw new functions.https.HttpsError("invalid-argument", "Missing batchId.");
     }
 
@@ -33,19 +33,22 @@ async function enrollFreeBatch(userId, data) {
         if (!batchSnap.exists) {
             throw new functions.https.HttpsError("not-found", "Batch not found.");
         }
-        const b = batchSnap.data();
-        const price = Number(b.price) || 0;
-        const discounted = Number(b.discountedPrice) || 0;
-        const isFree = price === 0 && discounted === 0 && b.isPaid !== true;
-        if (!isFree) {
-            throw new functions.https.HttpsError(
-                "permission-denied",
-                "Batch is paid. Use the payment flow."
-            );
-        }
-
+        // Preserve existing access across unpublishing or price changes,
+        // but never treat a mismatched deterministic ID as an entitlement.
         if (enrollSnap.exists) {
+            const existing = enrollSnap.data();
+            if (existing.userId !== userId || existing.batchId !== batchId) {
+                throw new functions.https.HttpsError("failed-precondition", "Enrollment unavailable.");
+            }
             return { success: true, alreadyEnrolled: true, enrollmentId };
+        }
+        const b = batchSnap.data();
+        // Missing, malformed, negative or conflicting values fail closed.
+        const free = b.status === "published" && b.deleted !== true && b.isDeleted !== true &&
+            b.isPaid === false && typeof b.price === "number" && Number.isFinite(b.price) && b.price === 0 &&
+            typeof b.discountedPrice === "number" && Number.isFinite(b.discountedPrice) && b.discountedPrice === 0;
+        if (!free) {
+            throw new functions.https.HttpsError("permission-denied", "Batch is not available for free enrollment.");
         }
 
         tx.set(enrollmentRef, {

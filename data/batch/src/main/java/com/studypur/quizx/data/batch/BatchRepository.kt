@@ -84,7 +84,6 @@ class BatchRepositoryImpl @Inject constructor(
         // has; on create the merge sees no existing doc, the field gets the
         // serverTimestamp() sentinel, and Firestore writes the server clock.
         val ref = firestore.collection(COLLECTION).document(batch.batchId)
-        val isCreate = !ref.get().await().exists()
         val payload = mutableMapOf<String, Any?>(
             "batchId" to batch.batchId,
             "title" to batch.title,
@@ -105,10 +104,17 @@ class BatchRepositoryImpl @Inject constructor(
             "orderIndex" to batch.orderIndex,
             "isDemo" to batch.isDemo
         )
-        if (isCreate) {
-            payload["createdAt"] = FieldValue.serverTimestamp()
-        }
-        ref.set(payload, SetOptions.merge()).await()
+        firestore.runTransaction { transaction ->
+            // Read and create together so a concurrent create or moderation
+            // cannot cause an edit to reset the status to published.
+            val write = payload.toMutableMap()
+            if (!transaction.get(ref).exists()) {
+                write["status"] = "published"
+                write["createdAt"] = FieldValue.serverTimestamp()
+            }
+            transaction.set(ref, write, SetOptions.merge())
+            null
+        }.await()
     }
 
     private companion object {

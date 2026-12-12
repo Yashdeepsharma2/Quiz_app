@@ -7,7 +7,8 @@ import kotlinx.coroutines.tasks.await
 object GetResult {
     suspend fun getResult(attemptId: String): ResultModel? {
         val db = FirebaseFirestore.getInstance()
-        val snapshot = db.collection("results").whereEqualTo("attemptId", attemptId).get().await()
+        val snapshot = db.collection("results").whereEqualTo("userId", requireNotNull(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid))
+            .whereEqualTo("attemptId", attemptId).get().await()
         return snapshot.documents.firstOrNull()?.toObject(ResultModel::class.java)
     }
 }

@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.earnings
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,7 +57,7 @@ fun RequestPayout(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Request Payout", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.ui_request_payout), style = MaterialTheme.typography.headlineMedium)
             Spacer(modifier = Modifier.height(24.dp))
 
             Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
@@ -63,7 +65,7 @@ fun RequestPayout(
                     modifier = Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Available to Withdraw", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.ui_available_to_withdraw), style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         "₹${"%.2f".format(state.availableAmount)}",
@@ -78,7 +80,7 @@ fun RequestPayout(
             OutlinedTextField(
                 value = requestAmountStr,
                 onValueChange = { requestAmountStr = it; errorMessage = null },
-                label = { Text("Amount to withdraw") },
+                label = { Text(stringResource(R.string.ui_amount_to_withdraw)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth()
             )

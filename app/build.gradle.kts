@@ -1,21 +1,7 @@
 
+import groovy.json.JsonSlurper
 import java.io.FileInputStream
 import java.util.Properties
-
-// ----- Versioning -----------------------------------------------------------
-// Reads version.properties at the repo root. See that file for semantics.
-// versionCode is derived so we never have to keep two numbers in sync.
-val versionProps = Properties().apply {
-    val f = rootProject.file("version.properties")
-    if (f.exists()) load(FileInputStream(f))
-}
-val appMajor = versionProps.getProperty("major", "1").toInt()
-val appMinor = versionProps.getProperty("minor", "0").toInt()
-val appPatch = versionProps.getProperty("patch", "0").toInt()
-val appBuildOffset = versionProps.getProperty("buildOffset", "0").toInt()
-val derivedVersionName = "$appMajor.$appMinor.$appPatch"
-val derivedVersionCode =
-    (appMajor - 1) * 1_000_000 + appMinor * 10_000 + appPatch * 100 + appBuildOffset + 1
 
 plugins {
     // Convention plugins from build-logic/. These pull in:
@@ -33,6 +19,22 @@ plugins {
     id("com.google.firebase.crashlytics")
     id("com.google.firebase.firebase-perf")
 }
+
+
+// ----- Versioning -----------------------------------------------------------
+// Reads version.properties at the repo root. See that file for semantics.
+// versionCode is derived so we never have to keep two numbers in sync.
+val versionProps = Properties().apply {
+    val f = rootProject.file("version.properties")
+    if (f.exists()) load(FileInputStream(f))
+}
+val appMajor = versionProps.getProperty("major", "1").toInt()
+val appMinor = versionProps.getProperty("minor", "0").toInt()
+val appPatch = versionProps.getProperty("patch", "0").toInt()
+val appBuildOffset = versionProps.getProperty("buildOffset", "0").toInt()
+val derivedVersionName = "$appMajor.$appMinor.$appPatch"
+val derivedVersionCode =
+    (appMajor - 1) * 1_000_000 + appMinor * 10_000 + appPatch * 100 + appBuildOffset + 1
 
 android {
     namespace = "com.studypur.quizx"
@@ -76,11 +78,7 @@ android {
         buildConfig = true
     }
 
-    // Real signing config wired only when the keystore file is on
-    // disk. CI builds (which only verify that R8 + ProGuard succeed)
-    // skip it and fall back to the debug signing config — that's
-    // enough for `assembleRelease` to produce an APK that proves
-    // the release variant compiles and shrinks cleanly.
+    // Only explicit CI verification builds may assemble an unsigned release.
     val keystorePropertiesFile = rootProject.file("local.properties")
     val keystoreProperties = Properties().apply {
         if (keystorePropertiesFile.exists()) {
@@ -91,6 +89,14 @@ android {
     val resolvedKeystoreFile = rootProject.file(keystoreFileName)
     val hasReleaseKeystore = resolvedKeystoreFile.exists() &&
         keystoreProperties.getProperty("KEYSTORE_PASSWORD", "").isNotBlank()
+
+    val unsignedCiBuild = providers.gradleProperty("unsignedCiBuild").orNull == "true"
+    val releaseReady = hasReleaseKeystore && !keystoreProperties.getProperty("KEY_ALIAS").isNullOrBlank() &&
+        !keystoreProperties.getProperty("KEY_PASSWORD").isNullOrBlank()
+    tasks.matching { it.name in setOf("packageRelease", "packageReleaseBundle", "bundleRelease", "assembleRelease") }
+        .configureEach {
+            doFirst { check(releaseReady || unsignedCiBuild) { "Release signing credentials are required" } }
+        }
 
     signingConfigs {
         if (hasReleaseKeystore) {
@@ -111,16 +117,19 @@ android {
                 mappingFileUploadEnabled = false
             }
         }
-        release {
-            // When the production keystore is present, sign for real;
-            // otherwise reuse the debug signing config so the
-            // assembleRelease task still produces an APK we can
-            // smoke-test (CI verification path).
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+        create("staging") {
+            initWith(getByName("debug"))
+            matchingFallbacks += "debug"
+            versionNameSuffix = "-local"
+            val host = providers.gradleProperty("quizx.emulatorHost").orElse("10.0.2.2").get()
+            require(host in setOf("10.0.2.2", "127.0.0.1")) { "Use the AVD bridge or adb reverse" }
+            buildConfigField("String", "EMULATOR_HOST", "\"$host\"")
+            configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
+                mappingFileUploadEnabled = false
             }
+        }
+        release {
+            signingConfig = if (hasReleaseKeystore) signingConfigs.getByName("release") else null
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -130,9 +139,20 @@ android {
             // Release crashes need the R8 mapping uploaded so Crashlytics
             // can deobfuscate stack traces.
             configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
-                mappingFileUploadEnabled = true
+                mappingFileUploadEnabled = !unsignedCiBuild
             }
         }
+    }
+}
+
+// Never let Google Services fall back to the existing app-wide client for staging.
+val stagingClient = layout.projectDirectory.file("src/staging/google-services.json")
+tasks.matching { it.name == "processStagingGoogleServices" }.configureEach {
+    doFirst {
+        val client = stagingClient.asFile
+        check(client.isFile) { "Provide a local demo-quizx staging client configuration" }
+        val info = (JsonSlurper().parse(client) as Map<*, *>)["project_info"] as? Map<*, *>
+        check(info?.get("project_id") == "demo-quizx") { "Staging only accepts demo-quizx" }
     }
 }
 
@@ -142,7 +162,7 @@ dependencies {
     // dependencies live here.
 
     implementation(project(":common")); implementation(project(":core-ui")); implementation(project(":core-firebase")); listOf(":data:user", ":data:batch", ":data:test", ":data:payment", ":data:gamification", ":data:engagement", ":data:realtime", ":data:cache", ":test-engine", ":feature:legal", ":feature:bookmarks", ":feature:notes", ":feature:battle", ":feature:live-quiz", ":feature:auth", ":feature:notifications", ":feature:profile", ":feature:payments", ":feature:purchases", ":feature:quiz", ":feature:content", ":feature:dashboard", ":feature:creator", ":feature:owner").forEach { implementation(project(it)) }; implementation("androidx.core:core-ktx:1.12.0")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("androidx.security:security-crypto:1.1.0")
 
     // Hilt navigation-compose isn't part of the hilt convention plugin
     // because library/data modules don't need nav. The :app module does.
@@ -154,19 +174,18 @@ dependencies {
     // Firebase. BoM 34.x dropped the deprecated KTX shim modules; we already
     // use the main module APIs (FirebaseFirestore.getInstance() style) so the
     // upgrade is no-code. https://firebase.google.com/support/release-notes/android
-    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
+    implementation(platform(libs.firebase.bom))
     implementation("com.google.firebase:firebase-analytics")
-    implementation("com.google.firebase:firebase-auth")
-    implementation("com.google.firebase:firebase-firestore")
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
     implementation("com.google.firebase:firebase-storage")
-    implementation("com.google.firebase:firebase-functions")
-    implementation("com.google.firebase:firebase-messaging")
+    implementation(libs.firebase.functions)
+    implementation(libs.firebase.messaging)
     implementation("com.google.firebase:firebase-crashlytics")
     implementation("com.google.firebase:firebase-perf")
-    implementation("com.google.firebase:firebase-appcheck-playintegrity")
+    debugImplementation(libs.firebase.appcheck.debug)
+    releaseImplementation(libs.firebase.appcheck.playintegrity)
 
-    // Play Services for Auth
-    implementation("com.google.android.gms:play-services-auth:20.7.0")
 
     // Razorpay SDK → :feature:payments.
     // Room → :data:cache.
@@ -184,10 +203,10 @@ dependencies {
     // declarations, so :app declares no Media3 dep directly.
 
     // Unit tests (run on JVM via `./gradlew test`)
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
     testImplementation("io.mockk:mockk:1.13.10")
-    testImplementation("com.google.truth:truth:1.4.2")
+    testImplementation(libs.truth)
 
     // Instrumented + Compose UI tests (run on a device/emulator via
     // `./gradlew connectedAndroidTest`). Compose UI test artifact is

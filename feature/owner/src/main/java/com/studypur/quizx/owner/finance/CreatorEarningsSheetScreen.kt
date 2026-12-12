@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.finance
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,7 +74,7 @@ fun CreatorEarningsSheetScreen(
                                 Text("Refunded creator share ${formatInr(summary.refundedCreatorShare)} · platform share ${formatInr(summary.platformShare)}")
                             }
                         }
-                        Text("Ledger entries", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp))
+                        Text(stringResource(R.string.ui_ledger_entries), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp))
                     }
                     if (state.rows.isEmpty()) {
                         item {
@@ -87,13 +89,13 @@ fun CreatorEarningsSheetScreen(
                     if (state.error != null) {
                         item {
                             Text(state.error?.message ?: "Couldn't load more entries", color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = { viewModel.loadMore() }) { Text("Retry") }
+                            TextButton(onClick = { viewModel.loadMore() }) { Text(stringResource(R.string.action_retry)) }
                         }
                     }
                     if (state.hasMore || state.isLoadingMore) {
                         item {
                             TextButton(onClick = { viewModel.loadMore() }, enabled = !state.isLoadingMore, modifier = Modifier.fillMaxWidth()) {
-                                if (state.isLoadingMore) CircularProgressIndicator() else Text("Load more entries")
+                                if (state.isLoadingMore) CircularProgressIndicator() else Text(stringResource(R.string.ui_load_more_entries))
                             }
                         }
                     }

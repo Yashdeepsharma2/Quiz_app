@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.quiz
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,7 +62,7 @@ fun MyReportsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("My Reports & Replies") },
+                title = { Text(stringResource(R.string.ui_my_reports_replies)) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
@@ -81,7 +83,7 @@ fun MyReportsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(state.error.orEmpty())
-                    TextButton(onClick = { viewModel.load(userId) }) { Text("Retry") }
+                    TextButton(onClick = { viewModel.load(userId) }) { Text(stringResource(R.string.action_retry)) }
                 }
                 state.reports.isEmpty() -> Text(
                     "You haven't filed any reports yet.",
@@ -168,7 +170,7 @@ private fun MyReportCard(report: MyReportItem, onOpenThread: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(onClick = onOpenThread, modifier = Modifier.fillMaxWidth()) {
-                Text("View conversation / reply")
+                Text(stringResource(R.string.ui_view_conversation_reply))
             }
         }
     }

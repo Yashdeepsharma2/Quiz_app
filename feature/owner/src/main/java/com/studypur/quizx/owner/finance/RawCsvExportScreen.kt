@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.finance
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,7 +87,7 @@ fun RawCsvExportScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Raw CSV Data Export") },
+                title = { Text(stringResource(R.string.ui_raw_csv_data_export)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") } }
             )
         }
@@ -94,8 +96,8 @@ fun RawCsvExportScreen(
             modifier = Modifier.padding(padding).fillMaxSize().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Export raw payment records", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-            Text("Choose a time window, then save a CSV with payment identifiers, customer and item IDs, statuses, discounts, amounts, gateway references, and timestamps.", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.ui_export_raw_payment_records), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_choose_a_time_window_then_save_a_csv_with_payment_i), style = MaterialTheme.typography.bodyMedium)
 
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -114,9 +116,9 @@ fun RawCsvExportScreen(
             }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Selected range", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_selected_range), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("${formatFinanceDate(range.first)} — ${formatFinanceDate(range.second)}")
-                    Text("Exports are capped at 20,000 rows per file. Use a narrower date range if you need a larger data set.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.ui_exports_are_capped_at_20_000_rows_per_file_use_a_na), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (state.error != null) {
@@ -140,7 +142,7 @@ fun RawCsvExportScreen(
                     Text("  Fetching ${state.rowsExported} rows…")
                 } else {
                     Icon(Icons.Default.FileDownload, contentDescription = null)
-                    Text("  Save raw transactions CSV")
+                    Text(stringResource(R.string.ui_save_raw_transactions_csv))
                 }
             }
         }

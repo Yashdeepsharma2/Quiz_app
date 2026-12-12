@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.users
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,7 +30,7 @@ fun AdminAccessMatrixScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Admin Access Matrix") },
+                title = { Text(stringResource(R.string.ui_admin_access_matrix)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -38,15 +40,20 @@ fun AdminAccessMatrixScreen(
         }
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            if (state.isLoading) {
+            if (state.error != null) {
+                com.studypur.quizx.ui.state.ErrorState(title = stringResource(R.string.role_retry), onRetry = viewModel::load)
+            } else if (state.isLoading) {
                 LoadingState()
+            } else if (state.staffProfiles.isEmpty()) {
+                com.studypur.quizx.ui.state.EmptyState(stringResource(R.string.staff_empty),
+                    actionLabel = stringResource(R.string.role_refresh), onAction = viewModel::load)
             } else {
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     Column {
                         // Header row
                         Row(modifier = Modifier.padding(8.dp)) {
-                            Text("Staff User ID", modifier = Modifier.width(150.dp), style = MaterialTheme.typography.titleMedium)
-                            AdminPermission.values().forEach { perm ->
+                            Text(stringResource(R.string.ui_staff_user_id), modifier = Modifier.width(150.dp), style = MaterialTheme.typography.titleMedium)
+                            AdminPermission.entries.filter { it.delegable }.forEach { perm ->
                                 Text(perm.name, modifier = Modifier.width(150.dp).padding(horizontal = 4.dp), style = MaterialTheme.typography.titleSmall)
                             }
                         }
@@ -58,10 +65,11 @@ fun AdminAccessMatrixScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(profile.userId, modifier = Modifier.width(150.dp), style = MaterialTheme.typography.bodyMedium)
-                                    AdminPermission.values().forEach { perm ->
+                                    AdminPermission.entries.filter { it.delegable }.forEach { perm ->
                                         val hasPerm = profile.permissions.contains(perm.name)
                                         Checkbox(
                                             checked = hasPerm,
+                                            enabled = !state.saving,
                                             onCheckedChange = { checked ->
                                                 viewModel.togglePermission(profile.userId, perm.name, checked)
                                             },

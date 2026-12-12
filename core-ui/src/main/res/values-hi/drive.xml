@@ -1,0 +1,6 @@
+<resources>
+    <string name="drive_pdf_label">Google Drive PDF लिंक</string>
+    <string name="drive_pdf_hint">PDF को Drive पर अपलोड करें। लिंक वाले सभी लोगों को देखने और डाउनलोड करने की अनुमति दें। यह लिंक आगे साझा हो सकता है।</string>
+    <string name="drive_pdf_invalid">Google Drive की फ़ाइल का लिंक डालें, फ़ोल्डर का नहीं।</string>
+    <string name="drive_pdf_error">PDF नहीं खुली। इंटरनेट और Drive की शेयर व डाउनलोड अनुमतियाँ जाँचें।</string>
+</resources>

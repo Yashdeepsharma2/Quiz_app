@@ -14,6 +14,7 @@ import javax.inject.Inject
 
 data class AdminAccessMatrixUiState(
     val isLoading: Boolean = true,
+    val saving: Boolean = false,
     val staffProfiles: List<StaffProfile> = emptyList(),
     val error: Throwable? = null
 )
@@ -30,7 +31,7 @@ class AdminAccessMatrixViewModel @Inject constructor(
         load()
     }
 
-    private fun load() {
+    fun load() {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
             try {
@@ -43,6 +44,7 @@ class AdminAccessMatrixViewModel @Inject constructor(
     }
 
     fun togglePermission(userId: String, permission: String, isGranted: Boolean) {
+        if (state.value.saving || state.value.isLoading) return
         viewModelScope.launch {
             val profiles = _state.value.staffProfiles.toMutableList()
             val index = profiles.indexOfFirst { it.userId == userId }
@@ -55,14 +57,13 @@ class AdminAccessMatrixViewModel @Inject constructor(
                 profile.permissions - permission
             }
 
-            profiles[index] = profile.copy(permissions = newPerms)
-            _state.update { it.copy(staffProfiles = profiles) }
-
+            _state.update { it.copy(saving = true) }
             try {
                 adminRepo.updateStaffPermissions(userId, newPerms)
+                profiles[index] = profile.copy(permissions = newPerms)
+                _state.update { it.copy(staffProfiles = profiles, saving = false) }
             } catch (e: Exception) {
-                // Revert on failure
-                load()
+                _state.value = AdminAccessMatrixUiState(isLoading = false, error = e)
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.finance
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,7 +48,7 @@ fun CreatorEarningsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Creator Earnings Sheet") },
+                title = { Text(stringResource(R.string.ui_creator_earnings_sheet)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") } },
                 actions = {
                     IconButton(onClick = { viewModel.load() }) {
@@ -74,13 +76,13 @@ fun CreatorEarningsScreen(
                         OutlinedTextField(
                             value = query,
                             onValueChange = { query = it },
-                            label = { Text("Search creator name or ID") },
+                            label = { Text(stringResource(R.string.ui_search_creator_name_or_id)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
                         )
                         Card(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("All creators", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.ui_all_creators), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text("Earnings ${formatInr(result.totals.creatorEarnings)} · Available ${formatInr(result.totals.availableEarnings)}")
                                 Text("Settled ${formatInr(result.totals.settledEarnings)} · Platform share ${formatInr(result.totals.platformShare)}")
                             }

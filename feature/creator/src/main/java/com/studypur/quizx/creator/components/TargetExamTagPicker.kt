@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.components
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -46,7 +48,7 @@ fun TargetExamTagPicker(
     val availableTags = pool.filter { it.isEnabled }.map { it.name }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Text("Target Exams", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.ui_target_exams), style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(8.dp))
 
         FlowRow(
@@ -84,7 +86,7 @@ fun TargetExamTagPicker(
                     newTag = it
                     expanded = true
                 },
-                label = { Text("Add Exam Tag") },
+                label = { Text(stringResource(R.string.ui_add_exam_tag)) },
                 modifier = Modifier.fillMaxWidth().menuAnchor(),
                 singleLine = true,
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },

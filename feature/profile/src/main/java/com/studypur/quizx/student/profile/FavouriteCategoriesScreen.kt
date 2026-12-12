@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.profile
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -103,7 +105,7 @@ fun FavouriteCategoriesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Favourite Categories") },
+                title = { Text(stringResource(R.string.ui_favourite_categories)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -169,7 +171,7 @@ fun FavouriteCategoriesScreen(
                         if (state.isSaving) {
                             CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                         } else {
-                            Text("Save Preferences")
+                            Text(stringResource(R.string.ui_save_preferences))
                         }
                     }
                 }

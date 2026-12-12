@@ -6,7 +6,7 @@
 // glue.
 //
 // Owns:
-//   - StartTest, SaveAnswer, SubmitTest (Cloud Function callables
+//   - AttemptStore, SaveAnswer, SubmitTest (Cloud Function callables
 //     that wrap the corresponding `submitTestAttempt` server flow)
 //   - TimerManager (per-question + total-time bookkeeping for live
 //     attempts, also surfaces the auto-submit-on-expiry callback)
@@ -28,12 +28,13 @@ dependencies {
     implementation(project(":data:test"))
     implementation(project(":data:cache"))
 
-    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
+    implementation(platform(libs.firebase.bom))
     implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-functions")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+    implementation(libs.coroutines.play)
 
     // AnalysisEngineTest is a pure JVM test — no Android instrumentation.
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("com.google.truth:truth:1.4.2")
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
 }

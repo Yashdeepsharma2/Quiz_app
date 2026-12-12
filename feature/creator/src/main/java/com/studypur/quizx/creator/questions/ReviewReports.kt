@@ -1,5 +1,6 @@
 package com.studypur.quizx.creator.questions
 
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,7 +65,7 @@ fun ReviewReports(viewModel: ReviewReportsViewModel = hiltViewModel()) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Reported Questions", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.ui_reported_questions), fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary
@@ -109,7 +110,7 @@ fun ReviewReports(viewModel: ReviewReportsViewModel = hiltViewModel()) {
                                     CircularProgressIndicator(modifier = Modifier.height(20.dp))
                                 } else {
                                     OutlinedButton(onClick = { viewModel.loadMore() }) {
-                                        Text(stringResource(com.studypur.quizx.R.string.pagination_load_older_reports))
+                                        Text(stringResource(com.studypur.quizx.core.ui.R.string.pagination_load_older_reports))
                                     }
                                 }
                             }
@@ -187,7 +188,7 @@ private fun ReportCard(
             )
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(onClick = onReply, modifier = Modifier.fillMaxWidth()) {
-                Text("Open creator–student conversation")
+                Text(stringResource(R.string.ui_open_creator_student_conversation))
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -199,8 +200,8 @@ private fun ReportCard(
                 Button(
                     onClick = { onStatusChange("RESOLVED") },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                ) { Text("Mark Resolved") }
-                OutlinedButton(onClick = { onStatusChange("DISMISSED") }) { Text("Dismiss") }
+                ) { Text(stringResource(R.string.ui_mark_resolved)) }
+                OutlinedButton(onClick = { onStatusChange("DISMISSED") }) { Text(stringResource(R.string.ui_dismiss)) }
             }
         }
     }

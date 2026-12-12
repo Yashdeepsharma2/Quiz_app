@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.banners
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -73,7 +75,7 @@ fun ManageBanners(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Manage Homepage Banners", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.ui_manage_homepage_banners), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
@@ -159,7 +161,7 @@ fun ManageBanners(
             pendingDelete?.let { banner ->
                 AlertDialog(
                     onDismissRequest = { pendingDelete = null },
-                    title = { Text("Delete homepage banner?") },
+                    title = { Text(stringResource(R.string.ui_delete_homepage_banner_confirm)) },
                     text = { Text("\"${banner.title.ifBlank { "Untitled banner" }}\" will be removed from the homepage.") },
                     confirmButton = {
                         TextButton(onClick = {
@@ -186,11 +188,11 @@ fun ManageBanners(
                                 onError = { pendingDelete = null }
                             )
                         }) {
-                            Text("Delete", color = MaterialTheme.colorScheme.error)
+                            Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+                        TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.quiz_cancel)) }
                     }
                 )
             }
@@ -255,7 +257,7 @@ private fun BannerCard(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Active", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.subscriptions_active_label), style = MaterialTheme.typography.labelMedium)
             Switch(checked = banner.isActive, onCheckedChange = { onToggle() })
             Spacer(modifier = Modifier.weight(1f))
             IconButton(onClick = { onMove(true) }, enabled = canMoveUp) {
@@ -407,7 +409,7 @@ private fun BannerEditorDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it.take(120) },
-                    label = { Text("Title (optional overlay)") },
+                    label = { Text(stringResource(R.string.ui_title_optional_overlay)) },
                     supportingText = { Text("${title.length}/120") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -416,14 +418,14 @@ private fun BannerEditorDialog(
                 OutlinedTextField(
                     value = subtitle,
                     onValueChange = { subtitle = it.take(240) },
-                    label = { Text("Subtitle (optional)") },
+                    label = { Text(stringResource(R.string.ui_subtitle_optional)) },
                     supportingText = { Text("${subtitle.length}/240") },
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("Link destination", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.ui_link_destination), style = MaterialTheme.typography.labelLarge)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     listOf(
                         HomepageBanner.LINK_NONE to "None",
@@ -456,13 +458,13 @@ private fun BannerEditorDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Active", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.subscriptions_active_label), style = MaterialTheme.typography.labelLarge)
                     Spacer(modifier = Modifier.width(8.dp))
                     Switch(checked = isActive, onCheckedChange = { isActive = it })
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("Schedule (0 = immediate / no end)", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.ui_schedule_0_immediate_no_end), style = MaterialTheme.typography.labelLarge)
                 Text(
                     "Changing a value counts from today; untouched values keep their original date.",
                     style = MaterialTheme.typography.bodySmall,
@@ -475,7 +477,7 @@ private fun BannerEditorDialog(
                             startsDays = it.filter(Char::isDigit).take(4)
                             startsDaysChanged = true
                         },
-                        label = { Text("Start in days") },
+                        label = { Text(stringResource(R.string.ui_start_in_days)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -486,7 +488,7 @@ private fun BannerEditorDialog(
                             endsDays = it.filter(Char::isDigit).take(4)
                             endsDaysChanged = true
                         },
-                        label = { Text("End in days") },
+                        label = { Text(stringResource(R.string.ui_end_in_days)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -508,7 +510,7 @@ private fun BannerEditorDialog(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Promo image", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.ui_promo_image), style = MaterialTheme.typography.labelLarge)
                 if (uploading) {
                     CircularProgressIndicator(modifier = Modifier.padding(top = 8.dp))
                 } else {

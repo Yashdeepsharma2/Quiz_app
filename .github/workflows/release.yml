@@ -4,9 +4,9 @@ name: Release build (signed)
 #   - tag push matching v*.* (`v1.2.3`, `v1.0.0-beta.4`, etc.)
 #   - manual dispatch from the Actions tab
 #
-# CI's regular ci.yml only verifies that R8 + ProGuard succeed against
-# a debug-signed release variant. This workflow uses the production
-# keystore (decoded from a base64 GitHub Actions secret) to produce
+# CI's regular ci.yml can verify an explicitly unsigned release variant.
+# This workflow uses the release keystore (decoded from a GitHub Actions
+# secret) to produce
 # an artifact you can upload to Play Console.
 #
 # Required repo secrets — see docs/RELEASE_SIGNING.md for setup:
@@ -15,10 +15,9 @@ name: Release build (signed)
 #   RELEASE_KEY_ALIAS          key alias (typically "quizx")
 #   RELEASE_KEY_PASSWORD       key password
 #
-# Without these secrets the build will fall back to debug signing (the
-# build script's `hasReleaseKeystore` guard returns false). The job
-# fails-loudly in that case so we don't silently ship debug-signed
-# binaries.
+# Missing signing secrets fail the workflow; release packaging also requires
+# release signing unless the explicit unsigned CI verification flag is used.
+# No debug-signing fallback is configured for release.
 
 on:
   push:
@@ -64,14 +63,15 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
         run: |
           # Same shape as a developer's local.properties so the build
           # script's existing keystore-loader picks the values up
           # without any signing-pipeline-specific hooks.
+          : "${KEYSTORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}" "${RAZORPAY_KEY_ID:?}"
           touch local.properties
           echo "AI_API_KEY=" >> local.properties
-          echo "RAZORPAY_KEY_ID=" >> local.properties
-          echo "AGORA_APP_ID=" >> local.properties
+          echo "RAZORPAY_KEY_ID=$RAZORPAY_KEY_ID" >> local.properties
           echo "KEYSTORE_FILE=quizx-release.jks" >> local.properties
           echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> local.properties
           echo "KEY_ALIAS=$KEY_ALIAS" >> local.properties
@@ -86,19 +86,24 @@ jobs:
         # is faster than discovering at upload time that the AAB
         # is debug-signed.
         run: |
+          set -eo pipefail
           ./gradlew :app:signingReport --no-daemon | tee signing-report.txt
-          if grep -q "Android Debug" signing-report.txt; then
-            # Debug entry is fine for the debug variant; what we care
-            # about is whether the release variant has a real cert.
-            release_section=$(awk '/Variant: release/,/Variant: /' signing-report.txt || true)
-            if echo "$release_section" | grep -q "Android Debug"; then
-              echo "::error::Release variant is using the debug keystore — signing config didn't pick up local.properties."
-              exit 1
-            fi
-          fi
+          awk '/^Variant: / {release=($2=="release")} release && /^Config: release/ {ok=1} END {exit !ok}' signing-report.txt
 
       - name: Build signed AAB
         run: ./gradlew :app:bundleRelease --no-daemon
+
+      - name: Verify signed bundle against upload certificate
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          set -eo pipefail
+          bundle=$(find app/build/outputs/bundle/release -name '*.aab' -print -quit)
+          jarsigner -verify "$bundle" | grep 'jar verified'
+          expected=$(keytool -list -v -keystore quizx-release.jks -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" | awk '/SHA256:/ {print $2; exit}')
+          actual=$(keytool -printcert -jarfile "$bundle" | awk '/SHA256:/ {print $2; exit}')
+          test -n "$expected" && test "$expected" = "$actual"
 
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v4

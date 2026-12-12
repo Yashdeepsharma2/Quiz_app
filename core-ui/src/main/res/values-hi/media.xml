@@ -1,0 +1,7 @@
+<resources>
+    <string name="media_thumbnail">थंबनेल</string>
+    <string name="media_error">चित्र उपलब्ध नहीं है। इंटरनेट जाँचें या 5 MB तक की JPEG, PNG या WebP फ़ाइल चुनें।</string>
+    <string name="media_view">चित्र देखें</string>
+    <string name="media_attach">चित्र भेजें</string>
+    <string name="media_remove_solution">हल का चित्र हटाएँ</string>
+</resources>

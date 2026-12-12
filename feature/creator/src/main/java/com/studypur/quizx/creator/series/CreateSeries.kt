@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.series
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -67,21 +69,21 @@ fun CreateSeries(
         OutlinedTextField(
             value = title,
             onValueChange = { title = it },
-            label = { Text("Series Title") },
+            label = { Text(stringResource(R.string.ui_series_title)) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
             value = description,
             onValueChange = { description = it },
-            label = { Text("Description") },
+            label = { Text(stringResource(R.string.ui_description)) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(16.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Checkbox(checked = isPaid, onCheckedChange = { isPaid = it })
-            Text("Is Paid Series?")
+            Text(stringResource(R.string.ui_is_paid_series_confirm))
         }
 
         if (isPaid) {
@@ -89,14 +91,14 @@ fun CreateSeries(
                 OutlinedTextField(
                     value = priceStr,
                     onValueChange = { priceStr = it },
-                    label = { Text("Price (₹)") },
+                    label = { Text(stringResource(R.string.ui_price_inr)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
                     value = discountedPriceStr,
                     onValueChange = { discountedPriceStr = it },
-                    label = { Text("Discounted Price (₹)") },
+                    label = { Text(stringResource(R.string.ui_discounted_price_inr)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f)
                 )
@@ -105,7 +107,7 @@ fun CreateSeries(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text("Select Tests for Series", style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.Start))
+        Text(stringResource(R.string.ui_select_tests_for_series), style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.Start))
         Spacer(modifier = Modifier.height(8.dp))
 
         LazyColumn(

@@ -1,13 +1,12 @@
 package com.studypur.quizx.data.creatorrequests
 
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.functions.FirebaseFunctions
+import com.studypur.quizx.auth.session.CreatorStatus
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.tasks.await
 
 data class CreatorApplication(
-    val userId: String,
     val displayName: String,
     val subjects: String,
     val experience: String,
@@ -16,48 +15,28 @@ data class CreatorApplication(
 )
 
 interface CreatorRequestRepository {
-    /** True if the user already has an open creator-application request. */
-    suspend fun hasPendingRequest(userId: String): Boolean
-
-    /** Files a new PENDING creator-application request. Server-stamps timestamp. */
-    suspend fun submitRequest(application: CreatorApplication): String
+    suspend fun myStatus(): CreatorStatus?
+    suspend fun submitRequest(application: CreatorApplication)
 }
 
 @Singleton
 class CreatorRequestRepositoryImpl @Inject constructor(
-    private val firestore: FirebaseFirestore
+    private val functions: FirebaseFunctions
 ) : CreatorRequestRepository {
-
-    override suspend fun hasPendingRequest(userId: String): Boolean =
-        firestore.collection(COLLECTION)
-            .whereEqualTo("userId", userId)
-            .whereEqualTo("status", "PENDING")
-            .limit(1)
-            .get()
-            .await()
-            .isEmpty.not()
-
-    override suspend fun submitRequest(application: CreatorApplication): String {
-        val ref = firestore.collection(COLLECTION).document()
-        // Map-based write so we can stamp createdAt server-side; rules
-        // already require it equal request.time.
-        ref.set(
-            mapOf(
-                "requestId" to ref.id,
-                "userId" to application.userId,
-                "displayName" to application.displayName,
-                "subjects" to application.subjects,
-                "experience" to application.experience,
-                "portfolioUrl" to application.portfolioUrl,
-                "bio" to application.bio,
-                "status" to "PENDING",
-                "createdAt" to FieldValue.serverTimestamp()
-            )
-        ).await()
-        return ref.id
+    override suspend fun myStatus(): CreatorStatus? {
+        val result = functions.getHttpsCallable("getMyCreatorApplication").call().await().data as Map<*, *>
+        check(result["success"] == true && result.containsKey("status"))
+        return result["status"]?.let { CreatorStatus.valueOf(it as String) }
     }
 
-    private companion object {
-        const val COLLECTION = "creatorRequests"
+    override suspend fun submitRequest(application: CreatorApplication) {
+        val result = functions.getHttpsCallable("submitCreatorRequest").call(mapOf(
+            "displayName" to application.displayName,
+            "subjects" to application.subjects,
+            "experience" to application.experience,
+            "portfolioUrl" to application.portfolioUrl,
+            "bio" to application.bio
+        )).await().data as Map<*, *>
+        check(result["success"] == true && result["status"] == CreatorStatus.PENDING.name)
     }
 }

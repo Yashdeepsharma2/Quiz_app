@@ -4,6 +4,8 @@
 // handler. The Firestore rules stay private; public visitors and social
 // crawlers never read Firestore directly.
 
+const { published } = require("../discovery_policy");
+
 const DEFAULT_ORIGIN = "https://quizx.studypur.com";
 const FALLBACK_SHARE_IMAGE = "/quizx-share-card.png";
 const MAX_SEARCH_LENGTH = 100;
@@ -179,16 +181,12 @@ async function getFeaturedBatches(db, limit) {
         .orderBy("purchaseCount", "desc")
         .limit(limit || 6)
         .get();
-    return documents(snap).map(({ id, data }) => publicResource("batch", id, data));
+    return documents(snap).filter(({ data }) => published(data)).map(({ id, data }) => publicResource("batch", id, data));
 }
 
-async function getPopularTests(db, limit) {
-    const snap = await db.collection("tests")
-        .orderBy("attemptCount", "desc")
-        .limit(limit || 6)
-        .get();
-    return documents(snap).map(({ id, data }) => publicResource("test", id, data));
-}
+// The current model has no confirmed standalone/batch-only discriminator.
+// Do not publish test metadata on the public homepage until that is resolved.
+async function getPopularTests() { return []; }
 
 async function prefixMatches(db, collection, field, term, limit) {
     const snap = await db.collection(collection)
@@ -213,7 +211,7 @@ async function searchCollection(db, collection, type, term, limit) {
             }
         }
     }
-    return rows.map(({ id, data }) => publicResource(type, id, data));
+    return rows.filter(({ data }) => published(data)).map(({ id, data }) => publicResource(type, id, data));
 }
 
 /** Case-insensitive prefix search across title and exam name for both types. */
@@ -223,7 +221,7 @@ async function searchCatalog(db, query, limit) {
     const cap = Math.max(1, Math.min(50, nonNegativeInt(limit) || 20));
     const [batches, tests] = await Promise.all([
         searchCollection(db, "batches", "batch", term, cap),
-        searchCollection(db, "tests", "test", term, cap)
+        Promise.resolve([])
     ]);
     return { batches, tests };
 }
@@ -461,9 +459,16 @@ async function renderShareCard(db, res, base, type, id, isJson) {
         return;
     }
 
-    const collection = type === "batch" ? "batches" : "tests";
+    // No public test detail until standalone visibility can be determined.
+    if (type !== "batch") {
+        res.set("Cache-Control", "no-store");
+        res.status(404).send(notFoundPage(base));
+        return;
+    }
+    const collection = "batches";
     const snap = await db.collection(collection).doc(id).get();
-    if (!snap.exists) {
+    if (!snap.exists || !published(snap.data())) {
+        res.set("Cache-Control", "no-store");
         res.status(404).send(notFoundPage(base));
         return;
     }
@@ -475,13 +480,13 @@ async function renderShareCard(db, res, base, type, id, isJson) {
         : "Attempt this mock test on QuizX.");
 
     if (isJson) {
-        res.set("Cache-Control", "public, max-age=300");
+        res.set("Cache-Control", "no-store");
         res.status(200).json({ type, id, resource, canonical, image });
         return;
     }
 
     const body = `${headerHtml("", base)}<main>${shareCardBody(resource, type, base)}</main>`;
-    res.set("Cache-Control", "public, max-age=300");
+    res.set("Cache-Control", "no-store");
     res.status(200).send(shell({
         title: resource.title,
         description,
@@ -539,7 +544,7 @@ function createHomepageHandler(db) {
             const tests = catalogue.tests;
 
             if (isJson) {
-                res.set("Cache-Control", "public, max-age=120");
+                res.set("Cache-Control", "no-store");
                 res.status(200).json({ banners, batches, tests, query: q });
                 return;
             }
@@ -560,7 +565,7 @@ ${headerHtml(q, base)}
 </main>
 <footer><div class="wrap">© ${new Date().getFullYear()} QuizX · ${esc(base)}</div></footer>`;
 
-            res.set("Cache-Control", "public, max-age=120");
+            res.set("Cache-Control", "no-store");
             res.status(200).send(shell({
                 title: q ? `Search: ${q} | QuizX` : "QuizX — Exam Prep",
                 description: q

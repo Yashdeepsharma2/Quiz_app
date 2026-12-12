@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.quiz
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
@@ -78,7 +80,7 @@ fun QuizList(
                     onClick = onJoinTeamQuizClick,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Text("Join Team Quiz Room")
+                    Text(stringResource(R.string.ui_join_team_quiz_room))
                 }
             }
             items(state.tests, key = { it.testId }) { test ->
@@ -88,6 +90,9 @@ fun QuizList(
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
+                        if (test.thumbnailUrl.isNotBlank()) {
+                            coil.compose.AsyncImage(test.thumbnailUrl, null, Modifier.fillMaxWidth().height(140.dp))
+                        }
                         Row(modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 text = test.title,
@@ -142,14 +147,14 @@ fun QuizList(
                                 onClick = { onBattleClick(test.testId) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Challenge in Battle")
+                                Text(stringResource(R.string.ui_challenge_in_battle))
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             OutlinedButton(
                                 onClick = { onTeamQuizClick(test.testId) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Create Team Quiz")
+                                Text(stringResource(R.string.ui_create_team_quiz))
                             }
                         }
                     }
@@ -172,23 +177,23 @@ fun QuizList(
                     Text("Questions: ${preview.totalQuestions}")
                     Text("Total Marks: ${preview.totalMarks}")
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text("Choose quiz language", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.ui_choose_quiz_language), style = MaterialTheme.typography.titleSmall)
                     Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                         FilterChip(
                             selected = selectedLanguage == "English",
                             onClick = { selectedLanguage = "English" },
-                            label = { Text("English") }
+                            label = { Text(stringResource(R.string.settings_language_english)) }
                         )
                         Spacer(modifier = Modifier.padding(horizontal = 4.dp))
                         FilterChip(
                             selected = selectedLanguage == "Hindi",
                             onClick = { selectedLanguage = "Hindi" },
-                            label = { Text("Hindi") }
+                            label = { Text(stringResource(R.string.settings_language_hindi)) }
                         )
                     }
                     if (previewNeedsPurchase) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("Preview only. Purchase is required before attempting this quiz.")
+                        Text(stringResource(R.string.ui_preview_only_purchase_is_required_before_attempting))
                     }
                 }
             },
@@ -208,7 +213,7 @@ fun QuizList(
             },
             dismissButton = {
                 TextButton(onClick = { previewTarget = null }) {
-                    Text("Close")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         )

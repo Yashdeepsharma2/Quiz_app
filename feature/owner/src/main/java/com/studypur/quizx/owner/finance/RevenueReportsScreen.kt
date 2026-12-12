@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.finance
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,7 +81,7 @@ fun RevenueReportsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Revenue Reports & Export") },
+                title = { Text(stringResource(R.string.ui_revenue_reports_export)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") } },
                 actions = {
                     IconButton(onClick = {
@@ -127,7 +129,7 @@ private fun RevenueReportContent(report: RevenueReport) {
         item {
             Card(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Revenue summary", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_revenue_summary), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Text("${formatFinanceDate(report.fromMillis)} — ${formatFinanceDate(report.toMillis)}", style = MaterialTheme.typography.bodySmall)
                     Text("Gross captured: ${formatInr(report.grossRevenue)}")
                     Text("Refunds: ${formatInr(report.refundAmount)} · Net revenue: ${formatInr(report.netRevenue)}")
@@ -136,10 +138,10 @@ private fun RevenueReportContent(report: RevenueReport) {
                     Text("Gateway fees and GST: ${formatInr(report.gatewayFees)}")
                 }
             }
-            Text("Daily revenue breakdown", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp))
+            Text(stringResource(R.string.ui_daily_revenue_breakdown), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp))
         }
         if (report.daily.isEmpty()) {
-            item { Text("No revenue activity in this period.", modifier = Modifier.padding(vertical = 16.dp)) }
+            item { Text(stringResource(R.string.ui_no_revenue_activity_in_this_period), modifier = Modifier.padding(vertical = 16.dp)) }
         }
         items(report.daily, key = { it.date }) { day -> RevenueDayRow(day) }
     }

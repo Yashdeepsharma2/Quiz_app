@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.payments
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,7 +94,7 @@ fun Payouts(viewModel: PayoutsViewModel = hiltViewModel()) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Creator Settlements", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.ui_creator_settlements), style = MaterialTheme.typography.headlineMedium)
             TextButton(onClick = { viewModel.load() }, enabled = !state.isLoading) {
                 Text(if (state.isLoading) "Loading…" else "Refresh")
             }
@@ -237,7 +239,7 @@ private fun PayoutRequestCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(enabled = !isBusy, onClick = { onDecision("REJECTED") }) {
-                        Text("Reject", color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.ui_reject), color = MaterialTheme.colorScheme.error)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(enabled = !isBusy, onClick = { onDecision("APPROVED") }) {
@@ -281,7 +283,7 @@ private fun MarkPayoutPaidDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Verify and record payout") },
+        title = { Text(stringResource(R.string.ui_verify_and_record_payout)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
@@ -289,12 +291,12 @@ private fun MarkPayoutPaidDialog(
             ) {
                 Text("Creator: ${request.creatorId}", style = MaterialTheme.typography.bodyMedium)
                 Text("Amount: ₹${"%.2f".format(request.amount)}", style = MaterialTheme.typography.titleMedium)
-                Text("Payout destination", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_payout_destination), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 when {
-                    isLoadingDetails -> Text("Loading creator payout details…")
+                    isLoadingDetails -> Text(stringResource(R.string.ui_loading_creator_payout_details))
                     detailsError != null -> {
                         Text("Could not load payout details: $detailsError", color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = onRetryDetails) { Text("Retry") }
+                        TextButton(onClick = onRetryDetails) { Text(stringResource(R.string.action_retry)) }
                     }
                     details == null -> Text(
                         "No payout details are available. Do not mark this request paid until the creator's destination can be reviewed.",
@@ -304,7 +306,7 @@ private fun MarkPayoutPaidDialog(
                         if (details.name.isNotBlank()) Text("Account name: ${details.name}")
                         if (details.upiId.isNotBlank()) Text("UPI ID: ${details.upiId}")
                         if (details.bankDetails.isNotBlank()) Text("Bank details: ${details.bankDetails}")
-                        if (!hasDestination) Text("No UPI ID or bank details are on file.", color = MaterialTheme.colorScheme.error)
+                        if (!hasDestination) Text(stringResource(R.string.ui_no_upi_id_or_bank_details_are_on_file), color = MaterialTheme.colorScheme.error)
                     }
                 }
 
@@ -326,8 +328,8 @@ private fun MarkPayoutPaidDialog(
                     value = paymentReference,
                     onValueChange = { if (it.length <= 128) paymentReference = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Transfer reference") },
-                    supportingText = { Text("Required (3–128 letters, numbers, . / _ -)") },
+                    label = { Text(stringResource(R.string.ui_transfer_reference)) },
+                    supportingText = { Text(stringResource(R.string.ui_required_3_128_letters_numbers)) },
                     singleLine = true
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -347,9 +349,9 @@ private fun MarkPayoutPaidDialog(
             TextButton(
                 enabled = hasDestination && destinationConfirmed && validReference,
                 onClick = { onConfirm(paymentReference.trim(), destinationConfirmed) }
-            ) { Text("Confirm paid") }
+            ) { Text(stringResource(R.string.ui_confirm_paid)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.quiz_cancel)) } }
     )
 }
 
@@ -362,7 +364,7 @@ private fun RevertPayoutStatusDialog(
     var reason by remember(request.requestId) { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Revert paid status?") },
+        title = { Text(stringResource(R.string.ui_revert_paid_status_confirm)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -380,8 +382,8 @@ private fun RevertPayoutStatusDialog(
                     value = reason,
                     onValueChange = { if (it.length <= 500) reason = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Audit reason") },
-                    supportingText = { Text("Explain why the paid marker is being corrected (8–500 characters).") },
+                    label = { Text(stringResource(R.string.ui_audit_reason)) },
+                    supportingText = { Text(stringResource(R.string.ui_explain_why_the_paid_marker_is_being_corrected_8_50)) },
                     minLines = 3
                 )
             }
@@ -390,8 +392,8 @@ private fun RevertPayoutStatusDialog(
             TextButton(
                 enabled = reason.trim().length in 8..500,
                 onClick = { onConfirm(reason.trim()) }
-            ) { Text("Revert to approved") }
+            ) { Text(stringResource(R.string.ui_revert_to_approved)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.quiz_cancel)) } }
     )
 }

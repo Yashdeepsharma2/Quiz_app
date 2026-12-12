@@ -28,7 +28,8 @@ data class Content(
     val textData: String = "",
     val isFreePreview: Boolean = false,
     val createdBy: String = "",
-    @com.google.firebase.firestore.ServerTimestamp val createdAt: java.util.Date? = null
+    @com.google.firebase.firestore.ServerTimestamp val createdAt: java.util.Date? = null,
+    val thumbnailUrl: String = ""
 ) {
     val contentType: ContentType
         get() = ContentType.parse(type)

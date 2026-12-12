@@ -1,8 +1,7 @@
 name: Deploy Firebase config
 
 # Manual-trigger workflow that pushes Firestore indexes, security
-# rules, and Storage rules to a target project. Doesn't deploy Cloud
-# Functions or Hosting — those have their own larger workflows.
+# rules, Storage rules and optionally Cloud Functions + Hosting.
 #
 # Why a separate workflow:
 #  - Firestore index changes require a backfill that can take minutes
@@ -34,6 +33,10 @@ on:
         options:
           - staging
           - prod
+      backend:
+        description: "Also test and deploy Functions and Hosting (requires configured secrets)"
+        type: boolean
+        default: false
       rules_only:
         description: "Skip index deploy (rules + storage rules only)"
         type: boolean
@@ -61,6 +64,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Validate backend before deployment
+        if: inputs.backend && !inputs.rules_only
+        run: |
+          npm ci --prefix functions
+          npm test --prefix functions
+          node -e 'require("./functions")'
+          npm ci --prefix firestore-tests
+          npm test --prefix firestore-tests
 
       - name: Install firebase-tools
         run: npm install --global firebase-tools@13
@@ -99,6 +111,10 @@ jobs:
             --force
         # Index deploys are idempotent — already-existing indexes are
         # skipped, missing ones are created and start backfilling.
+
+      - name: Deploy backend and hosting
+        if: inputs.backend && !inputs.rules_only
+        run: firebase deploy --only functions,hosting --project="${{ steps.resolve.outputs.project_id }}" --non-interactive
 
       - name: Deploy Firestore rules
         run: |

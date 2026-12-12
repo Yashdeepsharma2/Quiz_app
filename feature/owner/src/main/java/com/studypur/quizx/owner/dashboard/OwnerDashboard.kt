@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.dashboard
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -82,11 +84,11 @@ fun OwnerDashboard(
                 AdminScope.PLATFORM_OVERVIEW -> {
                     Card(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("Advanced Analytics", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.ui_advanced_analytics), style = MaterialTheme.typography.titleLarge)
                 Spacer(modifier = Modifier.height(8.dp))
                 val a = analytics
                 if (isLoading) {
-                    Text("Loading stats...")
+                    Text(stringResource(R.string.ui_loading_stats))
                 } else if (a != null) {
                     Text("Total Users: ${a.totalUsers} (Students: ${a.studentCount}, Creators: ${a.creatorCount}, Admins: ${a.adminCount})", style = MaterialTheme.typography.bodyMedium)
                     Text("New Signups (30d): ${a.newSignups}", style = MaterialTheme.typography.bodyMedium)
@@ -100,33 +102,33 @@ fun OwnerDashboard(
                     Text("Total Quiz Attempts: ${a.totalTestAttempts}", style = MaterialTheme.typography.bodyMedium)
                     Text("Recent Quiz Attempts (30d): ${a.recentQuizAttempts}", style = MaterialTheme.typography.bodyMedium)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("Pending Actions:", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.ui_pending_actions), style = MaterialTheme.typography.titleSmall)
                     Text("- Creator Applications: ${a.pendingCreatorApps}", style = MaterialTheme.typography.bodyMedium)
                     Text("- Reported Questions: ${a.pendingReports}", style = MaterialTheme.typography.bodyMedium)
                     Text("- Payout Requests: ${a.pendingPayouts}", style = MaterialTheme.typography.bodyMedium)
                 } else {
-                    Text("Failed to load analytics.", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.ui_failed_to_load_analytics), color = MaterialTheme.colorScheme.error)
                 }
             }
                     }
                 }
                 AdminScope.USER_MANAGEMENT -> {
                     if (viewModel.hasPermission(AdminPermission.VIEW_USERS)) {
-                        Button(onClick = onManageUsersClick, modifier = Modifier.fillMaxWidth()) { Text("Manage Users") }
+                        Button(onClick = onManageUsersClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_manage_users)) }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                     if (viewModel.hasPermission(AdminPermission.CHANGE_USER_ROLES)) {
-                        Button(onClick = onCreatorRequestsClick, modifier = Modifier.fillMaxWidth()) { Text("Creator Requests") }
+                        Button(onClick = onCreatorRequestsClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_creator_requests)) }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
                 AdminScope.CONTENT_MODERATION -> {
                     if (viewModel.hasPermission(AdminPermission.VIEW_ALL_CONTENT)) {
-                        Button(onClick = onModerateContentClick, modifier = Modifier.fillMaxWidth()) { Text("Moderate Content") }
+                        Button(onClick = onModerateContentClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_moderate_content)) }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                     if (viewModel.hasPermission(AdminPermission.MANAGE_CATEGORIES)) {
-                        Button(onClick = onManageTargetExamPoolClick, modifier = Modifier.fillMaxWidth()) { Text("Manage Target Exam Pool") }
+                        Button(onClick = onManageTargetExamPoolClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_manage_target_exam_pool)) }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
@@ -134,42 +136,42 @@ fun OwnerDashboard(
                     if (viewModel.hasPermission(AdminPermission.VIEW_TRANSACTIONS) ||
                         viewModel.hasPermission(AdminPermission.VIEW_CREATOR_EARNINGS) ||
                         viewModel.hasPermission(AdminPermission.EXPORT_FINANCIAL_REPORTS)) {
-                        Button(onClick = onFinanceDashboardClick, modifier = Modifier.fillMaxWidth()) { Text("Finance Monitoring & Reports") }
+                        Button(onClick = onFinanceDashboardClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_finance_monitoring_reports)) }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                     if (viewModel.hasPermission(AdminPermission.MANAGE_PAYOUTS)) {
-                        Button(onClick = onPayoutsClick, modifier = Modifier.fillMaxWidth()) { Text("Manage Payouts") }
+                        Button(onClick = onPayoutsClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_manage_payouts)) }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                     if (viewModel.hasPermission(AdminPermission.VIEW_TRANSACTIONS)) {
-                        Button(onClick = onManageCouponsClick, modifier = Modifier.fillMaxWidth()) { Text("Manage Coupons (Sales/Offers)") }
+                        Button(onClick = onManageCouponsClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_manage_coupons_sales_offers)) }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
                 AdminScope.REPORTS -> {
                     if (viewModel.hasPermission(AdminPermission.VIEW_REPORTS)) {
-                        Button(onClick = onReportsClick, modifier = Modifier.fillMaxWidth()) { Text("Reports") }
+                        Button(onClick = onReportsClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_reports)) }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
                 AdminScope.SYSTEM_INFRASTRUCTURE -> {
                     if (viewModel.hasPermission(AdminPermission.VIEW_SYSTEM_LOGS)) {
-                        Button(onClick = onSystemLogsClick, modifier = Modifier.fillMaxWidth()) { Text("System Logs") }
+                        Button(onClick = onSystemLogsClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_system_logs)) }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                     if (viewModel.hasPermission(AdminPermission.MANAGE_STAFF_PERMISSIONS)) {
-                        Button(onClick = onAccessMatrixClick, modifier = Modifier.fillMaxWidth()) { Text("Admin Access Matrix") }
+                        Button(onClick = onAccessMatrixClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_admin_access_matrix)) }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
                 AdminScope.LIVE_COMMUNITY -> {
                     if (viewModel.hasPermission(AdminPermission.BROADCAST_NOTIFICATIONS)) {
-                        Button(onClick = onCreateAnnouncementClick, modifier = Modifier.fillMaxWidth()) { Text("Publish Announcement") }
+                        Button(onClick = onCreateAnnouncementClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_publish_announcement)) }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
                 AdminScope.HOME_MARKETING -> {
-                    Button(onClick = onManageHomepageBannersClick, modifier = Modifier.fillMaxWidth()) { Text("Manage Homepage Banners") }
+                    Button(onClick = onManageHomepageBannersClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_manage_homepage_banners)) }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         "Upload promo banner images, set their tap destination and scheduling window, "

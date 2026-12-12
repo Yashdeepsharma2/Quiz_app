@@ -63,12 +63,12 @@ fun NotificationsList(
     val showMessage = com.studypur.quizx.ui.state.AppMessage.show()
     LaunchedEffect(state.markAllResultTick) {
         if (state.markAllResultTick > 0) {
-            showMessage(context.getString(com.studypur.quizx.R.string.notifications_mark_all_read_done))
+            showMessage(context.getString(com.studypur.quizx.core.ui.R.string.notifications_mark_all_read_done))
         }
     }
     LaunchedEffect(state.markAllError) {
         state.markAllError?.let {
-            showMessage(context.getString(com.studypur.quizx.R.string.notifications_mark_all_read_failed))
+            showMessage(context.getString(com.studypur.quizx.core.ui.R.string.notifications_mark_all_read_failed))
             viewModel.clearMarkAllError()
         }
     }
@@ -76,10 +76,10 @@ fun NotificationsList(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(com.studypur.quizx.R.string.notifications_title), fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(com.studypur.quizx.core.ui.R.string.notifications_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(com.studypur.quizx.R.string.action_back))
+                        Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(com.studypur.quizx.core.ui.R.string.action_back))
                     }
                 },
                 actions = {
@@ -93,7 +93,7 @@ fun NotificationsList(
                                 contentColor = MaterialTheme.colorScheme.onPrimary
                             )
                         ) {
-                            Text(stringResource(com.studypur.quizx.R.string.notifications_mark_all_read))
+                            Text(stringResource(com.studypur.quizx.core.ui.R.string.notifications_mark_all_read))
                         }
                     }
                 },

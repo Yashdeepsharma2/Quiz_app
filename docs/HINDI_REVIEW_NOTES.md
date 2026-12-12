@@ -1,7 +1,7 @@
 # Hindi translation review — for native reviewer
 
 This document is the brief for the Hindi reviewer who will go through
-`app/src/main/res/values-hi/strings.xml` before launch.
+`core-ui/src/main/res/values-hi/strings.xml` before launch.
 
 ## Status
 
@@ -12,8 +12,8 @@ preferences, or app-context conventions.
 
 ## Process for the reviewer
 
-1. Open `app/src/main/res/values-hi/strings.xml` and the matching
-   `app/src/main/res/values/strings.xml` side-by-side. Each `<string>` tag
+1. Open `core-ui/src/main/res/values-hi/strings.xml` and the matching
+   `core-ui/src/main/res/values/strings.xml` side-by-side. Each `<string>` tag
    has a `name` attribute that's identical between the two files.
 2. For each row, check that the Hindi reads naturally for the intended
    context (button label, dialog title, empty-state message, etc.). The

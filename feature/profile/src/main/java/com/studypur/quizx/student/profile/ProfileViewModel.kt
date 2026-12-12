@@ -1,17 +1,16 @@
 package com.studypur.quizx.student.profile
 
 import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.studypur.quizx.api.user.GetUserApi
 import com.studypur.quizx.api.user.User
-import com.studypur.quizx.auth.session.SaveSession
 import com.studypur.quizx.common.Logger
 import com.studypur.quizx.data.gamification.GamificationRepository
 import com.studypur.quizx.student.gamification.GamificationData
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,10 +71,6 @@ class ProfileViewModel @Inject constructor(
                 val user = GetUserApi.getUser(userId)
                 val gami = runCatching { gamification.getForUser(userId) }.getOrNull()
 
-                // Refresh local session role so navigation guards stay in
-                // sync with what server-side currently believes the role is.
-                user?.role?.let { SaveSession.execute(appContext, userId, it) }
-
                 // Firebase Auth: pull verification state. `reload()`
                 // re-syncs the cached current-user with the server so
                 // a fresh "Send link" → "click in inbox" → "open app"
@@ -129,9 +124,8 @@ class ProfileViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
-                Logger.e("ProfileVM", "sendEmailVerification failed", e)
                 _state.update {
-                    it.copy(isSendingVerification = false, verificationError = e.message ?: "send_failed")
+                    it.copy(isSendingVerification = false, verificationError = appContext.getString(com.studypur.quizx.core.ui.R.string.error_generic))
                 }
             }
         }

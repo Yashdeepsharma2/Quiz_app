@@ -1,5 +1,10 @@
 package com.studypur.quizx.student.quiz
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -207,14 +212,14 @@ fun TeamQuizJoinScreen(
     val displayName = rememberDisplayName(context)
     var code by remember { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("Join Team Quiz", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.ui_join_team_quiz), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(8.dp))
-        Text("Enter the six-character team room code.")
+        Text(stringResource(R.string.ui_enter_the_six_character_team_room_code))
         Spacer(Modifier.height(24.dp))
         OutlinedTextField(
             value = code,
             onValueChange = { code = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(6) },
-            label = { Text("Room code") },
+            label = { Text(stringResource(R.string.ui_room_code)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -224,7 +229,7 @@ fun TeamQuizJoinScreen(
             onClick = { viewModel.join(code, displayName, onJoined) },
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (state.isWorking) "Joining..." else "Join room") }
-        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_back)) }
         state.error?.let {
             Text(it, color = MaterialTheme.colorScheme.error)
         }
@@ -249,7 +254,7 @@ fun TeamQuizRoomScreen(
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(room.testTitle.ifBlank { "Team Quiz" }, style = MaterialTheme.typography.headlineSmall)
         Text("Code: ${room.joinCode}", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(12.dp))
@@ -259,12 +264,12 @@ fun TeamQuizRoomScreen(
             TeamRoomStatus.ENDED -> TeamEnded(room, onClose)
         }
         Spacer(Modifier.height(12.dp))
-        TeamActivityFeed(state.activity)
+        TeamActivityFeed(roomId, state.activity)
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = { viewModel.leave(onClose) },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Leave room") }
+        ) { Text(stringResource(R.string.ui_leave_room)) }
     }
 }
 
@@ -286,7 +291,7 @@ private fun TeamEntryScaffold(
         Button(onClick = onPrimary, enabled = !isWorking, modifier = Modifier.fillMaxWidth()) {
             Text(primaryLabel)
         }
-        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_back)) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
@@ -299,7 +304,7 @@ private fun TeamLobby(
     viewModel: TeamQuizViewModel
 ) {
     val isOwner = room.ownerId == currentUserId
-    Text("Waiting room", style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.ui_waiting_room), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
     TeamMembers(
         members = state.members,
@@ -326,6 +331,7 @@ private fun TeamAttempt(state: TeamQuizUiState, viewModel: TeamQuizViewModel) {
     Spacer(Modifier.height(8.dp))
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            QuizImage(question?.imageUrl.orEmpty(), "Question")
             Text(question?.questionText.orEmpty(), style = MaterialTheme.typography.titleMedium)
         }
     }
@@ -337,11 +343,12 @@ private fun TeamAttempt(state: TeamQuizUiState, viewModel: TeamQuizViewModel) {
         "D" to question?.optionD.orEmpty()
     ).forEach { (key, text) ->
         Button(
-            enabled = text.isNotBlank() && !state.isWorking,
+            enabled = (text.isNotBlank() || !question?.optionImage(key).isNullOrBlank()) && !state.isWorking,
             onClick = { viewModel.submit(key) },
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
         ) {
             Text("$key. $text")
+            QuizImage(question?.optionImage(key).orEmpty(), key)
         }
     }
     Text("Team score: ${room.score.toInt()}", style = MaterialTheme.typography.titleMedium)
@@ -349,11 +356,11 @@ private fun TeamAttempt(state: TeamQuizUiState, viewModel: TeamQuizViewModel) {
 
 @Composable
 private fun TeamEnded(room: TeamRoom, onClose: () -> Unit) {
-    Text("Team quiz completed", style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.ui_team_quiz_completed), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
     Text("Final team score: ${room.score.toInt()}")
     Spacer(Modifier.height(12.dp))
-    Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+    Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.quiz_done)) }
 }
 
 @Composable
@@ -374,6 +381,7 @@ private fun TeamMembers(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (member.avatarUrl.isNotBlank()) coil.compose.AsyncImage(member.avatarUrl, null, Modifier.size(36.dp))
                 Column {
                     Text(
                         (member.displayName.ifBlank { member.userId.take(8) }) +
@@ -384,7 +392,7 @@ private fun TeamMembers(
                 }
                 if (isOwner && member.userId != ownerId) {
                     OutlinedButton(onClick = { onRemove(member.userId) }) {
-                        Text("Remove")
+                        Text(stringResource(R.string.ui_remove))
                     }
                 }
             }
@@ -393,11 +401,13 @@ private fun TeamMembers(
 }
 
 @Composable
-private fun TeamActivityFeed(activity: List<TeamActivity>) {
-    Text("Live activity", style = MaterialTheme.typography.titleMedium)
+private fun TeamActivityFeed(roomId: String, activity: List<TeamActivity>) {
+    AttachRoomImage(roomId)
+    Text(stringResource(R.string.ui_live_activity), style = MaterialTheme.typography.titleMedium)
     LazyColumn(modifier = Modifier.fillMaxWidth().height(150.dp)) {
         items(activity, key = { it.activityId }) { item ->
             Text("${item.displayName.ifBlank { item.userId.take(8) }} ${item.message}")
+            if (item.attachment.isNotBlank()) PrivateImage("chat", roomId, item.activityId)
         }
     }
 }

@@ -1,12 +1,14 @@
 package com.studypur.quizx.data.admin
 
-import com.google.firebase.firestore.FirebaseFirestore
+import com.studypur.quizx.api.user.User
+import com.studypur.quizx.auth.session.UserRole
 import com.google.firebase.functions.FirebaseFunctions
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.tasks.await
 
 interface AdminRepository {
+    suspend fun roleDirectory(target: String? = null): List<User>
     suspend fun getSystemLogs(limit: Int = 100): List<SystemLog>
     suspend fun getStaffPermissions(): List<StaffProfile>
     suspend fun getMyStaffPermissions(): StaffProfile
@@ -15,9 +17,21 @@ interface AdminRepository {
 
 @Singleton
 class AdminRepositoryImpl @Inject constructor(
-    private val firestore: FirebaseFirestore,
     private val functions: FirebaseFunctions
 ) : AdminRepository {
+
+    override suspend fun roleDirectory(target: String?): List<User> {
+        val args = if (target == null) emptyMap() else mapOf("targetUserId" to target)
+        val result = functions.getHttpsCallable("roleDirectory").call(args).await().data as Map<*, *>
+        check(result["success"] == true)
+        return (result["data"] as List<*>).map { raw ->
+            val row = raw as Map<*, *>
+            User(userId = row["userId"] as String, role = UserRole.valueOf(row["role"] as String).name,
+                phone = row["phone"] as String, email = row["email"] as String,
+                isCreatorApproved = row["isCreatorApproved"] as Boolean,
+                isBlocked = row["isBlocked"] as Boolean, deleted = row["deleted"] as Boolean)
+        }
+    }
 
     override suspend fun getSystemLogs(limit: Int): List<SystemLog> {
         val result = functions.getHttpsCallable("getSystemLogs")
@@ -45,12 +59,12 @@ class AdminRepositoryImpl @Inject constructor(
             .call()
             .await()
 
-        val data = (result.data as? Map<*, *>)?.get("data") as? List<Map<*, *>> ?: emptyList()
-        return data.map {
-            StaffProfile(
-                userId = it["userId"] as? String ?: "",
-                permissions = (it["permissions"] as? List<String>) ?: emptyList()
-            )
+        val response = result.data as Map<*, *>
+        check(response["success"] == true)
+        return (response["data"] as List<*>).map { raw ->
+            val row = raw as Map<*, *>
+            StaffProfile(userId = row["userId"] as String,
+                permissions = (row["permissions"] as List<*>).map { it as String })
         }
     }
 
@@ -67,8 +81,9 @@ class AdminRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateStaffPermissions(userId: String, permissions: List<String>) {
-        functions.getHttpsCallable("updateStaffPermissions")
+        val result = functions.getHttpsCallable("updateStaffPermissions")
             .call(mapOf("targetUserId" to userId, "permissions" to permissions))
-            .await()
+            .await().data as Map<*, *>
+        check(result["success"] == true)
     }
 }

@@ -1,7 +1,13 @@
 package com.studypur.quizx.creator.batch
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.studypur.quizx.creator.components.ThumbnailPicker
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -25,6 +31,8 @@ fun CreateBatch(
     val vmState by viewModel.state.collectAsState()
     val isSaving = vmState.isSaving
 
+    var thumbnailUrl by remember { mutableStateOf("") }
+    var uploadingCover by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var state by remember { mutableStateOf("") }
@@ -35,42 +43,43 @@ fun CreateBatch(
 
     Column(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxSize().verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        ThumbnailPicker("batchThumbnail", thumbnailUrl, { uploadingCover = it }) { thumbnailUrl = it }
         OutlinedTextField(
             value = title,
             onValueChange = { title = it },
-            label = { Text("Title") },
+            label = { Text(stringResource(R.string.ui_title)) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
             value = description,
             onValueChange = { description = it },
-            label = { Text("Description") },
+            label = { Text(stringResource(R.string.ui_description)) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
             value = state,
             onValueChange = { state = it },
-            label = { Text("State") },
+            label = { Text(stringResource(R.string.ui_state)) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
             value = examName,
             onValueChange = { examName = it },
-            label = { Text("Exam Name") },
+            label = { Text(stringResource(R.string.ui_exam_name)) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
             value = priceStr,
             onValueChange = { priceStr = it },
-            label = { Text("Price") },
+            label = { Text(stringResource(R.string.ui_price)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
         )
@@ -78,7 +87,7 @@ fun CreateBatch(
         OutlinedTextField(
             value = discountedPriceStr,
             onValueChange = { discountedPriceStr = it },
-            label = { Text("Discounted Price") },
+            label = { Text(stringResource(R.string.ui_discounted_price)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth()
         )
@@ -88,7 +97,7 @@ fun CreateBatch(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(checked = isDemo, onCheckedChange = { isDemo = it })
-            Text("Is Demo Batch?")
+            Text(stringResource(R.string.ui_is_demo_batch_confirm))
         }
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -99,6 +108,7 @@ fun CreateBatch(
                     creatorId = userId,
                     existingBatchId = null,
                     title = title,
+                    thumbnailUrl = thumbnailUrl,
                     description = description,
                     stateField = state,
                     examName = examName,
@@ -109,7 +119,7 @@ fun CreateBatch(
                     onError = { e -> showMessage("Save failed: ${e.message ?: "unknown error"}") }
                 )
             },
-            enabled = !isSaving && title.isNotBlank() && description.isNotBlank() &&
+            enabled = !uploadingCover && !isSaving && title.isNotBlank() && description.isNotBlank() &&
                 state.isNotBlank() && examName.isNotBlank() && priceStr.isNotBlank()
         ) {
             Text(if (isSaving) "Saving..." else "Create Batch")

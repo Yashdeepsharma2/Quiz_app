@@ -1,0 +1,4 @@
+# Keep any new variant/client overrides local. The legacy tracked file is unchanged.
+google-services.json
+*.jks
+*.keystore

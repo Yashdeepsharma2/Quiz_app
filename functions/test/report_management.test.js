@@ -109,9 +109,9 @@ function makeSeed() {
         "questions/q1": { questionId: "q1", testId: "t1" },
         "discussion_comments/comment1": { commentId: "comment1", questionId: "q1", text: "Spam" },
         "tests/t1": { testId: "t1", createdBy: "creator" },
-        "users/creator": { userId: "creator", role: "CREATOR", displayName: "Asha Creator" },
-        "users/student": { userId: "student", role: "STUDENT", displayName: "Ravi Student" },
-        "users/intruder": { userId: "intruder", role: "STUDENT", displayName: "Intruder" }
+        "users/creator": { userId: "creator", role: "CREATOR", isBlocked: false, displayName: "Asha Creator" },
+        "users/student": { userId: "student", role: "STUDENT", isBlocked: false, displayName: "Ravi Student" },
+        "users/intruder": { userId: "intruder", role: "STUDENT", isBlocked: false, displayName: "Intruder" }
     };
 }
 

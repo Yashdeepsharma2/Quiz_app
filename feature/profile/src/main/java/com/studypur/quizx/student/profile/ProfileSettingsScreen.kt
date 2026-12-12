@@ -22,7 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.studypur.quizx.R
+import com.studypur.quizx.core.ui.R
 import com.studypur.quizx.common.AppLanguageMode
 import com.studypur.quizx.common.AppSettings
 import com.studypur.quizx.common.AppThemeMode

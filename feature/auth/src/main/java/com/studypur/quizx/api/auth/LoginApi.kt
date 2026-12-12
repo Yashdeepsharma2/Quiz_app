@@ -27,14 +27,15 @@ object LoginApi {
      */
     suspend fun sendOtp(activity: Activity, phoneNumber: String): Result<String> = runCatching {
         suspendCoroutine<String> { cont ->
+            val completed = java.util.concurrent.atomic.AtomicBoolean()
             SendOtp.execute(
                 activity = activity,
                 phoneNumber = phoneNumber,
-                onCodeSent = { verificationId -> cont.resume(verificationId) },
+                onCodeSent = { verificationId -> if (completed.compareAndSet(false, true)) cont.resume(verificationId) },
                 onVerificationCompleted = { _ ->
-                    cont.resumeWithException(AutoRetrieveException())
+                    if (completed.compareAndSet(false, true)) cont.resumeWithException(AutoRetrieveException())
                 },
-                onVerificationFailed = { e -> cont.resumeWithException(e) }
+                onVerificationFailed = { e -> if (completed.compareAndSet(false, true)) cont.resumeWithException(e) }
             )
         }
     }

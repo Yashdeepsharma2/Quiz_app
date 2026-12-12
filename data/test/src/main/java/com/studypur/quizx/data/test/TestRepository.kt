@@ -126,6 +126,7 @@ class TestRepositoryImpl @Inject constructor(
         val payload = mutableMapOf<String, Any?>(
             "testId" to test.testId,
             "title" to test.title,
+            "thumbnailUrl" to test.thumbnailUrl,
             "description" to test.description,
             "batchId" to test.batchId,
             "state" to test.state,

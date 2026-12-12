@@ -19,7 +19,6 @@ object EmailPasswordAuth {
                         // Ensure the user exists in our Firestore user registry
                         AuthUserWriter.ensureUser(
                             userId = user.uid,
-                            email = user.email ?: email,
                             onSuccess = onSuccess,
                             onError = onError
                         )
@@ -47,8 +46,6 @@ object EmailPasswordAuth {
                         // Ensure the user is written to Firestore
                         AuthUserWriter.ensureUser(
                             userId = user.uid,
-                            email = user.email ?: email,
-                            displayName = displayName,
                             onSuccess = onSuccess,
                             onError = onError
                         )

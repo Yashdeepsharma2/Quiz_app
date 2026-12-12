@@ -1,5 +1,6 @@
 package com.studypur.quizx.student.quiz
 
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,7 +68,7 @@ fun QuizHistory(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("My Quiz History") },
+                title = { Text(stringResource(R.string.ui_my_quiz_history)) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -125,7 +126,7 @@ fun QuizHistory(
                                     )
                                 } else {
                                     OutlinedButton(onClick = { viewModel.loadMore() }) {
-                                        Text(stringResource(com.studypur.quizx.R.string.pagination_load_older_results))
+                                        Text(stringResource(com.studypur.quizx.core.ui.R.string.pagination_load_older_results))
                                     }
                                 }
                             }

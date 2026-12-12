@@ -1,5 +1,7 @@
 package com.studypur.quizx.notification.receive
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,7 +56,7 @@ fun NotificationScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Notifications", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.cd_notifications), style = MaterialTheme.typography.headlineMedium)
             if (unreadCount > 0) {
                 Badge { Text("$unreadCount Unread") }
             }

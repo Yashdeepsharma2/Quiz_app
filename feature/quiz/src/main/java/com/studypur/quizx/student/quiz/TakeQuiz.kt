@@ -1,13 +1,13 @@
 package com.studypur.quizx.student.quiz
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +33,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -55,11 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -78,8 +72,6 @@ import com.studypur.quizx.ui.state.EmptyState
 import com.studypur.quizx.ui.state.ErrorState
 import com.studypur.quizx.ui.state.LoadingState
 import com.studypur.quizx.ui.state.SecureScreen
-import org.json.JSONArray
-import org.json.JSONObject
 
 /**
  * Test-taking screen.
@@ -116,12 +108,12 @@ fun TakeQuiz(
     val timerManager = remember { TimerManager() }
     val timeRemaining by timerManager.timeRemaining.collectAsState()
 
+    var showSubmitConfirm by remember { mutableStateOf(false) }
     fun runSubmit() {
-        viewModel.saveCurrentProgress()
         viewModel.submit(
             onSuccess = { id ->
                 if (!NetworkUtils.isNetworkAvailable(context)) {
-                    showMessage("Test saved locally. Sync pending.")
+                    showMessage(context.getString(R.string.quiz_saved))
                 }
                 onTestCompleted(id)
             },
@@ -132,23 +124,30 @@ fun TakeQuiz(
     }
 
     // Start the countdown the moment the VM tells us the duration.
-    LaunchedEffect(state.initialDurationSeconds, state.attempt?.attemptId, state.isPaused) {
+    LaunchedEffect(state.initialDurationSeconds, state.attempt?.attemptId, state.isPaused, state.isSubmitting) {
+        if (state.isSubmitting) return@LaunchedEffect
         val seconds = state.initialDurationSeconds ?: return@LaunchedEffect
         if (state.isPaused) {
             timerManager.setTimeRemaining(seconds)
             return@LaunchedEffect
         }
+        if (viewModel.remainingSeconds() == 0L && state.error != null) {
+            showSubmitConfirm = true
+            return@LaunchedEffect
+        }
         timerManager.startTimer(
-            durationSeconds = seconds,
+            durationSeconds = viewModel.remainingSeconds(),
             coroutineScope = coroutineScope,
             onTimeUp = { runSubmit() }
         )
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, state.isSubmitting, state.isPaused, state.attempt?.attemptId, state.cheatViolations) {
+    DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE && !state.isSubmitting && !state.isPaused && state.attempt != null) {
+            if (event == Lifecycle.Event.ON_STOP && !state.isSubmitting && !state.isPaused && state.attempt != null) {
+                viewModel.saveCurrentProgress()
+                if (context.findActivity()?.isChangingConfigurations == true || state.test?.isDemo == true) return@LifecycleEventObserver
                 val shouldAutoSubmit = viewModel.recordCheatViolation()
                 if (shouldAutoSubmit) {
                     showMessage("Test auto-submitted due to multiple cheating violations.")
@@ -168,7 +167,6 @@ fun TakeQuiz(
     }
 
     var showPalette by remember { mutableStateOf(false) }
-    var showSubmitConfirm by remember { mutableStateOf(false) }
     var showRoughWork by remember { mutableStateOf(false) }
     var lockedSections by remember(state.attempt?.attemptId) { mutableStateOf<Set<String>>(emptySet()) }
     var questionScale by remember(state.attempt?.attemptId) { mutableFloatStateOf(1f) }
@@ -199,9 +197,10 @@ fun TakeQuiz(
 
     LaunchedEffect(currentSection, state.isPaused, state.isSubmitting) {
         if (currentSection.isBlank() || state.isPaused || state.isSubmitting) return@LaunchedEffect
+        val sectionDeadline = android.os.SystemClock.elapsedRealtime() + sectionRemainingSeconds * 1000
         while (sectionRemainingSeconds > 0 && !state.isPaused && !state.isSubmitting) {
             kotlinx.coroutines.delay(1000L)
-            sectionRemainingSeconds -= 1
+            sectionRemainingSeconds = ((sectionDeadline - android.os.SystemClock.elapsedRealtime() + 999) / 1000).coerceAtLeast(0)
         }
         if (sectionRemainingSeconds == 0L && !state.isSubmitting && !state.isPaused) {
             lockedSections = lockedSections + currentSection
@@ -223,16 +222,19 @@ fun TakeQuiz(
         }
     }
 
+    LaunchedEffect(state.error) {
+        if (state.error != null && state.attempt != null) showMessage(context.getString(R.string.quiz_write_error))
+    }
     when {
         state.isLoading -> LoadingState()
         state.error != null && state.questions.isEmpty() -> ErrorState(
             isOffline = !NetworkUtils.isNetworkAvailable(context),
-            description = "We couldn't load this test.",
+            description = stringResource(R.string.quiz_load_error),
             onRetry = { viewModel.load(testId) }
         )
         state.questions.isEmpty() || state.attempt == null -> EmptyState(
-            title = "Test unavailable",
-            description = "Failed to load test or test has no questions."
+            title = stringResource(R.string.quiz_unavailable),
+            description = stringResource(R.string.quiz_empty)
         )
         else -> TakeQuizContent(
             state = state,
@@ -284,12 +286,12 @@ fun TakeQuiz(
             onSubmit = { showSubmitConfirm = true },
             onPause = {
                 timerManager.stopTimer()
-                viewModel.pause(timeRemaining)
-                showMessage("Quiz paused.")
+                viewModel.pause(viewModel.remainingSeconds())
+                showMessage(context.getString(R.string.quiz_paused))
             },
             onResume = {
                 viewModel.resume(timeRemaining)
-                showMessage("Quiz resumed.")
+                showMessage(context.getString(R.string.quiz_resumed))
             },
             onForceSubmit = {
                 showSubmitConfirm = true
@@ -309,8 +311,8 @@ fun TakeQuiz(
     if (showSubmitConfirm) {
         AlertDialog(
             onDismissRequest = { if (!state.isSubmitting) showSubmitConfirm = false },
-            title = { Text("Submit attempt?") },
-            text = { Text("This will force-submit your current answers. You cannot edit this attempt after submission.") },
+            title = { Text(stringResource(R.string.quiz_confirm)) },
+            text = { Text(stringResource(R.string.quiz_confirm_message)) },
             confirmButton = {
                 TextButton(
                     enabled = !state.isSubmitting,
@@ -325,7 +327,7 @@ fun TakeQuiz(
                         runSubmit()
                     }
                 ) {
-                    Text(if (state.isSubmitting) "Submitting..." else "Submit now")
+                    Text(if (state.isSubmitting) stringResource(R.string.quiz_submitting) else stringResource(R.string.quiz_submit_now))
                 }
             },
             dismissButton = {
@@ -333,7 +335,7 @@ fun TakeQuiz(
                     enabled = !state.isSubmitting,
                     onClick = { showSubmitConfirm = false }
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.quiz_cancel))
                 }
             }
         )
@@ -406,7 +408,7 @@ private fun TakeQuizContent(
                     TextButton(
                         onClick = onOpenRoughWork
                     ) {
-                        Text("Rough")
+                        Text(stringResource(R.string.quiz_rough))
                     }
                     TextButton(
                         onClick = onZoomOut
@@ -433,9 +435,9 @@ private fun TakeQuizContent(
                         enabled = !state.isSubmitting,
                         onClick = onForceSubmit
                     ) {
-                        Text("Submit")
+                        Text(stringResource(R.string.quiz_submit))
                     }
-                    IconButton(onClick = onTogglePalette) { Text("Palette") }
+                    IconButton(onClick = onTogglePalette) { Text(stringResource(R.string.quiz_palette)) }
                 }
             )
         }
@@ -476,7 +478,7 @@ private fun TakeQuizContent(
                 )
             }
             if (showPalette) {
-                Text("Question Palette", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.quiz_questions), style = MaterialTheme.typography.titleMedium)
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),
                     modifier = Modifier.fillMaxWidth().height(150.dp).padding(vertical = 8.dp)
@@ -517,6 +519,7 @@ private fun TakeQuizContent(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(text = currentQuestion.questionText, style = questionTextStyle)
+            QuizImage(currentQuestion.imageUrl, "Question")
             Spacer(modifier = Modifier.height(16.dp))
 
             val options = listOf(
@@ -539,24 +542,23 @@ private fun TakeQuizContent(
                         onClick = null,
                         enabled = !state.isPaused
                     )
-                    Text(
-                        text = "$optionKey. $optionText",
-                        modifier = Modifier.padding(start = 8.dp),
-                        style = optionTextStyle
-                    )
+                    Column(Modifier.padding(start = 8.dp)) {
+                        Text(text = "$optionKey. $optionText", style = optionTextStyle)
+                        QuizImage(currentQuestion.optionImage(optionKey), optionKey)
+                    }
                 }
             }
             TextButton(
                 onClick = { onClearAnswer(currentQuestion.questionId) },
                 enabled = !state.isPaused && state.selectedAnswers.containsKey(currentQuestion.questionId)
             ) {
-                Text("Clear response")
+                Text(stringResource(R.string.quiz_clear_answer))
             }
 
             Spacer(modifier = Modifier.weight(1f))
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Button(onClick = onPrev, enabled = state.currentIndex > 0 && !state.isPaused) { Text("Prev") }
+                Button(onClick = onPrev, enabled = state.currentIndex > 0 && !state.isPaused) { Text(stringResource(R.string.quiz_prev)) }
 
                 Button(
                     onClick = { onToggleMark(currentQuestion.questionId) },
@@ -576,162 +578,15 @@ private fun TakeQuizContent(
                 }
 
                 if (state.currentIndex < questions.size - 1) {
-                    Button(onClick = onNext, enabled = !state.isPaused) { Text("Next") }
+                    Button(onClick = onNext, enabled = !state.isPaused) { Text(stringResource(R.string.quiz_next)) }
                 } else {
                     Button(onClick = onSubmit, enabled = !state.isSubmitting && !state.isPaused) {
-                        Text(if (state.isSubmitting) "..." else "Submit")
+                        Text(if (state.isSubmitting) "..." else stringResource(R.string.quiz_submit))
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun RoughWorkDialog(
-    context: Context,
-    attemptId: String,
-    onDismiss: () -> Unit
-) {
-    var pages by remember(attemptId) { mutableStateOf(loadRoughPages(context, attemptId)) }
-    var pageIndex by remember(attemptId) { mutableStateOf(0) }
-    var activeStroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
-    val page = pages.getOrElse(pageIndex) { RoughPage() }
-
-    LaunchedEffect(attemptId, pages) {
-        saveRoughPages(context, attemptId, pages)
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Rough work") },
-        text = {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Page ${pageIndex + 1}/${pages.size}")
-                    Row {
-                        TextButton(
-                            enabled = pageIndex > 0,
-                            onClick = { pageIndex -= 1 }
-                        ) { Text("Prev") }
-                        TextButton(
-                            enabled = pageIndex < pages.lastIndex,
-                            onClick = { pageIndex += 1 }
-                        ) { Text("Next") }
-                        TextButton(
-                            onClick = {
-                                pages = pages + RoughPage()
-                                pageIndex = pages.lastIndex + 1
-                            }
-                        ) { Text("New") }
-                    }
-                }
-
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(260.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .pointerInput(pageIndex) {
-                            detectDragGestures(
-                                onDragStart = { offset ->
-                                    activeStroke = listOf(offset)
-                                },
-                                onDrag = { change, _ ->
-                                    activeStroke = activeStroke + change.position
-                                },
-                                onDragEnd = {
-                                    if (activeStroke.size > 1) {
-                                        pages = pages.updatePage(pageIndex) {
-                                            it.copy(strokes = it.strokes + RoughStroke(activeStroke), redoStrokes = emptyList())
-                                        }
-                                    }
-                                    activeStroke = emptyList()
-                                },
-                                onDragCancel = {
-                                    activeStroke = emptyList()
-                                }
-                            )
-                        }
-                ) {
-                    (page.strokes + RoughStroke(activeStroke).takeIf { activeStroke.size > 1 }.asList()).forEach { stroke ->
-                        val path = Path()
-                        stroke.points.forEachIndexed { index, point ->
-                            if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
-                        }
-                        drawPath(
-                            path = path,
-                            color = androidx.compose.ui.graphics.Color.Black,
-                            style = Stroke(width = 4f, cap = StrokeCap.Round)
-                        )
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        enabled = page.strokes.isNotEmpty(),
-                        onClick = {
-                            val last = page.strokes.last()
-                            pages = pages.updatePage(pageIndex) {
-                                it.copy(
-                                    strokes = it.strokes.dropLast(1),
-                                    redoStrokes = it.redoStrokes + last
-                                )
-                            }
-                        }
-                    ) { Text("Undo") }
-                    TextButton(
-                        enabled = page.redoStrokes.isNotEmpty(),
-                        onClick = {
-                            val redo = page.redoStrokes.last()
-                            pages = pages.updatePage(pageIndex) {
-                                it.copy(
-                                    strokes = it.strokes + redo,
-                                    redoStrokes = it.redoStrokes.dropLast(1)
-                                )
-                            }
-                        }
-                    ) { Text("Redo") }
-                    TextButton(
-                        onClick = {
-                            pages = pages.updatePage(pageIndex) { RoughPage() }
-                        }
-                    ) { Text("Clear") }
-                }
-
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf("π", "√", "∑", "∞", "≤", "≥", "≠", "±", "÷", "×")) { symbol ->
-                        Button(
-                            onClick = {
-                                pages = pages.updatePage(pageIndex) {
-                                    it.copy(notes = (it.notes + symbol))
-                                }
-                            }
-                        ) {
-                            Text(symbol)
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = page.notes,
-                    onValueChange = { next ->
-                        pages = pages.updatePage(pageIndex) { it.copy(notes = next) }
-                    },
-                    label = { Text("Math notes") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
-        }
-    )
 }
 
 @Composable
@@ -823,60 +678,4 @@ private fun sectionDurationSeconds(
     if (section == null || totalQuestions <= 0 || testDurationMinutes <= 0) return 0L
     val totalSeconds = testDurationMinutes * 60L
     return ((totalSeconds * section.questionCount) / totalQuestions).coerceAtLeast(1L)
-}
-
-private data class RoughStroke(val points: List<Offset> = emptyList())
-
-private data class RoughPage(
-    val strokes: List<RoughStroke> = emptyList(),
-    val redoStrokes: List<RoughStroke> = emptyList(),
-    val notes: String = ""
-)
-
-private fun <T> T?.asList(): List<T> = if (this == null) emptyList() else listOf(this)
-
-private fun List<RoughPage>.updatePage(index: Int, transform: (RoughPage) -> RoughPage): List<RoughPage> =
-    mapIndexed { i, page -> if (i == index) transform(page) else page }
-
-private fun roughPrefs(context: Context) =
-    context.applicationContext.getSharedPreferences("rough_work", Context.MODE_PRIVATE)
-
-private fun loadRoughPages(context: Context, attemptId: String): List<RoughPage> {
-    val raw = roughPrefs(context).getString(attemptId, null) ?: return listOf(RoughPage())
-    return runCatching {
-        val array = JSONArray(raw)
-        List(array.length()) { pageIndex ->
-            val page = array.getJSONObject(pageIndex)
-            val strokesArray = page.optJSONArray("strokes") ?: JSONArray()
-            val strokes = List(strokesArray.length()) { strokeIndex ->
-                val pointsArray = strokesArray.getJSONArray(strokeIndex)
-                RoughStroke(
-                    points = List(pointsArray.length()) { pointIndex ->
-                        val point = pointsArray.getJSONArray(pointIndex)
-                        Offset(point.getDouble(0).toFloat(), point.getDouble(1).toFloat())
-                    }
-                )
-            }
-            RoughPage(strokes = strokes, notes = page.optString("notes"))
-        }.ifEmpty { listOf(RoughPage()) }
-    }.getOrDefault(listOf(RoughPage()))
-}
-
-private fun saveRoughPages(context: Context, attemptId: String, pages: List<RoughPage>) {
-    val array = JSONArray()
-    pages.forEach { page ->
-        val pageObject = JSONObject()
-        pageObject.put("notes", page.notes)
-        val strokesArray = JSONArray()
-        page.strokes.forEach { stroke ->
-            val pointsArray = JSONArray()
-            stroke.points.forEach { point ->
-                pointsArray.put(JSONArray().put(point.x).put(point.y))
-            }
-            strokesArray.put(pointsArray)
-        }
-        pageObject.put("strokes", strokesArray)
-        array.put(pageObject)
-    }
-    roughPrefs(context).edit().putString(attemptId, array.toString()).apply()
 }

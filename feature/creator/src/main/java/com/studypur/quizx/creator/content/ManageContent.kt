@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.content
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +41,7 @@ fun ManageContent(
             onClick = onUploadContentClick,
             modifier = Modifier.padding(16.dp).fillMaxWidth()
         ) {
-            Text("Upload New Content")
+            Text(stringResource(R.string.ui_upload_new_content))
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
@@ -77,7 +79,7 @@ fun ManageContent(
                                     horizontalArrangement = Arrangement.End
                                 ) {
                                     TextButton(onClick = { viewModel.delete(content.contentId) }) {
-                                        Text("Delete")
+                                        Text(stringResource(R.string.action_delete))
                                     }
                                 }
                             }

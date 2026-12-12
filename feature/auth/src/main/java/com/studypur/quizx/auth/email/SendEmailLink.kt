@@ -1,6 +1,7 @@
 package com.studypur.quizx.auth.email
 
 import android.content.Context
+import kotlinx.coroutines.tasks.await
 import com.google.firebase.auth.ActionCodeSettings
 import com.google.firebase.auth.FirebaseAuth
 import com.studypur.quizx.common.SecurePrefs
@@ -11,34 +12,22 @@ object SendEmailLink {
     private const val KEY_PENDING_EMAIL = "pending_email"
     private const val KEY_PENDING_REMEMBER_ME = "pending_remember_me"
 
-    fun execute(
-        context: Context,
-        email: String,
-        rememberMe: Boolean = true,
-        onSuccess: () -> Unit,
-        onError: (Exception) -> Unit
-    ) {
+    suspend fun send(context: Context, email: String, rememberMe: Boolean) {
         val auth = FirebaseAuth.getInstance()
 
         val actionCodeSettings = ActionCodeSettings.newBuilder()
             .setUrl(AuthRedirects.LOGIN_URL)
+            .setLinkDomain(AuthRedirects.HOST)
             .setHandleCodeInApp(true)
             .setAndroidPackageName(
                 context.packageName,
                 true, /* installIfNotAvailable */
-                "12"    /* minimumVersion */
+                "1"    /* minimumVersion */
             )
             .build()
 
-        auth.sendSignInLinkToEmail(email, actionCodeSettings)
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    savePendingEmail(context, email, rememberMe)
-                    onSuccess()
-                } else {
-                    onError(task.exception ?: Exception("Failed to send magic link"))
-                }
-            }
+        auth.sendSignInLinkToEmail(email, actionCodeSettings).await()
+        savePendingEmail(context, email, rememberMe)
     }
 
     private fun savePendingEmail(context: Context, email: String, rememberMe: Boolean) {

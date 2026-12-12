@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.earnings
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,20 +48,20 @@ fun AddPayoutDetails(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Payout Details", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.ui_payout_details), style = MaterialTheme.typography.headlineMedium)
             Spacer(modifier = Modifier.height(24.dp))
 
             OutlinedTextField(
                 value = state.name,
                 onValueChange = viewModel::setName,
-                label = { Text("Legal Name") },
+                label = { Text(stringResource(R.string.ui_legal_name)) },
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = state.upiId,
                 onValueChange = viewModel::setUpiId,
-                label = { Text("UPI ID") },
+                label = { Text(stringResource(R.string.ui_upi_id)) },
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(24.dp))

@@ -19,21 +19,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.studypur.quizx.R
-import com.studypur.quizx.auth.email.SendPasswordResetEmail
-import com.studypur.quizx.auth.email.SendEmailLink
-import com.studypur.quizx.ui.state.AppMessage
+import com.studypur.quizx.core.ui.R
 
 /**
  * "Trouble signing in?" entry point reachable from [LoginScreen].
@@ -49,13 +46,12 @@ import com.studypur.quizx.ui.state.AppMessage
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountRecoveryScreen(
-    onLinkSent: () -> Unit,
+    vm: AuthViewModel,
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
-    val showMessage = AppMessage.show()
     var email by remember { mutableStateOf("") }
-    var isWorking by remember { mutableStateOf(false) }
+    val state by vm.state.collectAsState()
+    val isWorking = state.busy
 
     Scaffold(
         topBar = {
@@ -66,7 +62,7 @@ fun AccountRecoveryScreen(
                     titleContentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
+                    TextButton(enabled = !isWorking, onClick = onBack) { Text(stringResource(R.string.action_back)) }
                 }
             )
         }
@@ -99,52 +95,14 @@ fun AccountRecoveryScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             Button(
-                onClick = {
-                    val trimmed = email.trim()
-                    if (trimmed.isBlank() || !trimmed.contains("@")) {
-                        showMessage(context.getString(R.string.recovery_invalid_email))
-                        return@Button
-                    }
-                    isWorking = true
-                    SendEmailLink.execute(
-                        context = context,
-                        email = trimmed,
-                        onSuccess = {
-                            isWorking = false
-                            showMessage(context.getString(R.string.recovery_link_sent))
-                            onLinkSent()
-                        },
-                        onError = { e ->
-                            isWorking = false
-                            showMessage(e.message ?: context.getString(R.string.recovery_send_link_failed))
-                        }
-                    )
-                },
+                onClick = { vm.mail(email.trim(), true, onSent = onBack) },
                 enabled = !isWorking,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(if (isWorking) R.string.recovery_sending else R.string.recovery_send_link))
             }
             OutlinedButton(
-                onClick = {
-                    val trimmed = email.trim()
-                    if (trimmed.isBlank() || !trimmed.contains("@")) {
-                        showMessage(context.getString(R.string.recovery_invalid_email))
-                        return@OutlinedButton
-                    }
-                    isWorking = true
-                    SendPasswordResetEmail.execute(
-                        email = trimmed,
-                        onSuccess = {
-                            isWorking = false
-                            showMessage(context.getString(R.string.recovery_password_reset_sent))
-                        },
-                        onError = { e ->
-                            isWorking = false
-                            showMessage(e.message ?: context.getString(R.string.recovery_password_reset_failed))
-                        }
-                    )
-                },
+                onClick = { vm.mail(email.trim(), true, reset = true) },
                 enabled = !isWorking,
                 modifier = Modifier.fillMaxWidth()
             ) {

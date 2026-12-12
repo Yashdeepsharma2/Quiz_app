@@ -41,7 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
-import com.studypur.quizx.R
+import com.studypur.quizx.core.ui.R
 import com.studypur.quizx.auth.session.GetSession
 import com.studypur.quizx.data.user.UserRepository
 import com.studypur.quizx.ui.state.AppMessage
@@ -53,7 +53,7 @@ import com.studypur.quizx.ui.state.LoadingState
  * `role` and `activeSessions` is owner-writable).
  *
  * Photo picker uses [ActivityResultContracts.GetContent] with the
- * standard `image/*` MIME so the user gets the system gallery without
+ * standard image wildcard MIME so the user gets the system gallery without
  * any extra permission. The Storage upload happens entirely in the
  * VM; this screen only renders state.
  */

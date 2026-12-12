@@ -3,6 +3,10 @@ package com.studypur.quizx.app
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
+import com.studypur.quizx.auth.login.AuthViewModel
+import com.studypur.quizx.auth.login.Access
+import com.studypur.quizx.auth.login.AuthGate
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -31,8 +35,6 @@ import androidx.lifecycle.lifecycleScope
 import com.razorpay.PaymentData
 import com.razorpay.PaymentResultWithDataListener
 import com.studypur.quizx.auth.session.GetSession
-import com.studypur.quizx.auth.session.Logout
-import com.studypur.quizx.auth.session.SessionManager
 import com.studypur.quizx.auth.session.UserRole
 import com.studypur.quizx.common.AppLanguageMode
 import com.studypur.quizx.common.AppSettings
@@ -79,15 +81,17 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
      */
     private val deepLinkRoute = androidx.compose.runtime.mutableStateOf<String?>(null)
 
-    /**
-     * Bumped by the force-logout flow (session-mismatch path) AFTER
-     * [Logout.execute] finishes its Firestore + prefs + auth teardown.
-     * Navigation observes this and pops the back-stack to "login"
-     * once it changes — separating "log the user out" from
-     * "navigate them away" closes the race that previously left the
-     * user on the dashboard with a half-cleared session.
-     */
-    private val forceLogoutTick = androidx.compose.runtime.mutableIntStateOf(0)
+    private val session by viewModels<AuthViewModel>()
+    private var initializedUser: String? = null
+
+    private fun acceptIntent(intent: Intent) {
+        val link = intent.data
+        if (AuthRedirects.isLoginLink(link)) {
+            intent.data = null
+            deepLinkRoute.value = null
+            session.acceptLink(link.toString())
+        } else deepLinkRoute.value = resolveDeepLinkRoute(intent)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,64 +102,31 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         // the user's ability to screenshot their own content (referral codes,
         // results, support tickets) without preventing leaks during playback.
 
-        val intentData = intent.data
-        if (intentData != null) {
-            LinkState.originalLink = intentData.toString()
-        }
-
-        // Notification deep-link path: read extras the FCMService
-        // stamped onto the launching intent.
-        deepLinkRoute.value = resolveDeepLinkRoute(intent)
-
-        com.razorpay.Checkout.preload(applicationContext)
-        SyncManager.scheduleSync(applicationContext)
-
-        val userId = GetSession.getUserId(this)
-        val userRole = GetSession.getUserRole(this)
-
-        // Attach user context to crash reports. These keys appear on every
-        // Crashlytics report so we know which app version, user, and role
-        // crashed without having to repro.
-        com.studypur.quizx.common.Logger.setUserId(userId)
-        com.studypur.quizx.common.Logger.setKey("role", userRole.name)
-        com.studypur.quizx.common.Analytics.setUserId(userId)
-        com.studypur.quizx.common.Analytics.setUserProperty("role", userRole.name)
-        com.studypur.quizx.common.Logger.setKey(
-            "app_version",
-            com.studypur.quizx.config.AppConfig.buildLabel
-        )
-        com.studypur.quizx.common.Logger.setKey("debug_build", com.studypur.quizx.config.AppConfig.isDebug)
-
+        acceptIntent(intent)
         setContent {
-            LaunchedEffect(userId) {
-                if (userId != null) {
-                    val isValid = SessionManager.validateSession(this@MainActivity, userId)
-                    if (!isValid) {
-                        // Force-logout path: another device claimed the
-                        // active session. Order matters here:
-                        //   1. AWAIT Logout so prefs + Firebase Auth +
-                        //      Firestore are fully torn down
-                        //   2. THEN bump forceLogoutTick so Navigation
-                        //      pops to "login" with a clean slate
-                        //   3. THEN show the snackbar so the user sees
-                        //      it on the login screen, not bouncing
-                        //      between dashboard and login
-                        Logout.execute(this@MainActivity)
-                        forceLogoutTick.intValue += 1
-                        showSnackbar(getString(com.studypur.quizx.R.string.session_logged_out_other_device))
-                    } else {
-                        com.studypur.quizx.notification.NotificationHandler.subscribeToTopic("all_users")
-                        if (userRole == UserRole.STUDENT) {
-                            GamificationManager.checkAndUpdateStreak(userId)
-                        }
-                    }
+            val account by session.state.collectAsState()
+            val userRole = account.role ?: UserRole.STUDENT
+            LaunchedEffect(account.access) {
+                if (account.access == Access.SIGNED_OUT) {
+                    deepLinkRoute.value = null
+                    initializedUser = null
+                }
+                if (account.access == Access.ACTIVE) {
+                    val uid = GetSession.getUserId(this@MainActivity) ?: return@LaunchedEffect
+                    if (initializedUser == uid) return@LaunchedEffect
+                    initializedUser = uid
+                    com.razorpay.Checkout.preload(applicationContext)
+                    SyncManager.scheduleSync(applicationContext)
+                    com.studypur.quizx.notification.NotificationHandler.subscribeToTopic("all_users")
+                    if (userRole == UserRole.STUDENT) GamificationManager.checkAndUpdateStreak(uid)
                 }
             }
 
             val isOnline by NetworkUtils.observeIsOnline(this@MainActivity)
                 .collectAsState(initial = NetworkUtils.isNetworkAvailable(this@MainActivity))
             val isOffline = !isOnline
-            LaunchedEffect(isOffline) {
+            LaunchedEffect(isOffline, account.access) {
+                if (isOffline) session.connectionLost()
                 com.studypur.quizx.common.Logger.setKey("is_offline", isOffline)
             }
             val appSettings by AppSettings.observe(this@MainActivity).collectAsState()
@@ -169,6 +140,9 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                 this@MainActivity.withAppLanguage(appSettings.languageMode)
             }
 
+            LaunchedEffect(localizedContext) {
+                session.messages.collect { showSnackbar(localizedContext.getString(it)) }
+            }
             QuizXTheme(userRole = userRole, darkTheme = darkTheme) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     androidx.compose.ui.platform.LocalContext provides localizedContext,
@@ -191,7 +165,7 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                                     .padding(8.dp)
                             ) {
                                 Text(
-                                    text = androidx.compose.ui.res.stringResource(com.studypur.quizx.R.string.offline_banner),
+                                    text = androidx.compose.ui.res.stringResource(com.studypur.quizx.core.ui.R.string.offline_banner),
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                     modifier = Modifier.fillMaxWidth(),
                                     textAlign = TextAlign.Center
@@ -236,16 +210,16 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                             if (forceUpdate) {
                                 val resolvedMessage = updateMessage.ifBlank {
                                     androidx.compose.ui.res.stringResource(
-                                        com.studypur.quizx.R.string.force_update_default_message
+                                        com.studypur.quizx.core.ui.R.string.force_update_default_message
                                     )
                                 }
                                 com.studypur.quizx.ui.state.ForceUpdateScreen(
                                     title = androidx.compose.ui.res.stringResource(
-                                        com.studypur.quizx.R.string.force_update_title
+                                        com.studypur.quizx.core.ui.R.string.force_update_title
                                     ),
                                     message = resolvedMessage,
                                     actionLabel = androidx.compose.ui.res.stringResource(
-                                        com.studypur.quizx.R.string.force_update_action
+                                        com.studypur.quizx.core.ui.R.string.force_update_action
                                     ),
                                     onUpdateClick = {
                                         if (playStoreUrl.isNotBlank()) {
@@ -259,10 +233,12 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                                     }
                                 )
                             } else {
-                                Navigation(
-                                    deepLinkRoute = deepLinkRoute.value,
-                                    forceLogoutTick = forceLogoutTick.intValue
-                                )
+                                if (!isOffline && account.access == Access.ACTIVE && account.role != null) {
+                                    val creatorStatus by session.creatorStatus.collectAsState()
+                                    androidx.compose.runtime.key(GetSession.getUserId(this@MainActivity), account.role) {
+                                        Navigation(userRole, creatorStatus, deepLinkRoute = deepLinkRoute.value)
+                                    }
+                                } else AuthGate(session, this@MainActivity)
                             }
                             // Place the SnackbarHost in the same coordinate
                             // space as Navigation so it overlays content
@@ -342,6 +318,13 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         )
     }
 
+    override fun onRestart() {
+        super.onRestart()
+        if (session.state.value.access == Access.ACTIVE && session.state.value.role?.isCreatorOrAbove == true) {
+            session.verify()
+        }
+    }
+
     /**
      * Receives intents while the activity is already running (e.g.
      * notification tapped while app is in the foreground or recents).
@@ -351,8 +334,7 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.data?.let { LinkState.originalLink = it.toString() }
-        deepLinkRoute.value = resolveDeepLinkRoute(intent)
+        acceptIntent(intent)
     }
 
     /**
@@ -366,10 +348,6 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
      */
     private fun resolveDeepLinkRoute(intent: Intent?): String? {
         if (intent == null) return null
-        val data = intent.data
-        if (AuthRedirects.isLoginLink(data)) {
-            return "email_verification"
-        }
         val route = intent.getStringExtra(
             com.studypur.quizx.notification.FCMService.EXTRA_DEEPLINK_ROUTE
         ) ?: return null

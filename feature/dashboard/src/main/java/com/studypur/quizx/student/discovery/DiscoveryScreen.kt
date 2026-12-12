@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.discovery
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -43,7 +45,7 @@ fun DiscoveryScreen(
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         item {
-            Text("Categories", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.ui_categories), style = MaterialTheme.typography.titleLarge)
             LazyRow(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf("Govt Exams", "School", "Competitive", "IT & Software")) { category ->
                     AssistChip(
@@ -57,7 +59,7 @@ fun DiscoveryScreen(
 
         if (recentActivity.isNotEmpty()) {
             item {
-                Text("Recent Activity", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.ui_recent_activity), style = MaterialTheme.typography.titleLarge)
                 LazyRow(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(recentActivity) { activity ->
                         Card(
@@ -81,7 +83,7 @@ fun DiscoveryScreen(
 
         if (trendingBatches.isNotEmpty()) {
             item {
-                Text("Trending Batches", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.ui_trending_batches), style = MaterialTheme.typography.titleLarge)
                 LazyRow(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(trendingBatches) { batch ->
                         Card(
@@ -109,7 +111,7 @@ fun DiscoveryScreen(
 
         if (creators.isNotEmpty()) {
             item {
-                Text("Creators to follow", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.ui_creators_to_follow), style = MaterialTheme.typography.titleLarge)
                 LazyRow(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(creators, key = { it.userId }) { creator ->
                         Card(
@@ -142,7 +144,7 @@ fun DiscoveryScreen(
 
         if (recommendedBatches.isNotEmpty()) {
             item {
-                Text("Recommended For You", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.ui_recommended_for_you), style = MaterialTheme.typography.titleLarge)
             }
             items(recommendedBatches) { batch ->
                 Card(

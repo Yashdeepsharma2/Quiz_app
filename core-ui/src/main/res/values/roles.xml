@@ -1,0 +1,12 @@
+<resources>
+    <string name="role_retry">Could not confirm the latest information. Check your connection and refresh.</string>
+    <string name="role_denied">Your account does not have access to this action.</string>
+    <string name="role_refresh">Refresh</string>
+    <string name="application_required">Complete all required fields.</string>
+    <string name="application_pending">Application submitted. Waiting for Admin review.</string>
+    <string name="application_approved">Your Creator application was approved.</string>
+    <string name="application_rejected">Your Creator application was rejected.</string>
+    <string name="application_conflict">This application has already changed. Refresh the queue.</string>
+    <string name="application_empty">No pending applications</string>
+    <string name="staff_empty">No active Creators to manage.</string>
+</resources>

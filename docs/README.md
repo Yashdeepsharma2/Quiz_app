@@ -18,7 +18,7 @@ Companion documents for engineers, designers, lawyers, and reviewers.
 
 - `HINDI_REVIEW_NOTES.md` — what to check, what's intentionally
   loanwords, where the LLM was uncertain. Open with
-  `app/src/main/res/values-hi/strings.xml` side by side.
+  `core-ui/src/main/res/values-hi/strings.xml` side by side.
 
 ## For lawyers / counsel
 

@@ -61,6 +61,7 @@ class CreateQuizViewModel @Inject constructor(
         existingTestId: String?,
         batchIds: List<String>,
         title: String,
+        thumbnailUrl: String = "",
         description: String,
         stateField: String,
         examName: String,
@@ -101,6 +102,7 @@ class CreateQuizViewModel @Inject constructor(
         val test = TestModel(
             testId = testId,
             title = title,
+            thumbnailUrl = thumbnailUrl,
             description = description,
             batchId = primaryBatchId,
             state = stateField,

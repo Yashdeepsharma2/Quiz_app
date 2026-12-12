@@ -8,18 +8,24 @@ import androidx.media3.exoplayer.offline.DownloadService
 import com.studypur.quizx.common.Logger
 
 import java.io.File
-import java.io.FileOutputStream
-import java.net.URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object SecureDownloadManager {
+    private fun account(context: Context): String {
+        val uid = com.studypur.quizx.auth.session.GetSession.getUserId(context) ?: return "signed-out"
+        return java.util.UUID.nameUUIDFromBytes(uid.toByteArray()).toString()
+    }
+
+    private fun videoId(context: Context, contentId: String) = "${account(context)}:$contentId"
+
 
     fun downloadVideo(context: Context, videoUrl: String, contentId: String) {
         val application = context.applicationContext as DownloadProvider
         val downloadManager = application.getDownloadManager()
 
-        val downloadRequest = DownloadRequest.Builder(contentId, Uri.parse(videoUrl)).build()
+        val downloadRequest = DownloadRequest.Builder(videoId(context, contentId), Uri.parse(videoUrl)).build()
         DownloadService.sendAddDownload(
             context,
             VideoDownloadService::class.java,
@@ -34,7 +40,7 @@ object SecureDownloadManager {
         val downloadIndex = downloadManager.downloadIndex
 
         try {
-            val cursor = downloadIndex.getDownload(contentId)
+            val cursor = downloadIndex.getDownload(videoId(context, contentId))
             return cursor?.state == Download.STATE_COMPLETED
         } catch (e: Exception) {
             Logger.w("SecureDownloadMgr", "isDownloaded check failed (treating as not downloaded)", e)
@@ -45,35 +51,38 @@ object SecureDownloadManager {
     suspend fun downloadPdf(context: Context, pdfUrl: String, contentId: String): File? {
         return withContext(Dispatchers.IO) {
             try {
-                val directory = File(context.filesDir, "secure_pdfs")
+                val directory = File(context.filesDir, "secure_pdfs/${account(context)}")
                 if (!directory.exists()) {
                     directory.mkdirs()
                 }
                 val pdfFile = File(directory, "$contentId.pdf")
 
                 if (!pdfFile.exists()) {
-                    URL(pdfUrl).openStream().use { input ->
-                        FileOutputStream(pdfFile).use { output ->
-                            input.copyTo(output)
-                        }
+                    val partial = File.createTempFile("download_", ".part", directory)
+                    try {
+                        fetchPdf(contentId, pdfUrl, partial)
+                        check(partial.renameTo(pdfFile))
+                    } finally {
+                        partial.delete()
                     }
                 }
                 pdfFile
-            } catch (e: Exception) {
-                com.studypur.quizx.common.Logger.e("SecureDownload", "download failed", e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 null
             }
         }
     }
 
     fun isPdfDownloaded(context: Context, contentId: String): Boolean {
-        val directory = File(context.filesDir, "secure_pdfs")
+        val directory = File(context.filesDir, "secure_pdfs/${account(context)}")
         val pdfFile = File(directory, "$contentId.pdf")
         return pdfFile.exists()
     }
 
     fun getDownloadedPdf(context: Context, contentId: String): File? {
-        val directory = File(context.filesDir, "secure_pdfs")
+        val directory = File(context.filesDir, "secure_pdfs/${account(context)}")
         val pdfFile = File(directory, "$contentId.pdf")
         return if (pdfFile.exists()) pdfFile else null
     }
@@ -94,10 +103,12 @@ object SecureDownloadManager {
         return try {
             val cursor = downloadManager.downloadIndex.getDownloads(Download.STATE_COMPLETED)
             val out = mutableListOf<DownloadedVideo>()
+            val prefix = "${account(context)}:"
             while (cursor.moveToNext()) {
                 val d = cursor.download
+                if (!d.request.id.startsWith(prefix)) continue
                 out += DownloadedVideo(
-                    contentId = d.request.id,
+                    contentId = d.request.id.removePrefix(prefix),
                     bytesDownloaded = d.bytesDownloaded
                 )
             }
@@ -111,7 +122,7 @@ object SecureDownloadManager {
 
     /** Returns the contentIds of every PDF saved by [downloadPdf]. */
     fun listDownloadedPdfs(context: Context): List<DownloadedPdf> {
-        val directory = File(context.filesDir, "secure_pdfs")
+        val directory = File(context.filesDir, "secure_pdfs/${account(context)}")
         if (!directory.exists()) return emptyList()
         return directory.listFiles()
             .orEmpty()
@@ -129,14 +140,14 @@ object SecureDownloadManager {
         DownloadService.sendRemoveDownload(
             context,
             VideoDownloadService::class.java,
-            contentId,
+            videoId(context, contentId),
             false
         )
     }
 
     /** Removes a downloaded PDF from disk. Returns true if a file was deleted. */
     fun deletePdfDownload(context: Context, contentId: String): Boolean {
-        val directory = File(context.filesDir, "secure_pdfs")
+        val directory = File(context.filesDir, "secure_pdfs/${account(context)}")
         val pdfFile = File(directory, "$contentId.pdf")
         return pdfFile.exists() && pdfFile.delete()
     }

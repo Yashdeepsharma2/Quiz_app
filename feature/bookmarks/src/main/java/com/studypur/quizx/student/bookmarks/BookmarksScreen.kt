@@ -1,5 +1,6 @@
 package com.studypur.quizx.student.bookmarks
 
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -78,7 +79,7 @@ fun BookmarksScreen(
                 OutlinedTextField(
                     value = state.query,
                     onValueChange = viewModel::setQuery,
-                    label = { Text("Search saved items") },
+                    label = { Text(stringResource(R.string.ui_search_saved_items)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(8.dp)
                 )
@@ -190,7 +191,7 @@ fun BookmarksScreen(
                             OutlinedButton(onClick = { viewModel.loadMore() }) {
                                 Text(
                                     stringResource(
-                                        com.studypur.quizx.R.string.pagination_load_older_bookmarks
+                                        com.studypur.quizx.core.ui.R.string.pagination_load_older_bookmarks
                                     )
                                 )
                             }

@@ -11,6 +11,11 @@
 import java.io.FileInputStream
 import java.util.Properties
 
+plugins {
+    id("quizx.android.library")
+}
+
+
 // Mirror :app's version-properties read so AppConfig.versionName /
 // versionCode resolve from a single source of truth (the root
 // version.properties file). Keeps :common reusable in libraries that
@@ -26,10 +31,6 @@ val appBuildOffset = versionProps.getProperty("buildOffset", "0").toInt()
 val derivedVersionName = "$appMajor.$appMinor.$appPatch"
 val derivedVersionCode =
     (appMajor - 1) * 1_000_000 + appMinor * 10_000 + appPatch * 100 + appBuildOffset + 1
-
-plugins {
-    id("quizx.android.library")
-}
 
 android {
     namespace = "com.studypur.quizx.common"
@@ -50,5 +51,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("androidx.core:core-ktx:1.12.0")
     // EncryptedSharedPreferences for SecurePrefs.
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("androidx.security:security-crypto:1.1.0")
 }

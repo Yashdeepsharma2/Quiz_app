@@ -38,7 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.studypur.quizx.R
+import com.studypur.quizx.core.ui.R
 import com.studypur.quizx.auth.session.GetSession
 import com.studypur.quizx.payment.SubscriptionPlan
 import com.studypur.quizx.payment.UserSubscription

@@ -19,16 +19,10 @@ class AndroidComposeConventionPlugin : Plugin<Project> {
             // common extension.
             val androidExtension = extensions.findByName("android")
                 ?: error("quizx.android.compose must be applied AFTER an Android plugin")
-            (androidExtension as CommonExtension<*, *, *, *, *>).apply {
+            (androidExtension as CommonExtension<*, *, *, *, *, *>).apply {
                 buildFeatures.compose = true
-                composeOptions {
-                    // Tied to Kotlin 1.9.22 — same value used in
-                    // app/build.gradle.kts. Bumping Kotlin requires
-                    // bumping this as well, see
-                    // https://androidx.dev/storage/compose-compiler/repository
-                    kotlinCompilerExtensionVersion = "1.5.10"
-                }
             }
+            pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
 
             dependencies {
                 val composeBom = "androidx.compose:compose-bom:2024.01.00"

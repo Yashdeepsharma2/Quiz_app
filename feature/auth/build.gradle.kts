@@ -16,18 +16,22 @@ android {
 }
 
 dependencies {
+    implementation("com.google.firebase:firebase-firestore")
     implementation(project(":common"))
     implementation(project(":core-ui"))
     implementation(project(":core-firebase"))
-    // VerifyOtp creates the user doc; needs User + GetUserApi.
-    implementation(project(":data:user"))
-
     // Firebase Auth + phone-auth dependencies. firebase-auth is already
     // pulled in transitively via :core-firebase, but we declare it
     // explicitly here too because the feature uses Auth APIs directly.
-    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
+    implementation(platform(libs.firebase.bom))
     implementation("com.google.firebase:firebase-auth")
-    implementation("com.google.android.gms:play-services-auth:20.7.0")
+    implementation(libs.firebase.functions)
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0")
+    testImplementation(libs.junit)
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
 
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+    implementation(libs.coroutines.play)
 }

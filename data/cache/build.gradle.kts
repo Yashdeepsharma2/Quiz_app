@@ -20,15 +20,18 @@ android {
     namespace = "com.studypur.quizx.data.cache"
 }
 
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 dependencies {
     implementation(project(":common"))
+    implementation(project(":core-firebase"))
     // Cache stores model rows from :data:batch and :data:test.
     implementation(project(":data:batch"))
     implementation(project(":data:test"))
 
     // Room
-    val roomVersion = "2.6.1"
-    implementation("androidx.room:room-runtime:$roomVersion")
+    val roomVersion = libs.versions.room.get()
+    api("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
 }

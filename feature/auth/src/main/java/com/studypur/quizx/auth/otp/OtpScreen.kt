@@ -1,112 +1,34 @@
 package com.studypur.quizx.auth.otp
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.studypur.quizx.api.user.GetUserApi
-import com.studypur.quizx.auth.login.findActivity
-import com.studypur.quizx.auth.session.SaveSession
-import com.studypur.quizx.ui.state.AppMessage
+import com.studypur.quizx.auth.login.AuthViewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 private const val RESEND_COOLDOWN_SECONDS = 60
 
 @Composable
-fun OtpScreen(
-    verificationId: String,
-    phoneNumber: String,
-    rememberMe: Boolean = true,
-    onLoginSuccess: () -> Unit,
-    onChangeNumber: () -> Unit = {}
-) {
-    val context = LocalContext.current
-    val showMessage = AppMessage.show()
-    val coroutineScope = rememberCoroutineScope()
-    var otpCode by remember { mutableStateOf("") }
-    var isLoading by remember { mutableStateOf(false) }
-    var isResending by remember { mutableStateOf(false) }
-    // Mutable so we can swap in a fresh verification id after a resend.
-    var currentVerificationId by remember(verificationId) { mutableStateOf(verificationId) }
-    var resendCountdown by remember { mutableIntStateOf(RESEND_COOLDOWN_SECONDS) }
-
-    LaunchedEffect(currentVerificationId) {
-        resendCountdown = RESEND_COOLDOWN_SECONDS
+fun OtpScreen(vm: AuthViewModel, activity: android.app.Activity, phoneNumber: String) {
+    val state by vm.state.collectAsState()
+    val isLoading = state.busy
+    val sent by vm.sent.collectAsState()
+    var otpCode by remember(sent) { mutableStateOf("") }
+    var resendCountdown by remember(sent) { mutableIntStateOf(RESEND_COOLDOWN_SECONDS) }
+    LaunchedEffect(sent) {
         while (resendCountdown > 0) {
             delay(1000)
             resendCountdown -= 1
         }
     }
-
-    fun finishLogin(userId: String) {
-        coroutineScope.launch {
-            val role = GetUserApi.getUser(userId)?.roleEnum
-                ?: com.studypur.quizx.auth.session.UserRole.STUDENT
-            SaveSession.execute(context, userId, role, rememberMe)
-            com.studypur.quizx.common.Analytics.loginSuccess("phone")
-            isLoading = false
-            onLoginSuccess()
-        }
-    }
-
-    fun submitOtp() {
-        if (otpCode.length != 6 || isLoading) return
-        isLoading = true
-        VerifyOtp.execute(
-            code = otpCode,
-            verificationId = currentVerificationId,
-            phoneNumber = phoneNumber,
-            onSuccess = ::finishLogin,
-            onError = { exception ->
-                isLoading = false
-                showMessage(exception.message ?: "Verification failed")
-            }
-        )
-    }
-
-    fun resendOtp() {
-        val activity = context.findActivity()
-        if (activity == null) {
-            showMessage("Activity context not found")
-            return
-        }
-        isResending = true
-        SendOtp.execute(
-            activity = activity,
-            phoneNumber = phoneNumber,
-            onCodeSent = { newVerificationId ->
-                isResending = false
-                currentVerificationId = newVerificationId
-                otpCode = ""
-                showMessage("OTP resent.")
-            },
-            onVerificationCompleted = { credential ->
-                // Auto-retrieved on this device — sign in immediately.
-                isResending = false
-                isLoading = true
-                VerifyOtp.signInWithCredential(
-                    credential = credential,
-                    phoneNumber = phoneNumber,
-                    onSuccess = ::finishLogin,
-                    onError = { ex ->
-                        isLoading = false
-                        showMessage(ex.message ?: "Auto sign-in failed")
-                    }
-                )
-            },
-            onVerificationFailed = { exception ->
-                isResending = false
-                showMessage(exception.message ?: "Resend failed")
-            },
-            forceResend = true
-        )
-    }
+    fun submitOtp() = vm.otp(otpCode)
 
     Column(
         modifier = Modifier
@@ -132,7 +54,7 @@ fun OtpScreen(
                 otpCode = digitsOnly
                 if (digitsOnly.length == 6) submitOtp()
             },
-            label = { Text("6-Digit OTP") },
+            label = { Text(stringResource(R.string.ui_6_digit_otp)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
@@ -153,7 +75,7 @@ fun OtpScreen(
                     strokeWidth = 2.dp
                 )
             } else {
-                Text("Verify")
+                Text(stringResource(R.string.ui_verify))
             }
         }
 
@@ -166,15 +88,15 @@ fun OtpScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            TextButton(onClick = ::resendOtp, enabled = !isResending && !isLoading) {
-                Text(if (isResending) "Resending..." else "Resend OTP")
+            TextButton(onClick = { vm.resend(activity) }, enabled = !isLoading) {
+                Text(if (isLoading) "Resending..." else "Resend OTP")
             }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        TextButton(onClick = onChangeNumber, enabled = !isLoading) {
-            Text("Change number")
+        TextButton(onClick = vm::clearPhone, enabled = !isLoading) {
+            Text(stringResource(R.string.ui_change_number))
         }
     }
 }

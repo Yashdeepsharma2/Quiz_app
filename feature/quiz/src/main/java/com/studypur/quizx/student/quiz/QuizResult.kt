@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.quiz
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import android.content.Context
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
@@ -25,6 +27,7 @@ import com.studypur.quizx.result.view.GetResult
 import com.studypur.quizx.ui.state.AppMessage
 import java.io.File
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.flow.first
 import com.studypur.quizx.auth.session.GetSession
 
 @Composable
@@ -42,16 +45,26 @@ fun QuizResult(
     var isLoading by remember { mutableStateOf(true) }
 
     val userId = GetSession.getUserId(context)
-    val userName = GetSession.getUserDetails(context)?.name ?: "Student"
+    val userName = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName ?: "Student"
 
-    LaunchedEffect(attemptId) {
+    var pending by remember(attemptId) { mutableStateOf(false) }
+    var refresh by remember(attemptId) { mutableIntStateOf(0) }
+    LaunchedEffect(attemptId, refresh, userId) {
+        isLoading = true
         try {
+            val dao = com.studypur.quizx.offline.db.AppDatabase.getDatabase(context).appDao()
+            val queued = dao.observePending(requireNotNull(userId), attemptId)
+            pending = queued.first()
+            if (pending) {
+                isLoading = false
+                queued.first { !it }
+                pending = false
+                isLoading = true
+            }
             val r = GetResult.getResult(attemptId)
             result = r
             if (r != null) {
-                if (userId != null) {
-                    viewModel.loadUserRating(r.testId, userId)
-                }
+                viewModel.loadUserRating(r.testId, userId)
                 // Rank is computed on demand server-side rather than stored on
                 // the result doc; this avoids O(N) rank rewrites per submission.
                 try {
@@ -62,11 +75,15 @@ fun QuizResult(
                     val data = resp.data as? Map<*, *>
                     rank = (data?.get("rank") as? Number)?.toInt() ?: 0
                     totalParticipants = (data?.get("totalParticipants") as? Number)?.toInt() ?: 0
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // Leave rank=0 on failure; UI will show "—" instead of a fake rank.
                     Logger.w("QuizResult", "rank lookup failed", e)
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logger.e("QuizResult", "load failed", e)
         }
@@ -79,7 +96,15 @@ fun QuizResult(
         }
     } else if (result == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Result not found.")
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(androidx.compose.ui.res.stringResource(if (pending)
+                    com.studypur.quizx.core.ui.R.string.quiz_pending
+                    else com.studypur.quizx.core.ui.R.string.quiz_result_unavailable))
+                Button(onClick = {
+                    if (pending) com.studypur.quizx.offline.SyncManager.syncNow(context)
+                    refresh++
+                }) { Text(androidx.compose.ui.res.stringResource(com.studypur.quizx.core.ui.R.string.action_retry)) }
+            }
         }
     } else {
         // The `else` branch only runs when result is non-null (the
@@ -94,7 +119,7 @@ fun QuizResult(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Test Result", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.ui_test_result), style = MaterialTheme.typography.headlineMedium)
             Spacer(modifier = Modifier.height(24.dp))
 
             Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
@@ -102,8 +127,8 @@ fun QuizResult(
                     Text("Score: ${r.score} / ${r.totalMarks}", style = MaterialTheme.typography.titleLarge)
                     Spacer(modifier = Modifier.height(8.dp))
                     val rankLabel = if (rank > 0) {
-                        if (totalParticipants > 0) "Rank: #$rank of $totalParticipants" else "Rank: #$rank"
-                    } else "Rank: —"
+                        if (totalParticipants > 0) "Best rank: #$rank of $totalParticipants" else "Best rank: #$rank"
+                    } else "Best rank: —"
                     Text(rankLabel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("Accuracy: ${String.format("%.2f", r.accuracy)}%")
@@ -116,7 +141,7 @@ fun QuizResult(
             }
             Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Analytics Dashboard", style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.ui_analytics_dashboard), style = MaterialTheme.typography.titleLarge)
                     Spacer(modifier = Modifier.height(8.dp))
                     val attempted = r.correctCount + r.wrongCount
                     val totalQuestions = attempted + r.skippedCount
@@ -126,7 +151,7 @@ fun QuizResult(
                     Text("Score percentage: ${String.format("%.2f", if (r.totalMarks > 0) (r.score / r.totalMarks) * 100 else 0.0)}%")
                     if (r.topicPerformance.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("Topic performance", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.ui_topic_performance), style = MaterialTheme.typography.titleMedium)
                         r.topicPerformance.toList()
                             .sortedByDescending { it.second }
                             .take(5)
@@ -136,7 +161,7 @@ fun QuizResult(
                     }
                     if (r.questionTimeMs.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("Slowest questions", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.ui_slowest_questions), style = MaterialTheme.typography.titleMedium)
                         r.questionTimeMs.toList()
                             .sortedByDescending { it.second }
                             .take(3)
@@ -195,7 +220,7 @@ fun QuizResult(
                             OutlinedTextField(
                                 value = currentReview,
                                 onValueChange = { currentReview = it },
-                                placeholder = { Text("Write a review (optional)") },
+                                placeholder = { Text(stringResource(R.string.ui_write_a_review_optional)) },
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Spacer(modifier = Modifier.height(8.dp))
@@ -227,10 +252,10 @@ fun QuizResult(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Button(onClick = { onReviewClick(attemptId) }) {
-                    Text("Review Answers")
+                    Text(stringResource(R.string.ui_review_answers))
                 }
                 Button(onClick = { onAnalysisClick(attemptId) }) {
-                    Text("Analysis")
+                    Text(stringResource(R.string.ui_analysis))
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -239,13 +264,13 @@ fun QuizResult(
                     val file = exportResultPdf(context, r, rank, totalParticipants)
                     showMessage("Result PDF saved: ${file.name}")
                 }) {
-                    Text("Download PDF")
+                    Text(stringResource(R.string.ui_download_pdf))
                 }
                 OutlinedButton(onClick = {
                     val file = exportCertificatePdf(context, r, rank)
                     showMessage("Certificate saved: ${file.name}")
                 }) {
-                    Text("Certificate")
+                    Text(stringResource(R.string.ui_certificate))
                 }
             }
             Spacer(modifier = Modifier.height(32.dp))
@@ -266,7 +291,7 @@ private fun exportResultPdf(
         add("Test: ${result.testId}")
         add("Score: ${result.score} / ${result.totalMarks}")
         add("Accuracy: ${String.format("%.2f", result.accuracy)}%")
-        add("Rank: ${if (rank > 0) "#$rank of $totalParticipants" else "—"}")
+        add("Best rank: ${if (rank > 0) "#$rank of $totalParticipants" else "—"}")
         add("Correct: ${result.correctCount}  Wrong: ${result.wrongCount}  Skipped: ${result.skippedCount}")
         add("Time: ${result.timeTaken / 1000}s")
         if (result.topicPerformance.isNotEmpty()) {
@@ -297,7 +322,7 @@ private fun exportCertificatePdf(
             "Score: ${result.score} / ${result.totalMarks}",
             "Percentage: ${String.format("%.2f", percentage)}%",
             "Accuracy: ${String.format("%.2f", result.accuracy)}%",
-            "Rank: ${if (rank > 0) "#$rank" else "—"}",
+            "Best rank: ${if (rank > 0) "#$rank" else "—"}",
             "",
             "Generated by QuizX"
         )

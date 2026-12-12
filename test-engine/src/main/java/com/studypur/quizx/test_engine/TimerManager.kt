@@ -24,7 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
  * Composable, or inject one per ViewModel. State is contained; cancellation
  * is local; multiple instances coexist safely.
  */
-class TimerManager {
+class TimerManager(private val clock: () -> Long = { android.os.SystemClock.elapsedRealtime() }) {
+    internal fun secondsUntil(deadline: Long): Long = ((deadline - clock() + 999) / 1000).coerceAtLeast(0)
     private var timerJob: Job? = null
     private val _timeRemaining = MutableStateFlow(0L) // seconds
     val timeRemaining: StateFlow<Long> = _timeRemaining
@@ -33,10 +34,11 @@ class TimerManager {
         timerJob?.cancel()
         _timeRemaining.value = durationSeconds
 
+        val deadline = clock() + durationSeconds * 1000
         timerJob = coroutineScope.launch {
             while (_timeRemaining.value > 0) {
                 delay(1000L)
-                _timeRemaining.value -= 1
+                _timeRemaining.value = secondsUntil(deadline)
             }
             onTimeUp()
         }

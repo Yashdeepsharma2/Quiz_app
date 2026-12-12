@@ -144,7 +144,7 @@ function notificationsFor(db, userId) {
 
 test("new moderation reports notify the owning creator and admins once with the right queue route", async () => {
     const { db, pushes, onReportCreated } = makeHandlers({
-        "users/admin-1": { role: "OWNER", fcmTokens: [] },
+        "users/admin-1": { role: "OWNER", isBlocked: false, fcmTokens: [] },
         "users/creator-1": { role: "CREATOR", fcmTokens: [] }
     });
 
@@ -171,7 +171,8 @@ test("new moderation reports notify the owning creator and admins once with the 
 
 test("creator, payout, and refund requests reach the right admin workflow queues", async () => {
     const { db, onCreatorRequestCreated, onPayoutRequestCreated, onRefundRequestCreated } = makeHandlers({
-        "users/admin-1": { role: "OWNER" }
+        "users/blocked": { role: "OWNER", isBlocked: true },
+        "users/admin-1": { role: "OWNER", isBlocked: false }
     });
 
     await onCreatorRequestCreated("creator-request-1", { status: "PENDING" });
@@ -179,6 +180,7 @@ test("creator, payout, and refund requests reach the right admin workflow queues
     await onRefundRequestCreated("refund-request-1", { status: "PENDING", amount: 80 });
 
     const adminRows = notificationsFor(db, "admin-1");
+    assert.equal(notificationsFor(db, "blocked").length, 0);
     assert.equal(adminRows.length, 3);
     assert.ok(adminRows.some((row) => row.routing.route === "manage_creator_requests"));
     assert.ok(adminRows.some((row) => row.routing.route === "owner_payouts"));
@@ -187,8 +189,8 @@ test("creator, payout, and refund requests reach the right admin workflow queues
 
 test("moderation status transitions write an audit row and alert other admins, not the acting admin", async () => {
     const { db, pushes, onReportUpdated } = makeHandlers({
-        "users/admin-1": { role: "OWNER" },
-        "users/admin-2": { role: "OWNER" }
+        "users/admin-1": { role: "OWNER", isBlocked: false },
+        "users/admin-2": { role: "OWNER", isBlocked: false }
     });
 
     await onReportUpdated(
@@ -211,7 +213,7 @@ test("moderation status transitions write an audit row and alert other admins, n
 
 test("payments alert admins only on the transition to SUCCESS and keep a deduplicated system audit", async () => {
     const { db, pushes, onPaymentWritten } = makeHandlers({
-        "users/admin-1": { role: "OWNER" }
+        "users/admin-1": { role: "OWNER", isBlocked: false }
     });
 
     await onPaymentWritten("payment-1", { status: "PENDING" }, {
@@ -240,7 +242,7 @@ test("payments alert admins only on the transition to SUCCESS and keep a dedupli
 
 test("payout settlement audit records fan out an owner notification to the audit screen", async () => {
     const { db, pushes, onSettlementAuditCreated } = makeHandlers({
-        "users/admin-1": { role: "OWNER" }
+        "users/admin-1": { role: "OWNER", isBlocked: false }
     });
 
     await onSettlementAuditCreated("settlement-1", {
@@ -256,7 +258,7 @@ test("payout settlement audit records fan out an owner notification to the audit
 
 test("paid and reverted payout audit events use accurate status-only wording", async () => {
     const { db, onSettlementAuditCreated } = makeHandlers({
-        "users/admin-1": { role: "OWNER" }
+        "users/admin-1": { role: "OWNER", isBlocked: false }
     });
 
     await onSettlementAuditCreated("paid-audit", {
@@ -276,7 +278,7 @@ test("paid and reverted payout audit events use accurate status-only wording", a
 
 test("refund settlement audit events use refund wording and notify admins", async () => {
     const { db, onSettlementAuditCreated } = makeHandlers({
-        "users/admin-1": { role: "OWNER" }
+        "users/admin-1": { role: "OWNER", isBlocked: false }
     });
 
     await onSettlementAuditCreated("refund-audit-1", {

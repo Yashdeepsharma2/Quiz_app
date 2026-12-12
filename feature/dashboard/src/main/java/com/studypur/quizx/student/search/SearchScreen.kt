@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.search
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -183,7 +185,7 @@ fun SearchScreen(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Search batches, tests, content, creators") },
+            label = { Text(stringResource(R.string.ui_search_batches_tests_content_creators)) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
             modifier = Modifier.fillMaxWidth()
         )
@@ -255,7 +257,7 @@ fun SearchScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Filters & Sorting", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ui_filters_sorting), style = MaterialTheme.typography.labelLarge)
             Box {
                 TextButton(onClick = { sortExpanded = true }) {
                     Text("Sort: $sortBy")
@@ -264,10 +266,10 @@ fun SearchScreen(
                     expanded = sortExpanded,
                     onDismissRequest = { sortExpanded = false }
                 ) {
-                    DropdownMenuItem(text = { Text("Latest") }, onClick = { sortBy = "latest"; sortExpanded = false })
-                    DropdownMenuItem(text = { Text("Popular") }, onClick = { sortBy = "popular"; sortExpanded = false })
-                    DropdownMenuItem(text = { Text("Price Low -> High") }, onClick = { sortBy = "price_asc"; sortExpanded = false })
-                    DropdownMenuItem(text = { Text("Price High -> Low") }, onClick = { sortBy = "price_desc"; sortExpanded = false })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.ui_latest)) }, onClick = { sortBy = "latest"; sortExpanded = false })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.ui_popular)) }, onClick = { sortBy = "popular"; sortExpanded = false })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.ui_price_low_high)) }, onClick = { sortBy = "price_asc"; sortExpanded = false })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.ui_price_high_low)) }, onClick = { sortBy = "price_desc"; sortExpanded = false })
                 }
             }
         }
@@ -278,14 +280,14 @@ fun SearchScreen(
                 FilterChip(
                     selected = isPaidFilter == false,
                     onClick = { isPaidFilter = if (isPaidFilter == false) null else false },
-                    label = { Text("Free") }
+                    label = { Text(stringResource(R.string.ui_free)) }
                 )
             }
             item {
                 FilterChip(
                     selected = isPaidFilter == true,
                     onClick = { isPaidFilter = if (isPaidFilter == true) null else true },
-                    label = { Text("Paid") }
+                    label = { Text(stringResource(R.string.ui_paid)) }
                 )
             }
             item {
@@ -303,14 +305,14 @@ fun SearchScreen(
             OutlinedTextField(
                 value = stateFilter.orEmpty(),
                 onValueChange = { stateFilter = it.trim().ifBlank { null } },
-                label = { Text("State") },
+                label = { Text(stringResource(R.string.ui_state)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
                 value = examFilter.orEmpty(),
                 onValueChange = { examFilter = it.trim().ifBlank { null } },
-                label = { Text("Exam") },
+                label = { Text(stringResource(R.string.ui_exam)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
@@ -325,12 +327,12 @@ fun SearchScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Recent Searches", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.ui_recent_searches), style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = {
                         RecentSearchCache.clearAll(context)
                         recentSearches = emptyList()
                     }) {
-                        Text("Clear all")
+                        Text(stringResource(R.string.ui_clear_all))
                     }
                 }
                 LazyColumn {
@@ -362,7 +364,7 @@ fun SearchScreen(
                 }
             } else {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Search for batches, tests, content, creators, exams, or states")
+                    Text(stringResource(R.string.ui_search_for_batches_tests_content_creators_exams_or))
                 }
             }
         } else if (isLoading && batches.isEmpty() && tests.isEmpty() && contents.isEmpty() && creators.isEmpty()) {
@@ -371,7 +373,7 @@ fun SearchScreen(
             }
         } else if (batches.isEmpty() && tests.isEmpty() && contents.isEmpty() && creators.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No results found. Try adjusting filters or query.")
+                Text(stringResource(R.string.ui_no_results_found_try_adjusting_filters_or_query))
             }
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {

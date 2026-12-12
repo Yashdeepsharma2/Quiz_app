@@ -126,12 +126,13 @@ object SearchApi {
             .await()
         val creatorsAsync = db.collection("users")
             .whereIn("role", listOf("CREATOR", "OWNER"))
-            .limit(20)
+            .orderBy("searchName").startAt(cleaned).endAt(end)
+            .limit(limit)
             .get()
             .await()
         val contentsAsync = db.collection("contents")
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .limit(20)
+            .orderBy("title_lowercase").startAt(cleaned).endAt(end)
+            .limit(limit)
             .get()
             .await()
 
@@ -244,21 +245,12 @@ object SearchApi {
     suspend fun searchCreators(queryText: String, limit: Long = 20): List<User> {
         val cleaned = queryText.trim().lowercase()
         return try {
-            val snapshot = db.collection("users")
-                .whereIn("role", listOf("CREATOR", "OWNER"))
-                .limit(limit)
-                .get()
-                .await()
-            val creators = snapshot.toObjects(User::class.java)
-            if (cleaned.isBlank()) {
-                creators
-            } else {
-                creators.filter { user ->
-                    user.userId.contains(cleaned, ignoreCase = true) ||
-                        user.displayName.contains(cleaned, ignoreCase = true) ||
-                        user.email.contains(cleaned, ignoreCase = true)
-                }
-            }
+            val query = db.collection("users").whereIn("role", listOf("CREATOR", "OWNER"))
+            val matches = if (cleaned.isBlank()) query else query.orderBy("searchName")
+                .startAt(cleaned).endAt(cleaned + "\uf8ff")
+            matches.limit(limit).get().await().toObjects(User::class.java)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logger.e("SearchApi", "searchCreators failed", e)
             emptyList()
@@ -269,17 +261,11 @@ object SearchApi {
         val cleaned = queryText.trim().lowercase()
         if (cleaned.isBlank()) return emptyList()
         return try {
-            db.collection("contents")
-                .orderBy("createdAt", Query.Direction.DESCENDING)
-                .limit(limit)
-                .get()
-                .await()
-                .toObjects(Content::class.java)
-                .filter { content ->
-                    content.title.contains(cleaned, ignoreCase = true) ||
-                        content.description.contains(cleaned, ignoreCase = true) ||
-                        content.type.contains(cleaned, ignoreCase = true)
-                }
+            db.collection("contents").orderBy("title_lowercase")
+                .startAt(cleaned).endAt(cleaned + "\uf8ff")
+                .limit(limit).get().await().toObjects(Content::class.java)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logger.e("SearchApi", "searchContents failed", e)
             emptyList()

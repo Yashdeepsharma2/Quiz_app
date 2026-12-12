@@ -3,8 +3,7 @@ package com.studypur.quizx.owner.users
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studypur.quizx.api.user.User
-import com.studypur.quizx.common.Logger
-import com.studypur.quizx.data.user.UserRepository
+import com.studypur.quizx.data.admin.AdminRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +20,7 @@ data class ManageUsersUiState(
 
 @HiltViewModel
 class ManageUsersViewModel @Inject constructor(
-    private val users: UserRepository
+    private val users: AdminRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ManageUsersUiState())
@@ -31,11 +30,10 @@ class ManageUsersViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
             try {
-                val rows = users.listRecent()
+                val rows = users.roleDirectory()
                 _state.update { it.copy(isLoading = false, users = rows) }
             } catch (e: Exception) {
-                Logger.e("ManageUsersVM", "load failed", e)
-                _state.update { it.copy(isLoading = false, error = e) }
+                _state.update { ManageUsersUiState(isLoading = false, error = e) }
             }
         }
     }

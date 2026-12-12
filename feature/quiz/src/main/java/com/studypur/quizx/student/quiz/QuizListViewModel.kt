@@ -55,7 +55,11 @@ class QuizListViewModel @Inject constructor(
                 withContext(Dispatchers.IO) { CacheManager.getCachedTests(appContext, batchId) }
             } else emptyList()
             if (cachedTests.isNotEmpty()) {
-                _state.update { it.copy(tests = cachedTests, isLoading = false) }
+                val uid = GetSession.getUserId(appContext)
+                val cachedAccess = uid?.let {
+                    appContext.getSharedPreferences("quiz_access", Context.MODE_PRIVATE).getStringSet(it, emptySet())
+                }.orEmpty()
+                _state.update { it.copy(tests = cachedTests, accessedTestIds = cachedAccess, isLoading = false) }
             }
 
             if (!NetworkUtils.isNetworkAvailable(appContext)) {
@@ -69,14 +73,6 @@ class QuizListViewModel @Inject constructor(
                 } else {
                     tests.getAllTests()
                 }
-                // Background-cache the per-batch list (CacheManager keys by
-                // batchId so global lists don't get cached as a single bucket).
-                if (batchId != null) {
-                    viewModelScope.launch(Dispatchers.IO) {
-                        runCatching { CacheManager.saveTests(appContext, serverTests) }
-                    }
-                }
-
                 val userId = GetSession.getUserId(appContext)
                 val batch = batchId?.let { runCatching { batchRepo.getBatch(it) }.getOrNull() }
                 val processedTests = if (batch?.isDemo == true) {
@@ -89,6 +85,17 @@ class QuizListViewModel @Inject constructor(
                         .toSet()
                 } else emptySet()
 
+                if (batchId != null && userId != null && GetSession.getUserId(appContext) == userId) {
+                    try {
+                        CacheManager.saveTests(appContext, processedTests, batchId)
+                        appContext.getSharedPreferences("quiz_access", Context.MODE_PRIVATE).edit()
+                            .putStringSet(userId, accessIds).apply()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Logger.w("QuizListVM", "Could not refresh offline tests", e)
+                    }
+                }
                 val bookmarkedIds = if (userId != null) {
                     runCatching {
                         bookmarks.getBookmarkedItemIds(

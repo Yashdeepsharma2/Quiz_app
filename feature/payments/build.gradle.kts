@@ -45,16 +45,16 @@ dependencies {
     implementation(project(":data:gamification"))
 
     // Razorpay Checkout SDK.
-    implementation("com.razorpay:checkout:1.6.38")
+    api("com.razorpay:checkout:1.6.38")
 
     // Both CreateOrderApi and VerifyPaymentApi are CF callables.
-    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
+    implementation(platform(libs.firebase.bom))
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-functions")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+    implementation(libs.coroutines.play)
 
     // PaymentHandlerTest — pure interpretation of the verifyPayment CF
     // response shape. No Firebase / Razorpay mocking needed.
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("com.google.truth:truth:1.4.2")
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
 }

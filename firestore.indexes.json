@@ -1,5 +1,9 @@
 {
   "indexes": [
+    {"collectionGroup": "leaderboard", "queryScope": "COLLECTION", "fields": [{"fieldPath": "testId", "order": "ASCENDING"}, {"fieldPath": "score", "order": "ASCENDING"}]},
+    {"collectionGroup": "leaderboard", "queryScope": "COLLECTION", "fields": [{"fieldPath": "testId", "order": "ASCENDING"}, {"fieldPath": "score", "order": "ASCENDING"}, {"fieldPath": "timeTaken", "order": "ASCENDING"}]},
+    {"collectionGroup": "users", "queryScope": "COLLECTION", "fields": [{"fieldPath": "role", "order": "ASCENDING"}, {"fieldPath": "searchName", "order": "ASCENDING"}]},
+    {"collectionGroup": "testAttempts", "queryScope": "COLLECTION", "fields": [{"fieldPath": "testId", "order": "ASCENDING"}, {"fieldPath": "lastSavedAt", "order": "DESCENDING"}]},
     {
       "collectionGroup": "userNotifications",
       "queryScope": "COLLECTION",

@@ -168,8 +168,7 @@ class LiveSessionRepositoryImpl @Inject constructor(
             hostId = sessionMap["hostId"] as? String ?: "",
             hostDisplayName = sessionMap["hostDisplayName"] as? String ?: "",
             joinCode = sessionMap["joinCode"] as? String ?: "",
-            @Suppress("UNCHECKED_CAST")
-            questionIds = (sessionMap["questionIds"] as? List<String>).orEmpty(),
+            questionIds = (sessionMap["questionIds"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
             totalQuestions = (sessionMap["totalQuestions"] as? Number)?.toInt() ?: 0,
             perQuestionSeconds = (sessionMap["perQuestionSeconds"] as? Number)?.toInt() ?: 30,
             currentQuestionIndex = (sessionMap["currentQuestionIndex"] as? Number)?.toInt() ?: -1,

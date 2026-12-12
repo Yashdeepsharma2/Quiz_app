@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.coupons
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,7 +44,7 @@ fun ManageCoupons(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Manage Coupons", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.ui_manage_coupons), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
@@ -163,26 +165,26 @@ fun CreateCouponDialog(onDismiss: () -> Unit, onSaved: (Coupon) -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Create New Coupon") },
+        title = { Text(stringResource(R.string.ui_create_new_coupon)) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(value = code, onValueChange = { code = it.uppercase().trim() }, label = { Text("Coupon Code (e.g. DIWALI50)") })
+                OutlinedTextField(value = code, onValueChange = { code = it.uppercase().trim() }, label = { Text(stringResource(R.string.ui_coupon_code_e_g_diwali50)) })
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = discountType == "PERCENT", onClick = { discountType = "PERCENT" })
-                    Text("Percent")
+                    Text(stringResource(R.string.ui_percent))
                     Spacer(modifier = Modifier.width(8.dp))
                     RadioButton(selected = discountType == "FLAT", onClick = { discountType = "FLAT" })
-                    Text("Flat")
+                    Text(stringResource(R.string.ui_flat))
                 }
 
-                OutlinedTextField(value = discountValue, onValueChange = { discountValue = it }, label = { Text("Discount Value") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(value = discountValue, onValueChange = { discountValue = it }, label = { Text(stringResource(R.string.ui_discount_value)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 if (discountType == "PERCENT") {
-                    OutlinedTextField(value = maxDiscount, onValueChange = { maxDiscount = it }, label = { Text("Max Discount Amount (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(value = maxDiscount, onValueChange = { maxDiscount = it }, label = { Text(stringResource(R.string.ui_max_discount_amount_inr)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 }
-                OutlinedTextField(value = minAmount, onValueChange = { minAmount = it }, label = { Text("Min Order Amount (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(value = usageLimit, onValueChange = { usageLimit = it }, label = { Text("Usage Limit (Total uses)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(value = validityDays, onValueChange = { validityDays = it }, label = { Text("Validity (Days)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(value = minAmount, onValueChange = { minAmount = it }, label = { Text(stringResource(R.string.ui_min_order_amount_inr)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(value = usageLimit, onValueChange = { usageLimit = it }, label = { Text(stringResource(R.string.ui_usage_limit_total_uses)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(value = validityDays, onValueChange = { validityDays = it }, label = { Text(stringResource(R.string.ui_validity_days)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             }
         },
         confirmButton = {
@@ -217,11 +219,11 @@ fun CreateCouponDialog(onDismiss: () -> Unit, onSaved: (Coupon) -> Unit) {
                 },
                 enabled = code.isNotBlank() && discountValue.isNotBlank()
             ) {
-                Text("Save")
+                Text(stringResource(R.string.edit_profile_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.quiz_cancel)) }
         }
     )
 }

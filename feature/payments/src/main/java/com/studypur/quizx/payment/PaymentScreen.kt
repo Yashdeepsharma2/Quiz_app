@@ -1,5 +1,7 @@
 package com.studypur.quizx.payment
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import android.app.Activity
 
 import androidx.compose.foundation.layout.*
@@ -49,7 +51,7 @@ fun PaymentScreen(
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Checkout", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.ui_checkout), style = MaterialTheme.typography.headlineMedium)
         Spacer(modifier = Modifier.height(24.dp))
 
         Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
@@ -67,7 +69,7 @@ fun PaymentScreen(
         OutlinedTextField(
             value = couponCode,
             onValueChange = { couponCode = it },
-            label = { Text("Coupon Code") },
+            label = { Text(stringResource(R.string.ui_coupon_code)) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))

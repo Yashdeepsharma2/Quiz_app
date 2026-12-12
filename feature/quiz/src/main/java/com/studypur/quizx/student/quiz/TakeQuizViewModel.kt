@@ -1,6 +1,13 @@
 package com.studypur.quizx.student.quiz
 
 import android.content.Context
+import android.os.SystemClock
+import com.studypur.quizx.offline.db.AppDatabase
+import com.studypur.quizx.test_engine.AttemptStore
+import com.studypur.quizx.test_engine.toRow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studypur.quizx.auth.session.GetSession
@@ -71,7 +78,17 @@ class TakeQuizViewModel @Inject constructor(
     private val _state = MutableStateFlow(TakeQuizUiState())
     val state: StateFlow<TakeQuizUiState> = _state.asStateFlow()
 
+    private val dao by lazy { AppDatabase.getDatabase(appContext).appDao() }
+    private val draftLock = Mutex()
+    private var lastCloudSave = SystemClock.elapsedRealtime()
+    private var deadline = 0L
+    private var cloudDraft = false
+    private var cloudWrites = 0
+
+    fun remainingSeconds(): Long = ((deadline - SystemClock.elapsedRealtime() + 999) / 1000).coerceAtLeast(0)
+
     fun load(testId: String) {
+        if (_state.value.attempt?.testId == testId) return
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
             try {
@@ -79,10 +96,6 @@ class TakeQuizViewModel @Inject constructor(
                 val isOnline = NetworkUtils.isNetworkAvailable(appContext)
 
                 // Test + questions: prefer cache offline, server when online.
-                val cachedQuestions = withContext(Dispatchers.IO) {
-                    CacheManager.getCachedQuestions(appContext, testId)
-                }
-
                 val test: TestModel?
                 val qList: List<Question>
                 if (isOnline) {
@@ -91,14 +104,22 @@ class TakeQuizViewModel @Inject constructor(
                     qList = server
                     // Background-cache the freshly-fetched data; failure is
                     // non-fatal because we already have what the user needs.
-                    viewModelScope.launch(Dispatchers.IO) {
-                        runCatching { CacheManager.saveQuestions(appContext, server) }
+                    viewModelScope.launch(Dispatchers.IO) cache@{
+                        try {
+                            if (GetSession.getUserId(appContext) != userId) return@cache
+                            if (test != null) CacheManager.saveTests(appContext, listOf(test))
+                            CacheManager.saveQuestions(appContext, testId, server)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Logger.w("TakeQuizVM", "Offline cache update failed", e)
+                        }
                     }
                 } else {
                     test = withContext(Dispatchers.IO) {
                         CacheManager.getCachedTestById(appContext, testId)
                     }
-                    qList = cachedQuestions
+                    qList = CacheManager.getCachedQuestions(appContext, testId)
                 }
 
                 if (test == null || qList.isEmpty()) {
@@ -106,16 +127,14 @@ class TakeQuizViewModel @Inject constructor(
                     return@launch
                 }
 
-                // Initialize / resume the attempt. On a fresh start the
-                // repository creates a doc with `startedAt = now`; on
-                // resume it returns the existing IN_PROGRESS doc so the
-                // timer correctly reflects elapsed time.
-                val attempt = attempts.startOrResumeAttempt(userId, testId)
+                val attempt = AttemptStore(dao, attempts).start(userId, testId, isOnline)
+                cloudDraft = !attempt.attemptId.startsWith("offline_")
                 Analytics.testStart(testId)
 
                 val totalDurationMs = test.duration * 60 * 1000L
                 val elapsedMs = elapsedAttemptMs(attempt, System.currentTimeMillis())
-                val remainingSec = ((totalDurationMs - elapsedMs) / 1000L).coerceAtLeast(0L)
+                deadline = SystemClock.elapsedRealtime() + (totalDurationMs - elapsedMs).coerceAtLeast(0L)
+                val remainingSec = remainingSeconds()
 
                 _state.update {
                     it.copy(
@@ -131,6 +150,8 @@ class TakeQuizViewModel @Inject constructor(
                         initialDurationSeconds = remainingSec
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Logger.e("TakeQuizVM", "load failed", e)
                 _state.update { it.copy(isLoading = false, error = e) }
@@ -164,7 +185,7 @@ class TakeQuizViewModel @Inject constructor(
         _state.update { s ->
             s.copy(questionTimeMs = s.questionTimeMs + (questionId to ((s.questionTimeMs[questionId] ?: 0L) + deltaMs)))
         }
-        persistProgress()
+        if (SystemClock.elapsedRealtime() - lastCloudSave >= 30_000L) persistProgress()
     }
 
     fun toggleMarkedForReview(questionId: String) {
@@ -180,7 +201,6 @@ class TakeQuizViewModel @Inject constructor(
         val s = _state.value
         val attempt = s.attempt ?: return
         if (s.isPaused || s.isSubmitting) return
-        persistProgress(s)
         _state.update {
             it.copy(
                 isPaused = true,
@@ -195,45 +215,24 @@ class TakeQuizViewModel @Inject constructor(
                 )
             )
         }
-        viewModelScope.launch {
-            try {
-                if (NetworkUtils.isNetworkAvailable(appContext)) {
-                    val latest = _state.value.attempt ?: return@launch
-                    val paused = attempts.pauseAttempt(latest)
-                    _state.update { it.copy(attempt = paused, isPaused = true) }
-                }
-            } catch (e: Exception) {
-                Logger.e("TakeQuizVM", "pause failed", e)
-            }
-        }
+        persistProgress(forceCloud = true)
     }
 
     fun resume(remainingSeconds: Long) {
         val s = _state.value
         val attempt = s.attempt ?: return
         if (!s.isPaused || s.isSubmitting) return
+        val pausedMs = if (attempt.pausedAt > 0) (System.currentTimeMillis() - attempt.pausedAt).coerceAtLeast(0) else 0
+        deadline = SystemClock.elapsedRealtime() + remainingSeconds * 1000
         _state.update {
-            it.copy(
-                isPaused = false,
-                initialDurationSeconds = remainingSeconds,
-                attempt = attempt.copy(status = "IN_PROGRESS", pausedAt = 0L)
-            )
+            it.copy(isPaused = false, initialDurationSeconds = remainingSeconds,
+                attempt = attempt.copy(status = "IN_PROGRESS", pausedAt = 0L,
+                    totalPausedMs = attempt.totalPausedMs + pausedMs))
         }
-        viewModelScope.launch {
-            try {
-                if (NetworkUtils.isNetworkAvailable(appContext)) {
-                    val resumed = attempts.resumeAttempt(attempt)
-                    _state.update { it.copy(attempt = resumed, isPaused = false) }
-                }
-            } catch (e: Exception) {
-                Logger.e("TakeQuizVM", "resume failed", e)
-            }
-        }
+        persistProgress(forceCloud = true)
     }
 
-    fun saveCurrentProgress() {
-        persistProgress()
-    }
+    fun saveCurrentProgress() = persistProgress(forceCloud = true)
 
     /**
      * Records that the user backgrounded the app while a test was in
@@ -273,7 +272,9 @@ class TakeQuizViewModel @Inject constructor(
         SubmitTest.submit(
             context = appContext,
             attempt = finalAttempt,
-            onSuccess = {
+            onSuccess = { resultId ->
+                if (resultId == null) com.studypur.quizx.offline.SyncManager.syncNow(appContext)
+                Analytics.quizStorage(cloudWrites, resultId == null)
                 Analytics.testSubmit(attempt.testId)
                 onSuccess(attempt.attemptId)
             },
@@ -288,21 +289,31 @@ class TakeQuizViewModel @Inject constructor(
         const val MAX_CHEAT_VIOLATIONS = 3
     }
 
-    private fun persistProgress(s: TakeQuizUiState = _state.value) {
+    private fun persistProgress(forceCloud: Boolean = false) {
+        val s = _state.value
         val attempt = s.attempt ?: return
-        viewModelScope.launch {
+        if (s.isSubmitting) return
+        val snapshot = attempt.copy(
+            answers = s.selectedAnswers, currentIndex = s.currentIndex,
+            markedForReview = s.markedForReview.toList(), questionTimeMs = s.questionTimeMs,
+            lastSavedAt = System.currentTimeMillis()
+        )
+        val now = SystemClock.elapsedRealtime()
+        val upload = forceCloud || now - lastCloudSave >= 30_000L
+        if (upload) lastCloudSave = now
+        com.studypur.quizx.common.AppScope.launch(Dispatchers.Main.immediate) {
             try {
-                if (NetworkUtils.isNetworkAvailable(appContext) && !s.isSubmitting) {
-                    attempts.saveProgress(
-                        attemptId = attempt.attemptId,
-                        answers = s.selectedAnswers,
-                        currentIndex = s.currentIndex,
-                        markedForReview = s.markedForReview,
-                        questionTimeMs = s.questionTimeMs
-                    )
+                draftLock.withLock { dao.saveDraft(snapshot.toRow()) }
+                if (cloudDraft && upload && GetSession.getUserId(appContext) == snapshot.userId &&
+                    NetworkUtils.isNetworkAvailable(appContext)) {
+                    attempts.saveProgress(snapshot)
+                    cloudWrites++
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Logger.e("TakeQuizVM", "saveProgress failed", e)
+                _state.update { it.copy(error = e) }
             }
         }
     }

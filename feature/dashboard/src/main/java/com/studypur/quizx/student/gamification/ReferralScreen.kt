@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.gamification
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,7 +65,7 @@ fun ReferralScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Refer & Earn", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.ui_refer_earn), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
@@ -107,7 +109,7 @@ fun ReferralScreen(
                     modifier = Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Your Referral Code", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.ui_your_referral_code), style = MaterialTheme.typography.labelLarge)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         referralCode,
@@ -125,7 +127,7 @@ fun ReferralScreen(
                         }) {
                             Icon(Icons.Filled.ContentCopy, contentDescription = "Copy")
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Copy")
+                            Text(stringResource(R.string.ui_copy))
                         }
 
                         Button(onClick = {
@@ -140,7 +142,7 @@ fun ReferralScreen(
                         }) {
                             Icon(Icons.Filled.Share, contentDescription = "Share")
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Share")
+                            Text(stringResource(R.string.ui_share))
                         }
                     }
                 }
@@ -150,13 +152,13 @@ fun ReferralScreen(
             Divider()
             Spacer(modifier = Modifier.height(24.dp))
 
-            Text("Have a referral code?", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.ui_have_a_referral_code_confirm), style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedTextField(
                 value = inputCode,
                 onValueChange = { inputCode = it.uppercase() },
-                label = { Text("Enter Code") },
+                label = { Text(stringResource(R.string.ui_enter_code)) },
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(16.dp))

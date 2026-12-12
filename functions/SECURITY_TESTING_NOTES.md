@@ -82,7 +82,7 @@ While automated tests are deferred, the following must be hand-verified
 against a Firebase project (production or staging) before considering
 this Phase 2 work complete:
 
-1. Confirm `firebase functions:config:set agora.app_id=... agora.app_certificate=...`
+1. Confirm Secret Manager entries `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`
    is set; otherwise `getAgoraToken` returns `failed-precondition`.
 2. Hit a live class as the broadcaster (`role=publisher`):
    - As the content's `createdBy` → success.

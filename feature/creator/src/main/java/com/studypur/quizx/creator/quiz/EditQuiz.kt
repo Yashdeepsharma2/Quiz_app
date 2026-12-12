@@ -1,5 +1,8 @@
 package com.studypur.quizx.creator.quiz
 
+import com.studypur.quizx.creator.components.ThumbnailPicker
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,13 +69,14 @@ fun EditQuiz(
             EditQuizForm(
                 test = test,
                 isSaving = saveState.isSaving,
-                onSave = { title, desc, st, exam, dur, totalQ, totalM, negM, paid, price, disc, targetExams, isDemo ->
+                onSave = { title, thumbnailUrl, desc, st, exam, dur, totalQ, totalM, negM, paid, price, disc, targetExams, isDemo ->
                     val userId = GetSession.getUserId(context) ?: return@EditQuizForm
                     saveVm.submit(
                         creatorId = userId,
                         existingTestId = testId,
                         batchIds = listOf(test.batchId),
                         title = title,
+                        thumbnailUrl = thumbnailUrl,
                         description = desc,
                         stateField = st,
                         examName = exam,
@@ -102,6 +106,7 @@ private fun EditQuizForm(
     isSaving: Boolean,
     onSave: (
         title: String,
+        thumbnailUrl: String,
         description: String,
         state: String,
         examName: String,
@@ -116,6 +121,8 @@ private fun EditQuizForm(
         isDemo: Boolean
     ) -> Unit
 ) {
+    var thumbnailUrl by remember { mutableStateOf(test.thumbnailUrl) }
+    var uploadingCover by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf(test.title) }
     var description by remember { mutableStateOf(test.description) }
     var state by remember { mutableStateOf(test.state) }
@@ -145,9 +152,10 @@ private fun EditQuizForm(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Test Title") }, modifier = Modifier.fillMaxWidth())
+        ThumbnailPicker("quizThumbnail", thumbnailUrl, { uploadingCover = it }) { thumbnailUrl = it }
+        OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.ui_test_title)) }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text(stringResource(R.string.ui_description)) }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         GroupedCategoryPicker(
             selectedCategory = state,
@@ -168,28 +176,28 @@ private fun EditQuizForm(
             onExamsChanged = { targetExams = it }
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = durationStr, onValueChange = { durationStr = it }, label = { Text("Duration (minutes)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = durationStr, onValueChange = { durationStr = it }, label = { Text(stringResource(R.string.ui_duration_minutes)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = totalQuestionsStr, onValueChange = { totalQuestionsStr = it }, label = { Text("Total Questions") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = totalQuestionsStr, onValueChange = { totalQuestionsStr = it }, label = { Text(stringResource(R.string.ui_total_questions)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = totalMarksStr, onValueChange = { totalMarksStr = it }, label = { Text("Total Marks") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = totalMarksStr, onValueChange = { totalMarksStr = it }, label = { Text(stringResource(R.string.ui_total_marks)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = negativeMarkingStr, onValueChange = { negativeMarkingStr = it }, label = { Text("Negative Marking") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = negativeMarkingStr, onValueChange = { negativeMarkingStr = it }, label = { Text(stringResource(R.string.ui_negative_marking)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = isPaid, onCheckedChange = { isPaid = it })
-                Text("Is Paid Test?")
+                Text(stringResource(R.string.ui_is_paid_test_confirm))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = isDemo, onCheckedChange = { isDemo = it })
-                Text("Is Demo Test?")
+                Text(stringResource(R.string.ui_is_demo_test_confirm))
             }
         }
         if (isPaid) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = priceStr, onValueChange = { priceStr = it }, label = { Text("Price (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
-                OutlinedTextField(value = discountedPriceStr, onValueChange = { discountedPriceStr = it }, label = { Text("Discounted Price (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                OutlinedTextField(value = priceStr, onValueChange = { priceStr = it }, label = { Text(stringResource(R.string.ui_price_inr)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                OutlinedTextField(value = discountedPriceStr, onValueChange = { discountedPriceStr = it }, label = { Text(stringResource(R.string.ui_discounted_price_inr)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -198,6 +206,7 @@ private fun EditQuizForm(
             onClick = {
                 onSave(
                     title,
+                    thumbnailUrl,
                     description,
                     state,
                     examName,
@@ -212,7 +221,7 @@ private fun EditQuizForm(
                     isDemo
                 )
             },
-            enabled = !isSaving && title.isNotBlank() && durationStr.isNotBlank(),
+            enabled = !uploadingCover && !isSaving && title.isNotBlank() && durationStr.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(if (isSaving) "Saving..." else "Save changes")

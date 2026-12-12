@@ -1,0 +1,15 @@
+<resources>
+    <string name="auth_failed_safe">Could not sign in. Check your details or try another sign-in method.</string>
+    <string name="auth_offline_safe">Check your internet connection and try again.</string>
+    <string name="auth_throttled">Too many attempts. Please wait before trying again.</string>
+    <string name="auth_cancelled">Sign-in cancelled.</string>
+    <string name="auth_blocked">This account is blocked. Contact Quiz-X support if you think this is a mistake.</string>
+    <string name="auth_unknown">We could not verify your account. Check your connection and retry. If this continues, contact Quiz-X support.</string>
+    <string name="auth_expired">Your session has ended. Log out and sign in again.</string>
+    <string name="auth_other_provider">Use your original sign-in method. No accounts were linked.</string>
+    <string name="auth_mail_safe">If this address is eligible, check your inbox for a link.</string>
+    <string name="auth_linked">Email verified. Your account will be checked again.</string>
+    <string name="auth_link_failed">Request a new link and open it on the same device.</string>
+    <string name="auth_bad_phone">Check your country code and phone number.</string>
+    <string name="auth_first_login">New here? Use Google, phone or a magic link to sign up.</string>
+</resources>

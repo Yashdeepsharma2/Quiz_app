@@ -95,8 +95,9 @@ object Analytics {
         })
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun setUserId(userId: String?) {
-        fa.setUserId(userId)
+        fa.setUserId(null)
     }
 
     fun setUserProperty(key: String, value: String?) {
@@ -232,22 +233,22 @@ object Analytics {
      * by `submitTestAttempt`; if you want score in Analytics, log it from the
      * post-submit screen (QuizResult) once the server result loads.
      */
+    fun quizStorage(cloudWrites: Int, queued: Boolean) = log(
+        "quiz_storage", "progress_writes" to cloudWrites, "sync_pending" to queued
+    )
+
     fun testSubmit(testId: String) = log(Event.TEST_SUBMIT, Param.ITEM_ID to testId)
 
     // ----- Internals --------------------------------------------------------
 
     private fun log(name: String, vararg params: Pair<String, Any?>) {
         val bundle = Bundle()
-        for ((k, v) in params) {
-            when (v) {
-                null -> Unit
-                is String -> bundle.putString(k, v)
-                is Int -> bundle.putLong(k, v.toLong())
-                is Long -> bundle.putLong(k, v)
-                is Double -> bundle.putDouble(k, v)
-                is Float -> bundle.putDouble(k, v.toDouble())
-                is Boolean -> bundle.putString(k, v.toString())
-                else -> bundle.putString(k, v.toString())
+        // Only anonymous operational counters. Do not forward identifiers,
+        // user input, provider messages or purchase details.
+        for ((key, value) in params) {
+            when (key) {
+                "progress_writes", "total_questions" -> if (value is Int) bundle.putLong(key, value.toLong())
+                "sync_pending" -> if (value is Boolean) bundle.putString(key, value.toString())
             }
         }
         fa.logEvent(name, bundle)

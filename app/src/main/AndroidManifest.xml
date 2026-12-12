@@ -32,6 +32,7 @@
 
         <activity
             android:name=".app.MainActivity"
+            android:launchMode="singleTop"
             android:exported="true"
             android:theme="@style/Theme.QuizX">
             <intent-filter>
@@ -43,7 +44,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="quizx.studypur.com" android:pathPrefix="/login" />
+                <data android:scheme="https" android:host="quizx.studypur.com" android:path="/login" />
+                <data android:scheme="https" android:host="quizx.studypur.com" android:path="/__/auth/links" />
             </intent-filter>
         </activity>
 

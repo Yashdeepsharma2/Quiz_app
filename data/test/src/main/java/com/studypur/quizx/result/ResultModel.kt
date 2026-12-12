@@ -15,7 +15,7 @@ data class ResultModel(
     val timeTaken: Long = 0L, // in milliseconds
     val questionTimeMs: Map<String, Long> = emptyMap(),
     val review: List<ReviewEntry> = emptyList(),
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: java.util.Date? = null
 )
 
 /**
@@ -28,6 +28,7 @@ data class ReviewEntry(
     val selected: String = "",
     val correctAnswer: String = "",
     val explanation: String = "",
+    val explanationImage: String = "",
     val outcome: String = "", // CORRECT / WRONG / SKIPPED
     val marksAwarded: Double = 0.0
 )

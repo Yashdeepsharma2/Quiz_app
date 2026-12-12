@@ -65,7 +65,7 @@ class ManageQuizViewModel @Inject constructor(
             try {
                 val testsToUpdate = _state.value.tests.filter { it.folder == oldFolder }
                 testsToUpdate.forEach { test ->
-                    testRepo.updateTestFolder(test.testId, newFolder)
+                    repo.updateTestFolder(test.testId, newFolder)
                 }
                 _state.update { s ->
                     s.copy(tests = s.tests.map { if (it.folder == oldFolder) it.copy(folder = newFolder) else it })
@@ -79,7 +79,7 @@ class ManageQuizViewModel @Inject constructor(
     fun updateTestFolder(testId: String, newFolder: String) {
         viewModelScope.launch {
             try {
-                testRepo.updateTestFolder(testId, newFolder)
+                repo.updateTestFolder(testId, newFolder)
                 _state.update { s ->
                     s.copy(tests = s.tests.map { if (it.testId == testId) it.copy(folder = newFolder) else it })
                 }
@@ -249,6 +249,7 @@ class ManageQuizViewModel @Inject constructor(
                     optionD = pub.optionD,
                     correctAnswer = priv?.correctAnswer ?: "",
                     explanation = priv?.explanation ?: "",
+                    explanationImage = priv?.explanationImage.orEmpty(),
                     imageUrl = pub.imageUrl,
                     optionAImageUrl = pub.optionAImageUrl,
                     optionBImageUrl = pub.optionBImageUrl,

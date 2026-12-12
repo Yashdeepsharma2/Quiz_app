@@ -4,140 +4,64 @@
 // the wrapper does — the role check is here, not in the wrapper, because
 // it requires reading the caller's user doc.
 
-const { functions, admin, db, enforceRateLimit, requireRole, requirePermission, writeAuditLog } = require("../bootstrap");
+const { functions, admin, db, enforceRateLimit, requirePermission } = require("../bootstrap");
 const logger = require("firebase-functions/logger");
+const accounts = require("./auth");
 
-/**
- * OWNER-only role mutation. Refuses to demote the last OWNER (would
- * lock the platform out of all admin operations forever).
- */
-async function updateUserRole(callerId, data) {
-    await enforceRateLimit({ action: "updateUserRole", userId: callerId, windowMs: 60000, maxPerWindow: 30 });
-    await requirePermission(callerId, "CHANGE_USER_ROLES");
+const { requireProfileRole } = require('../access');
+const { processCreatorRequest, updateUserRole, updateStaffPermissions } = require('./roles');
 
-    const { targetUserId, newRole } = data || {};
-    if (!targetUserId || !newRole) {
-        throw new functions.https.HttpsError("invalid-argument", "Missing targetUserId or newRole.");
+// Account removal/blocking must not bypass the last-Admin role guard. Serialize
+// with promotion/demotion by reading both profiles before changing the target.
+async function mutateAccount(caller, target, patch, action) {
+    if (typeof target !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(target)) {
+        throw new functions.https.HttpsError('invalid-argument', 'Invalid account.');
     }
-    const validRoles = ["STUDENT", "CREATOR", "OWNER"];
-    if (!validRoles.includes(newRole)) {
-        throw new functions.https.HttpsError("invalid-argument", "Invalid role provided.");
-    }
-
-    // Last-OWNER guard — see comments in the previous index.js version.
-    if (newRole !== "OWNER") {
-        const targetSnap = await db.collection("users").doc(targetUserId).get();
-        const targetCurrent = targetSnap.exists ? (targetSnap.data().role || "") : "";
-        if (targetCurrent === "OWNER") {
-            const ownerCount = (await db.collection("users")
-                .where("role", "==", "OWNER")
-                .count()
-                .get()).data().count;
-            if (ownerCount <= 1) {
-                throw new functions.https.HttpsError(
-                    "failed-precondition",
-                    "Cannot demote the last OWNER. Promote another user to OWNER first."
-                );
-            }
+    const ref = db.collection('users').doc(target);
+    await db.runTransaction(async tx => {
+        if (action) requireProfileRole((await tx.get(db.collection('users').doc(caller))).data(), ['OWNER']);
+        const profile = (await tx.get(ref)).data();
+        if (!profile || profile.deleted || !['STUDENT', 'CREATOR'].includes(profile.role)) {
+            throw new functions.https.HttpsError('failed-precondition', 'A current Admin must be demoted by another Admin first.');
         }
-    }
-
-    try {
-        // 2. Commit role change + audit trail notification in a transaction.
-        const targetRef = db.collection("users").doc(targetUserId);
-        const notifRef = db.collection("userNotifications").doc();
-
-        // Also write an audit log
-        await writeAuditLog({
-            actorId: callerId,
-            actorRole: "OWNER/ADMIN",
-            action: "ROLE_CHANGED",
-            targetType: "USER",
-            targetId: targetUserId,
-            description: `Role changed to ${newRole}`,
-            metadata: { newRole }
+        if (!action) requireProfileRole(profile, ['STUDENT', 'CREATOR']);
+        tx.update(ref, patch);
+        if (action) tx.create(db.collection('systemLogs').doc(), {
+            actorId: caller, actorRole: 'OWNER', action, targetType: 'USER', targetId: target,
+            timestamp: admin.firestore.FieldValue.serverTimestamp(), description: action
         });
-
-        await db.runTransaction(async (tx) => {
-            tx.update(targetRef, {
-                role: newRole,
-                updatedAt: admin.firestore.FieldValue.serverTimestamp()
-            });
-
-            tx.set(notifRef, {
-                notificationId: notifRef.id,
-                userId: targetUserId,
-                title: "Account role updated",
-                message: `Your account role has been updated to ${newRole}.`,
-                type: "GENERAL",
-                isRead: false,
-                createdAt: admin.firestore.FieldValue.serverTimestamp()
-            });
-        });
-        return { success: true, message: `Role updated to ${newRole}` };
-    } catch (error) {
-        logger.error("Error updating role:", error);
-        throw new functions.https.HttpsError("internal", "Failed to update role.");
-    }
+    });
 }
 
 /**
  * Logout from all other devices by replacing `activeSessions` with the
  * caller's current sessionId. Subsequent calls from any other session
- * will then fail the SessionManager.validateSession() check on the next
- * heartbeat.
+ * will then fail the next server membership check.
  */
 async function logoutOtherDevices(userId, data) {
     await enforceRateLimit({ action: "logoutOtherDevices", userId, windowMs: 60000, maxPerWindow: 5 });
-    const { sessionId } = data || {};
-    if (!sessionId) {
-        throw new functions.https.HttpsError("invalid-argument", "Missing current sessionId.");
-    }
-
-    try {
-        await db.collection("users").doc(userId).update({
-            activeSessions: [sessionId],
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
-        });
-        return { success: true, message: "Successfully logged out from other devices." };
-    } catch (error) {
-        logger.error("Error logging out other devices:", error);
-        throw new functions.https.HttpsError("internal", "Failed to logout other devices.");
-    }
+    if (!data?.sessionId) throw new functions.https.HttpsError("invalid-argument", "Missing current sessionId.");
+    return changeSessions(userId, accounts.sessionId(data), true);
 }
 
-/**
- * Append a session id to the user's active list, capped at MAX_SESSIONS.
- * If full, drops the oldest. Idempotent on already-present sessionIds.
- */
 async function registerSession(userId, data) {
     await enforceRateLimit({ action: "registerSession", userId, windowMs: 60000, maxPerWindow: 30 });
-    const { sessionId } = data || {};
-    const MAX_SESSIONS = 3;
-    if (!sessionId) {
-        throw new functions.https.HttpsError("invalid-argument", "Missing sessionId.");
-    }
+    return changeSessions(userId, accounts.sessionId(data), false);
+}
 
-    try {
-        const userRef = db.collection("users").doc(userId);
-        await db.runTransaction(async (tx) => {
-            const userDoc = await tx.get(userRef);
-            if (!userDoc.exists) {
-                tx.set(userRef, { activeSessions: [sessionId] }, { merge: true });
-                return;
-            }
-            let sessions = userDoc.data().activeSessions || [];
-            if (!sessions.includes(sessionId)) {
-                sessions.push(sessionId);
-                if (sessions.length > MAX_SESSIONS) sessions.shift(); // drop oldest
-                tx.update(userRef, { activeSessions: sessions });
-            }
-        });
-        return { success: true };
-    } catch (error) {
-        logger.error("Error registering session:", error);
-        throw new functions.https.HttpsError("internal", "Failed to register session.");
-    }
+async function changeSessions(uid, id, keepOnly) {
+    const ref = db.collection("users").doc(uid);
+    await db.runTransaction(async tx => {
+        const profile = accounts.activeProfile((await tx.get(ref)).data());
+        const sessions = profile.activeSessions ?? [];
+        if (!Array.isArray(sessions) || (keepOnly && !sessions.includes(id))) {
+            throw new functions.https.HttpsError("permission-denied", "Session unavailable.");
+        }
+        if (!keepOnly && sessions.includes(id)) return;
+        tx.update(ref, { activeSessions: keepOnly ? [id] : [...sessions, id].slice(-3),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+    });
+    return { success: true, message: keepOnly ? "Other devices signed out." : "Session registered." };
 }
 
 // Creators with active content (batches/tests/contents) are blocked from
@@ -204,7 +128,7 @@ async function deleteMyAccount(userId, _data, authTime = 0) {
     }
 
     // 1. Scrub PII; keep the doc so back-refs resolve to a placeholder.
-    await db.collection("users").doc(userId).set({
+    await mutateAccount(userId, userId, {
         userId,
         deleted: true,
         deletedAt: Date.now(),
@@ -214,7 +138,7 @@ async function deleteMyAccount(userId, _data, authTime = 0) {
         avatarUrl: "",
         fcmTokens: admin.firestore.FieldValue.delete(),
         activeSessions: admin.firestore.FieldValue.delete()
-    }, { merge: true });
+    });
 
     // 2. Delete user-owned ephemera. Each call paginates internally so
     //    prolific users don't blow the batch cap.
@@ -270,28 +194,15 @@ async function adminBlockUser(callerId, data) {
         throw new functions.https.HttpsError("invalid-argument", "Missing targetUserId or isBlocked.");
     }
 
-    // Write audit log
-    await writeAuditLog({
-        actorId: callerId,
-        actorRole: "ADMIN",
-        action: isBlocked ? "USER_BLOCKED" : "USER_UNBLOCKED",
-        targetType: "USER",
-        targetId: targetUserId,
-        description: `User ${isBlocked ? "blocked" : "unblocked"}`,
-        metadata: { isBlocked }
-    });
-
+    await mutateAccount(callerId, targetUserId, {
+        isBlocked, updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    }, isBlocked ? 'USER_BLOCKED' : 'USER_UNBLOCKED');
     try {
-        await db.collection("users").doc(targetUserId).update({
-            isBlocked,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
-        });
-
         await admin.auth().updateUser(targetUserId, { disabled: isBlocked });
 
         return { success: true, message: `User ${isBlocked ? "blocked" : "unblocked"} successfully.` };
     } catch (error) {
-        logger.error("Error toggling user block state:", error);
+        logger.error("Auth block synchronization failed.");
         throw new functions.https.HttpsError("internal", "Failed to block/unblock user.");
     }
 }
@@ -316,18 +227,7 @@ async function adminDeleteUser(callerId, data) {
         );
     }
 
-    // Write audit log before deleting
-    await writeAuditLog({
-        actorId: callerId,
-        actorRole: "ADMIN",
-        action: "USER_DELETED",
-        targetType: "USER",
-        targetId: targetUserId,
-        description: "Admin deleted user account"
-    });
-
-    // 1. Scrub PII
-    await db.collection("users").doc(targetUserId).set({
+    await mutateAccount(callerId, targetUserId, {
         userId: targetUserId,
         deleted: true,
         deletedAt: Date.now(),
@@ -337,7 +237,7 @@ async function adminDeleteUser(callerId, data) {
         avatarUrl: "",
         fcmTokens: admin.firestore.FieldValue.delete(),
         activeSessions: admin.firestore.FieldValue.delete()
-    }, { merge: true });
+    }, "USER_DELETED");
 
     // 2. Delete user-owned ephemera
     const ephemeralPurges = [
@@ -376,128 +276,7 @@ async function adminDeleteUser(callerId, data) {
     return { success: true, message: "User deleted successfully." };
 }
 
-/**
- * Process a pending creator application (approve or reject).
- */
-async function processCreatorRequest(callerId, data) {
-    await enforceRateLimit({ action: "processCreatorRequest", userId: callerId, windowMs: 60000, maxPerWindow: 20 });
-    await requirePermission(callerId, "CHANGE_USER_ROLES");
-
-    const { requestId, approve } = data || {};
-    if (!requestId || typeof approve !== "boolean") {
-        throw new functions.https.HttpsError("invalid-argument", "Missing requestId or approve status.");
-    }
-
-    try {
-        const reqRef = db.collection("creatorRequests").doc(requestId);
-        const reqSnap = await reqRef.get();
-
-        if (!reqSnap.exists) {
-            throw new functions.https.HttpsError("not-found", "Creator request not found.");
-        }
-
-        const reqData = reqSnap.data();
-        if (reqData.status !== "PENDING") {
-            throw new functions.https.HttpsError("failed-precondition", "Request is no longer pending.");
-        }
-
-        const targetUserId = reqData.userId;
-        const newStatus = approve ? "APPROVED" : "REJECTED";
-
-        await writeAuditLog({
-            actorId: callerId,
-            actorRole: "ADMIN",
-            action: `CREATOR_REQUEST_${newStatus}`,
-            targetType: "CREATOR_REQUEST",
-            targetId: requestId,
-            description: `Creator application ${newStatus.toLowerCase()}`,
-            metadata: { targetUserId }
-        });
-
-        await db.runTransaction(async (tx) => {
-            // Update request status
-            tx.update(reqRef, {
-                status: newStatus,
-                processedAt: admin.firestore.FieldValue.serverTimestamp(),
-                processedBy: callerId
-            });
-
-            // If approved, update user role
-            if (approve) {
-                const userRef = db.collection("users").doc(targetUserId);
-                tx.update(userRef, {
-                    role: "CREATOR",
-                    isCreatorApproved: true,
-                    updatedAt: admin.firestore.FieldValue.serverTimestamp()
-                });
-            }
-
-            // Send notification
-            const notifRef = db.collection("userNotifications").doc();
-            tx.set(notifRef, {
-                notificationId: notifRef.id,
-                userId: targetUserId,
-                title: "Creator Application Update",
-                message: approve
-                    ? "Congratulations! Your application to become a Creator has been approved."
-                    : "Unfortunately, your application to become a Creator has been rejected at this time.",
-                type: "GENERAL",
-                isRead: false,
-                createdAt: admin.firestore.FieldValue.serverTimestamp()
-            });
-        });
-
-        return { success: true, message: `Application ${newStatus.toLowerCase()} successfully.` };
-    } catch (error) {
-        logger.error("Error processing creator request:", error);
-        throw new functions.https.HttpsError("internal", "Failed to process request.");
-    }
-}
-
 module.exports = {
-    updateUserRole,
-    logoutOtherDevices,
-    registerSession,
-    deleteMyAccount,
-    adminBlockUser,
-    adminDeleteUser,
-    processCreatorRequest
+    updateUserRole, updateStaffPermissions, processCreatorRequest, logoutOtherDevices,
+    registerSession, deleteMyAccount, adminBlockUser, adminDeleteUser
 };
-
-/**
- * Update staff granular permissions.
- */
-async function updateStaffPermissions(callerId, data) {
-    await enforceRateLimit({ action: "updateStaffPermissions", userId: callerId, windowMs: 60000, maxPerWindow: 30 });
-    await requirePermission(callerId, "MANAGE_STAFF_PERMISSIONS");
-
-    const { targetUserId, permissions } = data || {};
-    if (!targetUserId || !Array.isArray(permissions)) {
-        throw new functions.https.HttpsError("invalid-argument", "Missing targetUserId or permissions array.");
-    }
-
-    // Write audit log
-    await writeAuditLog({
-        actorId: callerId,
-        actorRole: "OWNER",
-        action: "PERMISSIONS_CHANGED",
-        targetType: "STAFF",
-        targetId: targetUserId,
-        description: `Permissions updated`,
-        metadata: { permissions }
-    });
-
-    try {
-        await db.collection("staffPermissions").doc(targetUserId).set({
-            userId: targetUserId,
-            permissions,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
-        return { success: true, message: `Permissions updated.` };
-    } catch (error) {
-        logger.error("Error updating permissions:", error);
-        throw new functions.https.HttpsError("internal", "Failed to update permissions.");
-    }
-}
-
-module.exports.updateStaffPermissions = updateStaffPermissions;

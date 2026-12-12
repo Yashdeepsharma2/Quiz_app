@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.profile
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -39,7 +41,7 @@ fun LinkEmail(
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text("Email Address") },
+            label = { Text(stringResource(R.string.ui_email_address)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
@@ -50,7 +52,7 @@ fun LinkEmail(
 
         Button(
             onClick = {
-                if (email.isNotBlank()) {
+                if (!isLoading && android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
                     isLoading = true
                     val auth = FirebaseAuth.getInstance()
                     val user = auth.currentUser
@@ -58,18 +60,19 @@ fun LinkEmail(
                     if (user != null) {
                         val actionCodeSettings = ActionCodeSettings.newBuilder()
                             .setUrl(AuthRedirects.LOGIN_URL)
+                            .setLinkDomain(AuthRedirects.HOST)
                             .setHandleCodeInApp(true)
-                            .setAndroidPackageName(context.packageName, true, "12")
+                            .setAndroidPackageName(context.packageName, true, "1")
                             .build()
 
-                        user.verifyBeforeUpdateEmail(email, actionCodeSettings)
+                        user.verifyBeforeUpdateEmail(email.trim(), actionCodeSettings)
                             .addOnCompleteListener { task ->
                                 isLoading = false
-                                if (task.isSuccessful) {
-                                    showMessage("Verification email sent to $email")
-                                    onEmailSent()
+                                if (task.exception is com.google.firebase.FirebaseNetworkException) {
+                                    showMessage(context.getString(R.string.auth_offline_safe))
                                 } else {
-                                    showMessage("Error: ${task.exception?.message}")
+                                    showMessage(context.getString(R.string.auth_mail_safe))
+                                    onEmailSent()
                                 }
                             }
                     } else {
@@ -79,7 +82,7 @@ fun LinkEmail(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = email.isNotBlank() && !isLoading
+            enabled = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && !isLoading
         ) {
             if (isLoading) {
                 CircularProgressIndicator(
@@ -88,7 +91,7 @@ fun LinkEmail(
                     strokeWidth = 2.dp
                 )
             } else {
-                Text("Send Verification Link")
+                Text(stringResource(R.string.ui_send_verification_link))
             }
         }
     }

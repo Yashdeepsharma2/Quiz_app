@@ -1,5 +1,7 @@
 package com.studypur.quizx.student.gamification
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -54,7 +56,7 @@ fun LeaderboardScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Leaderboard 🏆", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.ui_leaderboard), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
@@ -116,8 +118,8 @@ fun LeaderboardScreen(
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
             TabRow(selectedTabIndex = selectedTab) {
-                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Global Top 10") })
-                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Batch Toppers") })
+                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(stringResource(R.string.ui_global_top_10)) })
+                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(stringResource(R.string.ui_batch_toppers)) })
             }
 
             if (isLoading) {
@@ -135,7 +137,7 @@ fun LeaderboardScreen(
                         // Batch Selector
                         if (myEnrolledBatches.isEmpty()) {
                             Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                Text("You are not enrolled in any batches.")
+                                Text(stringResource(R.string.ui_you_are_not_enrolled_in_any_batches))
                             }
                         } else {
                             ExposedDropdownMenuBox(
@@ -148,7 +150,7 @@ fun LeaderboardScreen(
                                     value = selectedBatchName,
                                     onValueChange = {},
                                     readOnly = true,
-                                    label = { Text("Filter by Batch") },
+                                    label = { Text(stringResource(R.string.ui_filter_by_batch)) },
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = batchDropdownExpanded) },
                                     colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                                     modifier = Modifier.fillMaxWidth().menuAnchor()
@@ -184,10 +186,10 @@ private fun RankProfileCard(rankProfile: LeaderboardItem?) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("My Rank Profile", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.ui_my_rank_profile), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             if (rankProfile == null) {
-                Text("Attempt more quizzes to enter the global top 10.", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.ui_attempt_more_quizzes_to_enter_the_global_top_10), style = MaterialTheme.typography.bodyMedium)
             } else {
                 Text("Global rank: #${rankProfile.rank}")
                 Text("Best score: ${rankProfile.score} pts")
@@ -200,7 +202,7 @@ private fun RankProfileCard(rankProfile: LeaderboardItem?) {
 fun LeaderboardList(leaders: List<LeaderboardItem>, currentUserId: String) {
     if (leaders.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No scores available yet.", color = Color.Gray)
+            Text(stringResource(R.string.ui_no_scores_available_yet), color = Color.Gray)
         }
         return
     }

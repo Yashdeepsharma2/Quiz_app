@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.attempts
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -38,7 +40,7 @@ fun ManageAttemptsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Manage Attempts") },
+                title = { Text(stringResource(R.string.ui_manage_attempts)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -53,7 +55,7 @@ fun ManageAttemptsScreen(
                 .padding(padding)
                 .padding(16.dp)
         ) {
-            Text("Reset / Manage Student Attempts", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.ui_reset_manage_student_attempts), style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(16.dp))
 
             // Dropdown to prefill identifier from recent attempts
@@ -64,7 +66,7 @@ fun ManageAttemptsScreen(
                 OutlinedTextField(
                     value = selectedUserId,
                     onValueChange = { selectedUserId = it },
-                    label = { Text("Student Identifier (User ID)") },
+                    label = { Text(stringResource(R.string.ui_student_identifier_user_id)) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                     colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                     modifier = Modifier
@@ -79,7 +81,7 @@ fun ManageAttemptsScreen(
                     val uniqueUsers = state.attempts.map { it.userId }.distinct()
                     if (uniqueUsers.isEmpty()) {
                         DropdownMenuItem(
-                            text = { Text("No recent attempts found") },
+                            text = { Text(stringResource(R.string.ui_no_recent_attempts_found)) },
                             onClick = { expanded = false }
                         )
                     } else {
@@ -109,7 +111,7 @@ fun ManageAttemptsScreen(
 
                 if (filteredAttempts.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No attempts found.")
+                        Text(stringResource(R.string.ui_no_attempts_found))
                     }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {

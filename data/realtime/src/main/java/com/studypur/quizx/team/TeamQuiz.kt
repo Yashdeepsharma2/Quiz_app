@@ -38,6 +38,7 @@ data class TeamMember(
     val role: String = "MEMBER",
     val joinedAt: Long = 0L,
     val lastSeenAt: Long = 0L,
+    val avatarUrl: String = "",
     val left: Boolean = false
 )
 
@@ -46,5 +47,6 @@ data class TeamActivity(
     val userId: String = "",
     val displayName: String = "",
     val message: String = "",
+    val attachment: String = "",
     val createdAt: Long = 0L
 )

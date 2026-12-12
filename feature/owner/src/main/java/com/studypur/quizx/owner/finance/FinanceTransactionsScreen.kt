@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.finance
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,7 +53,7 @@ fun FinanceTransactionsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("All Transactions") },
+                title = { Text(stringResource(R.string.ui_all_transactions)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
                 },
@@ -103,7 +105,7 @@ fun FinanceTransactionsScreen(
                     if (state.error != null) {
                         item {
                             Text(state.error?.message ?: "Couldn't load more transactions", color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = { viewModel.loadMore() }) { Text("Retry") }
+                            TextButton(onClick = { viewModel.loadMore() }) { Text(stringResource(R.string.action_retry)) }
                         }
                     }
                     if (state.hasMore || state.isLoadingMore) {
@@ -114,7 +116,7 @@ fun FinanceTransactionsScreen(
                                 modifier = Modifier.fillMaxWidth().padding(8.dp)
                             ) {
                                 if (state.isLoadingMore) CircularProgressIndicator()
-                                else Text("Load more")
+                                else Text(stringResource(R.string.ui_load_more))
                             }
                         }
                     }

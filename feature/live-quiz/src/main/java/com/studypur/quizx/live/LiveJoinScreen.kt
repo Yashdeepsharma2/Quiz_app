@@ -1,5 +1,7 @@
 package com.studypur.quizx.live
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -70,7 +72,7 @@ fun LiveJoinScreen(
                 code = v.uppercase().filter { it.isLetterOrDigit() }.take(6)
                 if (state.error != null) viewModel.resetError()
             },
-            label = { Text("Code") },
+            label = { Text(stringResource(R.string.live_join_code_label)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(

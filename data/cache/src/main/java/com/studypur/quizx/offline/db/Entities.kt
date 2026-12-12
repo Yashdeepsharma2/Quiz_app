@@ -1,5 +1,6 @@
 package com.studypur.quizx.offline.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -21,7 +22,10 @@ data class TestEntity(
     val duration: Int,
     val batchId: String,
     val totalMarks: Double,
-    val lastUpdated: Long
+    val lastUpdated: Long,
+    @ColumnInfo(defaultValue = "0") val paid: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val demo: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val price: Double = 0.0
 )
 
 @Entity(tableName = "questions")
@@ -36,7 +40,13 @@ data class QuestionEntity(
     val marks: Double,
     val negativeMarks: Double,
     val subject: String,
-    val topic: String
+    val topic: String,
+    @ColumnInfo(defaultValue = "''") val imageUrl: String = "",
+    @ColumnInfo(defaultValue = "''") val optionAImageUrl: String = "",
+    @ColumnInfo(defaultValue = "''") val optionBImageUrl: String = "",
+    @ColumnInfo(defaultValue = "''") val optionCImageUrl: String = "",
+    @ColumnInfo(defaultValue = "''") val optionDImageUrl: String = "",
+    @ColumnInfo(defaultValue = "0") val sortPosition: Int = 0
 )
 
 @Entity(tableName = "subjects")
@@ -85,5 +95,8 @@ data class TestAttemptEntity(
     val markedForReviewJson: String = "[]",
     val questionTimeMsJson: String = "{}",
     val status: String = "IN_PROGRESS",
-    val isSynced: Boolean // Determines if it needs to be uploaded
+    val isSynced: Boolean,
+    @ColumnInfo(defaultValue = "0") val pausedAt: Long = 0,
+    @ColumnInfo(defaultValue = "0") val totalPausedMs: Long = 0,
+    @ColumnInfo(defaultValue = "0") val lastSavedAt: Long = 0
 )

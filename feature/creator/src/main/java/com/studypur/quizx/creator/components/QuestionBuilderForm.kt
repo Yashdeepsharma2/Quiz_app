@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.components
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +42,9 @@ fun QuestionBuilderForm(
     var optionDImageUrl by remember { mutableStateOf(initialPublic?.optionDImageUrl ?: "") }
     
     var correctAnswer by remember { mutableStateOf(initialPrivate?.correctAnswer ?: "A") }
+    var uploads by remember { mutableStateOf(0) }
+    val busy: (Boolean) -> Unit = { uploads += if (it) 1 else -1 }
+    var explanationImage by remember { mutableStateOf(initialPrivate?.explanationImage.orEmpty()) }
     var explanation by remember { mutableStateOf(initialPrivate?.explanation ?: "") }
 
     var section by remember { mutableStateOf(initialPublic?.section ?: "") }
@@ -134,13 +139,13 @@ fun QuestionBuilderForm(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
-                OutlinedTextField(value = section, onValueChange = { section = it }, label = { Text("Section (Optional)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = section, onValueChange = { section = it }, label = { Text(stringResource(R.string.ui_section_optional)) }, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(value = questionText, onValueChange = { questionText = it }, label = { Text("Question Text (Supports **bold**, [img=url], \$\$math\$\$)") }, modifier = Modifier.fillMaxWidth())
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = imageUrl, onValueChange = { imageUrl = it }, label = { Text("Question Image URL (Optional)") }, modifier = Modifier.weight(1f))
-                    ImageUploadButton(testId = testId, onImageUploaded = { imageUrl = it })
+                    OutlinedTextField(value = imageUrl, onValueChange = { imageUrl = it }, label = { Text(stringResource(R.string.ui_question_image_url_optional)) }, modifier = Modifier.weight(1f))
+                    ImageUploadButton(testId = testId, onBusy = busy, onImageUploaded = { imageUrl = it })
                     if (imageUrl.isNotBlank()) {
                         IconButton(onClick = { imageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear Image") }
                     }
@@ -149,7 +154,7 @@ fun QuestionBuilderForm(
 
                 when (questionType) {
                     "COLUMN_MATCH" -> {
-                        Text("Match Pairs:", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.ui_match_pairs), style = MaterialTheme.typography.titleSmall)
                         matchPairs.forEach { (k, v) ->
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("$k -> $v", modifier = Modifier.weight(1f))
@@ -161,8 +166,8 @@ fun QuestionBuilderForm(
                             }
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = newMatchLeft, onValueChange = { newMatchLeft = it }, label = { Text("Column A") }, modifier = Modifier.weight(1f))
-                            OutlinedTextField(value = newMatchRight, onValueChange = { newMatchRight = it }, label = { Text("Column B") }, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = newMatchLeft, onValueChange = { newMatchLeft = it }, label = { Text(stringResource(R.string.ui_column_a)) }, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = newMatchRight, onValueChange = { newMatchRight = it }, label = { Text(stringResource(R.string.ui_column_b)) }, modifier = Modifier.weight(1f))
                             IconButton(onClick = {
                                 if (newMatchLeft.isNotBlank() && newMatchRight.isNotBlank()) {
                                     matchPairs = matchPairs.toMutableMap().apply { put(newMatchLeft, newMatchRight) }
@@ -174,7 +179,7 @@ fun QuestionBuilderForm(
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                     "STATEMENT" -> {
-                        Text("Statements:", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.ui_statements), style = MaterialTheme.typography.titleSmall)
                         statements.forEachIndexed { i, s ->
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("${i+1}. $s", modifier = Modifier.weight(1f))
@@ -186,7 +191,7 @@ fun QuestionBuilderForm(
                             }
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = newStatement, onValueChange = { newStatement = it }, label = { Text("New Statement") }, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = newStatement, onValueChange = { newStatement = it }, label = { Text(stringResource(R.string.ui_new_statement)) }, modifier = Modifier.weight(1f))
                             IconButton(onClick = {
                                 if (newStatement.isNotBlank()) {
                                     statements = statements.toMutableList().apply { add(newStatement) }
@@ -201,18 +206,18 @@ fun QuestionBuilderForm(
                 if (questionType == "MULTIPLE_CHOICE" || questionType == "TRUE_FALSE") {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(modifier = Modifier.weight(1f)) {
-                            OutlinedTextField(value = optionA, onValueChange = { optionA = it }, label = { Text("Option A") }, modifier = Modifier.fillMaxWidth(), readOnly = questionType == "TRUE_FALSE")
+                            OutlinedTextField(value = optionA, onValueChange = { optionA = it }, label = { Text(stringResource(R.string.ui_option_a)) }, modifier = Modifier.fillMaxWidth(), readOnly = questionType == "TRUE_FALSE")
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(value = optionAImageUrl, onValueChange = { optionAImageUrl = it }, label = { Text("Option A Image URL") }, modifier = Modifier.weight(1f))
-                                ImageUploadButton(testId = testId, onImageUploaded = { optionAImageUrl = it })
+                                OutlinedTextField(value = optionAImageUrl, onValueChange = { optionAImageUrl = it }, label = { Text(stringResource(R.string.ui_option_a_image_url)) }, modifier = Modifier.weight(1f))
+                                ImageUploadButton(testId = testId, kind = "optionA", onBusy = busy, onImageUploaded = { optionAImageUrl = it })
                                 if (optionAImageUrl.isNotBlank()) IconButton(onClick = { optionAImageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            OutlinedTextField(value = optionB, onValueChange = { optionB = it }, label = { Text("Option B") }, modifier = Modifier.fillMaxWidth(), readOnly = questionType == "TRUE_FALSE")
+                            OutlinedTextField(value = optionB, onValueChange = { optionB = it }, label = { Text(stringResource(R.string.ui_option_b)) }, modifier = Modifier.fillMaxWidth(), readOnly = questionType == "TRUE_FALSE")
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(value = optionBImageUrl, onValueChange = { optionBImageUrl = it }, label = { Text("Option B Image URL") }, modifier = Modifier.weight(1f))
-                                ImageUploadButton(testId = testId, onImageUploaded = { optionBImageUrl = it })
+                                OutlinedTextField(value = optionBImageUrl, onValueChange = { optionBImageUrl = it }, label = { Text(stringResource(R.string.ui_option_b_image_url)) }, modifier = Modifier.weight(1f))
+                                ImageUploadButton(testId = testId, kind = "optionB", onBusy = busy, onImageUploaded = { optionBImageUrl = it })
                                 if (optionBImageUrl.isNotBlank()) IconButton(onClick = { optionBImageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
                             }
                         }
@@ -221,18 +226,18 @@ fun QuestionBuilderForm(
                     if (questionType == "MULTIPLE_CHOICE") {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(modifier = Modifier.weight(1f)) {
-                                OutlinedTextField(value = optionC, onValueChange = { optionC = it }, label = { Text("Option C") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = optionC, onValueChange = { optionC = it }, label = { Text(stringResource(R.string.ui_option_c)) }, modifier = Modifier.fillMaxWidth())
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedTextField(value = optionCImageUrl, onValueChange = { optionCImageUrl = it }, label = { Text("Option C Image URL") }, modifier = Modifier.weight(1f))
-                                    ImageUploadButton(testId = testId, onImageUploaded = { optionCImageUrl = it })
+                                    OutlinedTextField(value = optionCImageUrl, onValueChange = { optionCImageUrl = it }, label = { Text(stringResource(R.string.ui_option_c_image_url)) }, modifier = Modifier.weight(1f))
+                                    ImageUploadButton(testId = testId, kind = "optionC", onBusy = busy, onImageUploaded = { optionCImageUrl = it })
                                     if (optionCImageUrl.isNotBlank()) IconButton(onClick = { optionCImageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
                                 }
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                OutlinedTextField(value = optionD, onValueChange = { optionD = it }, label = { Text("Option D") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = optionD, onValueChange = { optionD = it }, label = { Text(stringResource(R.string.ui_option_d)) }, modifier = Modifier.fillMaxWidth())
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedTextField(value = optionDImageUrl, onValueChange = { optionDImageUrl = it }, label = { Text("Option D Image URL") }, modifier = Modifier.weight(1f))
-                                    ImageUploadButton(testId = testId, onImageUploaded = { optionDImageUrl = it })
+                                    OutlinedTextField(value = optionDImageUrl, onValueChange = { optionDImageUrl = it }, label = { Text(stringResource(R.string.ui_option_d_image_url)) }, modifier = Modifier.weight(1f))
+                                    ImageUploadButton(testId = testId, kind = "optionD", onBusy = busy, onImageUploaded = { optionDImageUrl = it })
                                     if (optionDImageUrl.isNotBlank()) IconButton(onClick = { optionDImageUrl = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
                                 }
                             }
@@ -244,7 +249,13 @@ fun QuestionBuilderForm(
                 OutlinedTextField(value = correctAnswer, onValueChange = { correctAnswer = it }, label = { Text("Correct Answer ${if (questionType == "MULTIPLE_CHOICE" || questionType == "TRUE_FALSE") "(A/B/C/D)" else ""}") }, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(value = explanation, onValueChange = { explanation = it }, label = { Text("Explanation (Optional)") }, modifier = Modifier.weight(1f))
+                    ImageUploadButton(testId, "explanation", busy) { explanationImage = it }
+                    if (explanationImage.isNotBlank()) {
+                        IconButton(onClick = { explanationImage = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.media_remove_solution))
+                        }
+                    }
+                    OutlinedTextField(value = explanation, onValueChange = { explanation = it }, label = { Text(stringResource(R.string.ui_explanation_optional)) }, modifier = Modifier.weight(1f))
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = {
@@ -260,7 +271,7 @@ fun QuestionBuilderForm(
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(value = topic, onValueChange = { topic = it }, label = { Text("Topic Tag (For Analysis)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = topic, onValueChange = { topic = it }, label = { Text(stringResource(R.string.ui_topic_tag_for_analysis)) }, modifier = Modifier.fillMaxWidth())
             }
         }
 
@@ -272,7 +283,7 @@ fun QuestionBuilderForm(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Live Preview:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.ui_live_preview), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.height(4.dp))
                     if (imageUrl.isNotBlank()) {
                         RichTextDisplay(text = "[img=$imageUrl]")
@@ -335,7 +346,7 @@ fun QuestionBuilderForm(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Cancel", modifier = Modifier.padding(vertical = 8.dp))
+                    Text(stringResource(R.string.quiz_cancel), modifier = Modifier.padding(vertical = 8.dp))
                 }
             }
 
@@ -343,7 +354,7 @@ fun QuestionBuilderForm(
                 onClick = {
                     // For new questions, assign a UUID. For existing ones, keep ID.
                     val targetQuestionId = initialPublic?.questionId ?: UUID.randomUUID().toString()
-                    val targetTestId = initialPublic?.testId ?: ""
+                    val targetTestId = initialPublic?.testId ?: testId
 
                     val publicQ = initialPublic?.copy(
                         questionText = questionText,
@@ -384,6 +395,7 @@ fun QuestionBuilderForm(
                     val privateQ = initialPrivate?.copy(
                         correctAnswer = correctAnswer.uppercase(),
                         explanation = explanation,
+                        explanationImage = explanationImage,
                         type = questionType,
                         section = section
                     ) ?: QuestionPrivate(
@@ -391,13 +403,15 @@ fun QuestionBuilderForm(
                         testId = targetTestId,
                         correctAnswer = correctAnswer.uppercase(),
                         explanation = explanation,
+                        explanationImage = explanationImage,
                         type = questionType,
                         section = section
                     )
 
                     onSave(publicQ, privateQ)
                 },
-                enabled = !isSaving && questionText.isNotBlank() && optionA.isNotBlank() && optionB.isNotBlank() && correctAnswer.isNotBlank(),
+                enabled = !isSaving && uploads == 0 && (questionText.isNotBlank() || imageUrl.isNotBlank()) &&
+                    (optionA.isNotBlank() || optionAImageUrl.isNotBlank()) && (optionB.isNotBlank() || optionBImageUrl.isNotBlank()) && correctAnswer.isNotBlank(),
                 modifier = Modifier.weight(2f),
                 shape = RoundedCornerShape(8.dp)
             ) {

@@ -1,0 +1,9 @@
+<resources>
+    <string name="youtube_link">YouTube Live link</string>
+    <string name="youtube_hint">Start the stream on YouTube and paste its share link here. Anyone with an unlisted link can watch.</string>
+    <string name="youtube_invalid">Paste a valid HTTPS YouTube video link.</string>
+    <string name="youtube_open">Open in YouTube</string>
+    <string name="youtube_no_browser">No browser or YouTube app found.</string>
+    <string name="content_access_error">Cannot open this content. Check your connection and batch access.</string>
+    <string name="content_retry">Retry</string>
+</resources>

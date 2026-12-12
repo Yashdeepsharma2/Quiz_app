@@ -1,5 +1,7 @@
 package com.studypur.quizx.owner.content
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,8 +41,8 @@ fun ModerateContent(viewModel: ModerateContentViewModel = hiltViewModel()) {
         )
 
         TabRow(selectedTabIndex = state.selectedTab) {
-            Tab(selected = state.selectedTab == 0, onClick = { viewModel.selectTab(0) }, text = { Text("Batches") })
-            Tab(selected = state.selectedTab == 1, onClick = { viewModel.selectTab(1) }, text = { Text("Quizzes") })
+            Tab(selected = state.selectedTab == 0, onClick = { viewModel.selectTab(0) }, text = { Text(stringResource(R.string.ui_batches)) })
+            Tab(selected = state.selectedTab == 1, onClick = { viewModel.selectTab(1) }, text = { Text(stringResource(R.string.batch_detail_quizzes)) })
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
@@ -70,7 +72,7 @@ fun ModerateContent(viewModel: ModerateContentViewModel = hiltViewModel()) {
                                             horizontalArrangement = Arrangement.End
                                         ) {
                                             TextButton(onClick = { viewModel.deleteBatch(batch.batchId) }) {
-                                                Text("Delete")
+                                                Text(stringResource(R.string.action_delete))
                                             }
                                         }
                                     }
@@ -98,7 +100,7 @@ fun ModerateContent(viewModel: ModerateContentViewModel = hiltViewModel()) {
                                             horizontalArrangement = Arrangement.End
                                         ) {
                                             TextButton(onClick = { viewModel.deleteTest(test.testId) }) {
-                                                Text("Delete")
+                                                Text(stringResource(R.string.action_delete))
                                             }
                                         }
                                     }

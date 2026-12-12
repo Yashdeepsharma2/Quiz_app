@@ -54,11 +54,13 @@ beforeEach(async () => {
     // resolve to the same emulator via the env var, so they see the
     // same data.
     await clearCollection("results");
+    await clearCollection("leaderboard");
     await clearCollection("users");
     await clearCollection("enrollments");
     await clearCollection("batches");
     await clearCollection("rateLimits");
     await clearCollection("payments");
+    await clearCollection("earningsLedger");
     await clearCollection("refundRequests");
     await clearCollection("gamification");
     await clearCollection("tests");
@@ -70,6 +72,7 @@ beforeEach(async () => {
     await clearCollection("userNotifications");
 });
 
+const { entryId } = require("../functions/handlers/leaderboard");
 describe("getMyRank handler", () => {
     it("returns 0/0 when user has no result for the test", async () => {
         const { getMyRank } = require("../functions/handlers/test_attempts");
@@ -83,16 +86,16 @@ describe("getMyRank handler", () => {
         // 3 students, scores 90/85/95. Alice is at 85, so rank should be 3.
         const fs = app.firestore();
         const now = Date.now();
-        await fs.collection("results").doc("r1").set({
-            resultId: "r1", testId: "t1", userId: "bob",
+        await fs.collection("leaderboard").doc(entryId("t1", "bob")).set({
+            testId: "t1", userId: "bob",
             score: 95, timeTaken: 100, createdAt: now
         });
-        await fs.collection("results").doc("r2").set({
-            resultId: "r2", testId: "t1", userId: "carol",
+        await fs.collection("leaderboard").doc(entryId("t1", "carol")).set({
+            testId: "t1", userId: "carol",
             score: 90, timeTaken: 100, createdAt: now
         });
-        await fs.collection("results").doc("r3").set({
-            resultId: "r3", testId: "t1", userId: "alice",
+        await fs.collection("leaderboard").doc(entryId("t1", "alice")).set({
+            testId: "t1", userId: "alice",
             score: 85, timeTaken: 100, createdAt: now
         });
 
@@ -106,12 +109,12 @@ describe("getMyRank handler", () => {
         const fs = app.firestore();
         const now = Date.now();
         // Tied at 90, but alice was 200s slower → ranks 2.
-        await fs.collection("results").doc("r1").set({
-            resultId: "r1", testId: "t1", userId: "bob",
+        await fs.collection("leaderboard").doc(entryId("t1", "bob")).set({
+            testId: "t1", userId: "bob",
             score: 90, timeTaken: 100, createdAt: now
         });
-        await fs.collection("results").doc("r2").set({
-            resultId: "r2", testId: "t1", userId: "alice",
+        await fs.collection("leaderboard").doc(entryId("t1", "alice")).set({
+            testId: "t1", userId: "alice",
             score: 90, timeTaken: 300, createdAt: now
         });
 
@@ -134,7 +137,7 @@ describe("enrollFreeBatch handler", () => {
     it("enrolls a free batch and creates the deterministic doc id", async () => {
         const fs = app.firestore();
         await fs.collection("batches").doc("b1").set({
-            batchId: "b1", title: "Free", price: 0, discountedPrice: 0, isPaid: false
+            batchId: "b1", title: "Free", status: "published", price: 0, discountedPrice: 0, isPaid: false
         });
 
         const { enrollFreeBatch } = require("../functions/handlers/enrollments");
@@ -155,14 +158,53 @@ describe("enrollFreeBatch handler", () => {
         const { enrollFreeBatch } = require("../functions/handlers/enrollments");
         await assert.rejects(
             () => enrollFreeBatch("alice", { batchId: "b1" }),
-            /Batch is paid/
+            /not available for free enrollment/
         );
+    });
+
+    it("fails closed on unpublished, deleted, malformed and conflicting price data", async () => {
+        const fs = app.firestore();
+        const { enrollFreeBatch } = require("../functions/handlers/enrollments");
+        const valid = { status: "published", price: 0, discountedPrice: 0, isPaid: false };
+        const bad = [
+            { status: undefined }, { status: "draft" }, { status: "PUBLISHED" }, { deleted: true }, { isDeleted: true },
+            { price: undefined }, { price: "0" }, { price: "oops" }, { price: -1 }, { price: NaN },
+            { discountedPrice: undefined }, { discountedPrice: null }, { discountedPrice: 1 },
+            { isPaid: undefined }, { isPaid: true }, { isPaid: "false" }
+        ];
+        for (const [i, overrides] of bad.entries()) {
+            const id = `invalid${i}`, row = { ...valid, ...overrides };
+            for (const key of Object.keys(row)) if (row[key] === undefined) delete row[key];
+            await fs.doc(`batches/${id}`).set(row);
+            await assert.rejects(() => enrollFreeBatch(`user${i}`, { batchId: id }), e => e.code === "permission-denied");
+            assert.equal((await fs.doc(`enrollments/user${i}_${id}`).get()).exists, false);
+        }
+    });
+
+    it("preserves matching existing entitlements after unpublishing", async () => {
+        const fs = app.firestore();
+        const { enrollFreeBatch } = require("../functions/handlers/enrollments");
+        await fs.doc("batches/b1").set({ status: "draft", isPaid: true, price: 100, discountedPrice: 0 });
+        await fs.doc("enrollments/alice_b1").set({ userId: "alice", batchId: "b1" });
+        assert.equal((await enrollFreeBatch("alice", { batchId: "b1" })).alreadyEnrolled, true);
+        await fs.doc("enrollments/bob_b1").set({ userId: "other", batchId: "b1" });
+        await assert.rejects(() => enrollFreeBatch("bob", { batchId: "b1" }), e => e.code === "failed-precondition");
+    });
+
+    it("allows only one enrollment under simultaneous requests", async () => {
+        const fs = app.firestore();
+        const { enrollFreeBatch } = require("../functions/handlers/enrollments");
+        await fs.doc("batches/b1").set({ status: "published", price: 0, discountedPrice: 0, isPaid: false });
+        const results = await Promise.all([enrollFreeBatch("alice", { batchId: "b1" }), enrollFreeBatch("alice", { batchId: "b1" })]);
+        assert.equal(results.filter(r => r.alreadyEnrolled === true).length, 1);
+        assert.equal((await fs.collection("enrollments").get()).size, 1);
+        assert.equal((await fs.collection("userNotifications").get()).size, 1);
     });
 
     it("returns alreadyEnrolled on duplicate call", async () => {
         const fs = app.firestore();
         await fs.collection("batches").doc("b1").set({
-            batchId: "b1", title: "Free", price: 0, discountedPrice: 0, isPaid: false
+            batchId: "b1", title: "Free", status: "published", price: 0, discountedPrice: 0, isPaid: false
         });
 
         const { enrollFreeBatch } = require("../functions/handlers/enrollments");
@@ -175,31 +217,31 @@ describe("enrollFreeBatch handler", () => {
 describe("updateUserRole handler", () => {
     it("rejects callers who are not OWNER", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("alice").set({ userId: "alice", role: "CREATOR" });
-        await fs.collection("users").doc("bob").set({ userId: "bob", role: "STUDENT" });
+        await fs.collection("users").doc("alice").set({ userId: "alice", role: "CREATOR", isBlocked: false });
+        await fs.collection("users").doc("bob").set({ userId: "bob", role: "STUDENT", isBlocked: false });
 
         const { updateUserRole } = require("../functions/handlers/users");
         await assert.rejects(
             () => updateUserRole("alice", { targetUserId: "bob", newRole: "CREATOR" }),
-            /not in allowed set/
+            /Account access unavailable/
         );
     });
 
     it("refuses to demote the last OWNER", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
 
         const { updateUserRole } = require("../functions/handlers/users");
         await assert.rejects(
             () => updateUserRole("admin", { targetUserId: "admin", newRole: "STUDENT" }),
-            /Cannot demote the last OWNER/
+            /Another active Admin/
         );
     });
 
     it("allows demotion when another OWNER exists", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
-        await fs.collection("users").doc("admin2").set({ userId: "admin2", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
+        await fs.collection("users").doc("admin2").set({ userId: "admin2", role: "OWNER", isBlocked: false });
 
         const { updateUserRole } = require("../functions/handlers/users");
         const result = await updateUserRole("admin", {
@@ -306,14 +348,14 @@ describe("claimReferralBonus handler", () => {
         const fs = app.firestore();
         // Seed referrer bob whose userId starts with "bobref".
         await fs.collection("users").doc("bobrefxxx").set({
-            userId: "bobrefxxx", role: "STUDENT", referralCode: "BOBREF"
+            userId: "bobrefxxx", role: "STUDENT", isBlocked: false, referralCode: "BOBREF"
         });
         await fs.collection("gamification").doc("bobrefxxx").set({
             userId: "bobrefxxx", totalCoins: 0
         });
         // Seed caller alice.
         await fs.collection("users").doc("alicexxx").set({
-            userId: "alicexxx", role: "STUDENT"
+            userId: "alicexxx", role: "STUDENT", isBlocked: false
         });
         await fs.collection("gamification").doc("alicexxx").set({
             userId: "alicexxx", totalCoins: 0
@@ -413,6 +455,20 @@ describe("submitTestAttempt handler", () => {
             `expected 0.75, got ${r.score}`);
     });
 
+    it("concurrent submissions produce one result, one increment and one public best score", async () => {
+        const fs = app.firestore();
+        await seedTestWithQuestions(fs, "t1", [{ id: "q1", correct: "A" }]);
+        const data = { attemptId: "parallel", testId: "t1", answers: { q1: "A" } };
+        const both = await Promise.all([submitTestAttempt("alice", data), submitTestAttempt("alice", data)]);
+        assert.strictEqual(both[0].resultId, both[1].resultId);
+        assert.strictEqual((await fs.doc("tests/t1").get()).get("attemptCount"), 1);
+        await submitTestAttempt("alice", { ...data, attemptId: "second", answers: {} });
+        const entries = await fs.collection("leaderboard").get();
+        assert.strictEqual(entries.size, 1);
+        assert.strictEqual(entries.docs[0].get("score"), 1);
+        assert.strictEqual(entries.docs[0].get("review"), undefined);
+    });
+
     it("is idempotent on duplicate attemptId", async () => {
         const fs = app.firestore();
         await seedTestWithQuestions(fs, "t1", [{ id: "q1", correct: "A" }]);
@@ -449,7 +505,7 @@ describe("deleteMyAccount handler", () => {
         // Owner has authored content; deleteMyAccount must refuse so we
         // don't orphan published material.
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         await fs.collection("batches").doc("b1").set({
             batchId: "b1", createdBy: "admin"
         });
@@ -462,7 +518,7 @@ describe("deleteMyAccount handler", () => {
 
     it("deletes a vanilla student account end-to-end", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("alice").set({ userId: "alice", role: "STUDENT" });
+        await fs.collection("users").doc("alice").set({ userId: "alice", role: "STUDENT", isBlocked: false });
         const recent = Math.floor(Date.now() / 1000);
 
         const result = await deleteMyAccount("alice", {}, recent);
@@ -907,18 +963,18 @@ describe("createLiveSession handler", () => {
     it("rejects callers without the CREATOR/OWNER role", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("student1").set({
-            userId: "student1", role: "STUDENT"
+            userId: "student1", role: "STUDENT", isBlocked: false
         });
         await assert.rejects(
             () => createLiveSession("student1", { testId: "t1" }),
-            /not in allowed set/
+            /Account access unavailable/
         );
     });
 
     it("rejects calls with missing testId", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         await assert.rejects(
             () => createLiveSession("creator1", {}),
@@ -929,7 +985,7 @@ describe("createLiveSession handler", () => {
     it("rejects when caller does not own the test", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         await seedTestAndQuestions(fs, "t1", "someone-else", 3);
         await assert.rejects(
@@ -941,7 +997,7 @@ describe("createLiveSession handler", () => {
     it("rejects when test has no questions", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         await fs.collection("tests").doc("t-empty").set({
             testId: "t-empty", title: "Empty", createdBy: "creator1"
@@ -955,7 +1011,7 @@ describe("createLiveSession handler", () => {
     it("creates a session in LOBBY with a 6-char join code", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         await seedTestAndQuestions(fs, "t1", "creator1", 5);
 
@@ -1419,7 +1475,7 @@ describe("logoutOtherDevices handler", () => {
     it("collapses activeSessions to just the surviving sessionId", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("alice").set({
-            userId: "alice", role: "STUDENT",
+            userId: "alice", role: "STUDENT", isBlocked: false,
             activeSessions: ["sess-A", "sess-B", "sess-C"]
         });
         const result = await logoutOtherDevices("alice", { sessionId: "sess-B" });
@@ -1427,6 +1483,23 @@ describe("logoutOtherDevices handler", () => {
 
         const after = (await fs.collection("users").doc("alice").get()).data();
         assert.deepStrictEqual(after.activeSessions, ["sess-B"]);
+    });
+});
+
+describe("account bootstrap transaction", () => {
+    it("uses the emulator transaction under concurrent first logins and denies later blocked sessions", async () => {
+        const { accountService } = require("../functions/handlers/auth");
+        const service = accountService({ lookup: async uid => ({ uid, disabled: false, providerData: [{ providerId: "phone" }] }) });
+        const context = { auth: { uid: "member", token: { auth_time: 100, firebase: { sign_in_provider: "phone" } } } };
+        const responses = await Promise.all([service.bootstrapUser({}, context), service.bootstrapUser({}, context)]);
+        responses.forEach(result => assert.deepStrictEqual(result, { role: "STUDENT", status: "ACTIVE" }));
+        const ref = app.firestore().doc("users/member");
+        const saved = (await ref.get()).data();
+        assert.equal(saved.isBlocked, false);
+        assert.ok(saved.createdAt.toMillis() > 0);
+        await ref.update({ isBlocked: true, role: "OWNER" });
+        await assert.rejects(service.bootstrapUser({}, context), e => e.details.reason === "BLOCKED");
+        assert.equal((await ref.get()).data().role, "OWNER");
     });
 });
 
@@ -1440,18 +1513,15 @@ describe("registerSession handler", () => {
         );
     });
 
-    it("creates a fresh user doc with one session when none exists", async () => {
-        const fs = app.firestore();
-        const result = await registerSession("alice", { sessionId: "sess-1" });
-        assert.strictEqual(result.success, true);
-        const after = (await fs.collection("users").doc("alice").get()).data();
-        assert.deepStrictEqual(after.activeSessions, ["sess-1"]);
+    it("cannot create a partial profile via session registration", async () => {
+        await assert.rejects(() => registerSession("alice", { sessionId: "sess-1" }), /Account access unavailable/);
+        assert.equal((await app.firestore().collection("users").doc("alice").get()).exists, false);
     });
 
     it("appends a new sessionId to the existing list", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("alice").set({
-            userId: "alice", role: "STUDENT", activeSessions: ["a", "b"]
+            userId: "alice", role: "STUDENT", isBlocked: false, activeSessions: ["a", "b"]
         });
         await registerSession("alice", { sessionId: "c" });
         const after = (await fs.collection("users").doc("alice").get()).data();
@@ -1461,7 +1531,7 @@ describe("registerSession handler", () => {
     it("is idempotent on already-registered sessionId", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("alice").set({
-            userId: "alice", role: "STUDENT", activeSessions: ["a", "b"]
+            userId: "alice", role: "STUDENT", isBlocked: false, activeSessions: ["a", "b"]
         });
         await registerSession("alice", { sessionId: "b" });
         const after = (await fs.collection("users").doc("alice").get()).data();
@@ -1471,7 +1541,7 @@ describe("registerSession handler", () => {
     it("drops the oldest session when MAX_SESSIONS=3 is exceeded", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("alice").set({
-            userId: "alice", role: "STUDENT", activeSessions: ["a", "b", "c"]
+            userId: "alice", role: "STUDENT", isBlocked: false, activeSessions: ["a", "b", "c"]
         });
         await registerSession("alice", { sessionId: "d" });
         const after = (await fs.collection("users").doc("alice").get()).data();
@@ -1570,20 +1640,20 @@ describe("sendTopicNotification handler", () => {
     it("rejects callers without OWNER role", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("alice").set({
-            userId: "alice", role: "STUDENT"
+            userId: "alice", role: "STUDENT", isBlocked: false
         });
         await assert.rejects(
             () => sendTopicNotification("alice", {
                 title: "Hello", message: "World", topic: "all"
             }),
-            /not in allowed set/
+            /Account access unavailable/
         );
     });
 
     it("rejects calls with missing fields", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("admin").set({
-            userId: "admin", role: "OWNER"
+            userId: "admin", role: "OWNER", isBlocked: false
         });
         await assert.rejects(
             () => sendTopicNotification("admin", { title: "Hi" }),
@@ -1594,7 +1664,7 @@ describe("sendTopicNotification handler", () => {
     it("rejects oversized title", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("admin").set({
-            userId: "admin", role: "OWNER"
+            userId: "admin", role: "OWNER", isBlocked: false
         });
         await assert.rejects(
             () => sendTopicNotification("admin", {
@@ -1609,7 +1679,7 @@ describe("sendTopicNotification handler", () => {
     it("rejects oversized message", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("admin").set({
-            userId: "admin", role: "OWNER"
+            userId: "admin", role: "OWNER", isBlocked: false
         });
         await assert.rejects(
             () => sendTopicNotification("admin", {
@@ -1624,7 +1694,7 @@ describe("sendTopicNotification handler", () => {
     it("rejects topic with invalid characters", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("admin").set({
-            userId: "admin", role: "OWNER"
+            userId: "admin", role: "OWNER", isBlocked: false
         });
         await assert.rejects(
             () => sendTopicNotification("admin", {
@@ -1647,25 +1717,25 @@ describe("getAdminAnalytics handler", () => {
     it("rejects callers without OWNER role", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         await assert.rejects(
             () => getAdminAnalytics("creator1", {}),
-            /not in allowed set/
+            /Account access unavailable/
         );
     });
 
     it("aggregates DAU, revenue, and attempts", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("admin").set({
-            userId: "admin", role: "OWNER", activeSessions: ["s1"]
+            userId: "admin", role: "OWNER", isBlocked: false, activeSessions: ["s1"]
         });
         // 1 active student (non-empty activeSessions), 1 inactive student.
         await fs.collection("users").doc("active1").set({
-            userId: "active1", role: "STUDENT", activeSessions: ["s1"]
+            userId: "active1", role: "STUDENT", isBlocked: false, activeSessions: ["s1"]
         });
         await fs.collection("users").doc("inactive1").set({
-            userId: "inactive1", role: "STUDENT", activeSessions: []
+            userId: "inactive1", role: "STUDENT", isBlocked: false, activeSessions: []
         });
         // 2 successful payments.
         await fs.collection("payments").doc("p1").set({
@@ -1698,18 +1768,18 @@ describe("getCreatorAnalytics handler", () => {
     it("rejects callers without CREATOR/OWNER role", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("student1").set({
-            userId: "student1", role: "STUDENT"
+            userId: "student1", role: "STUDENT", isBlocked: false
         });
         await assert.rejects(
             () => getCreatorAnalytics("student1", {}),
-            /not in allowed set/
+            /Account access unavailable/
         );
     });
 
     it("returns zero counts when creator owns nothing", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         const result = await getCreatorAnalytics("creator1", {});
         // The handler returns the data object directly (not wrapped in success).
@@ -1723,7 +1793,7 @@ describe("getCreatorAnalytics handler", () => {
     it("aggregates owned batches/tests, attempts, and revenue", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         // 2 batches owned by creator1.
         await fs.collection("batches").doc("b1").set({
@@ -1914,52 +1984,31 @@ describe("verifyPayment handler", () => {
         );
     });
 
-    it("returns idempotent success when payment already processed", async () => {
+    it("fulfills a captured order exactly once under concurrent confirmations", async () => {
         const fs = app.firestore();
-        // Compute the right signature so we get past the HMAC check.
-        const crypto = require("crypto");
-        const orderId = "o-idem";
-        const paymentId = "p-idem";
-        const sig = crypto.createHmac("sha256", "rzp_test_mock_secret")
-            .update(`${orderId}|${paymentId}`)
-            .digest("hex");
-
-        // Pre-seed an existing payment record with this razorpayPaymentId.
-        await fs.collection("payments").doc("existing").set({
-            paymentId: "existing",
-            razorpayPaymentId: paymentId,
-            userId: "alice",
-            status: "SUCCESS"
-        });
-
-        const verifyPayment = loadHandler();
-        const result = await verifyPayment("alice", {
-            orderId, paymentId, signature: sig, itemId: "batch_b1"
-        });
-        assert.strictEqual(result.success, true);
-        assert.match(result.message, /already processed/i);
+        const { finalizeCapture } = require("../functions/handlers/payments");
+        await fs.doc("batches/b1").set({ createdBy: "creator" });
+        await fs.doc("payments/o1").set({ razorpayOrderId: "o1", paymentId: "o1", userId: "alice",
+            itemId: "batch_b1", status: "PENDING", amount: 99, coinsUsed: 2 });
+        const capture = { order_id: "o1", id: "p1", amount: 9900, currency: "INR", status: "captured" };
+        const caller = { userId: "alice", itemId: "batch_b1" };
+        await assert.rejects(finalizeCapture(capture, { ...caller, userId: "bob" }), /mismatch/);
+        await assert.rejects(finalizeCapture({ ...capture, amount: 100 }), /mismatch/);
+        await Promise.all([finalizeCapture(capture), finalizeCapture(capture, caller)]);
+        assert.ok((await fs.doc("enrollments/alice_b1").get()).exists);
+        assert.strictEqual((await fs.collection("earningsLedger").where("paymentId", "==", "o1").get()).size, 1);
+        assert.match((await finalizeCapture(capture, caller)).message, /already processed/i);
     });
 
-    it("rejects when item referenced in itemId does not exist", async () => {
+    it("does not fulfill when the item has been removed", async () => {
         const fs = app.firestore();
-        await clearCollection("payments"); // wipe the idempotency seed
-        const crypto = require("crypto");
-        const orderId = "o-noitem";
-        const paymentId = "p-noitem";
-        const sig = crypto.createHmac("sha256", "rzp_test_mock_secret")
-            .update(`${orderId}|${paymentId}`)
-            .digest("hex");
-
-        const verifyPayment = loadHandler();
-        await assert.rejects(
-            () => verifyPayment("alice", {
-                orderId, paymentId, signature: sig, itemId: "batch_ghost"
-            }),
-            /Purchased item not found/
-        );
+        await fs.doc("payments/o2").set({ razorpayOrderId: "o2", userId: "alice",
+            itemId: "batch_ghost", amount: 1, status: "PENDING" });
+        const { finalizeCapture } = require("../functions/handlers/payments");
+        await assert.rejects(finalizeCapture({ order_id: "o2", id: "p2", amount: 100,
+            status: "captured", currency: "INR" }), /Purchased item not found/);
     });
 });
-
 
 describe("processRefund handler", () => {
     const {
@@ -1980,18 +2029,18 @@ describe("processRefund handler", () => {
     it("rejects non-OWNER callers", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         const processRefund = loadHandler();
         await assert.rejects(
             () => processRefund("creator1", { refundRequestId: "r1", action: "APPROVE" }),
-            /not in allowed set/
+            /Account access unavailable/
         );
     });
 
     it("rejects calls with missing args", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         const processRefund = loadHandler();
         await assert.rejects(
             () => processRefund("admin", {}),
@@ -2001,7 +2050,7 @@ describe("processRefund handler", () => {
 
     it("rejects when refund request does not exist", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         const processRefund = loadHandler();
         await assert.rejects(
             () => processRefund("admin", { refundRequestId: "ghost", action: "APPROVE" }),
@@ -2011,7 +2060,7 @@ describe("processRefund handler", () => {
 
     it("rejects refund requests already processed (not PENDING)", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         await fs.collection("refundRequests").doc("r1").set({
             refundRequestId: "r1", status: "APPROVED",
             paymentId: "p1", userId: "alice", itemId: "batch_b1"
@@ -2025,7 +2074,7 @@ describe("processRefund handler", () => {
 
     it("REJECT path marks request REJECTED + writes notification", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         await fs.collection("refundRequests").doc("r1").set({
             refundRequestId: "r1", status: "PENDING",
             paymentId: "p1", userId: "alice", itemId: "batch_b1"
@@ -2043,7 +2092,7 @@ describe("processRefund handler", () => {
 
     it("APPROVE path calls Razorpay refund + marks request APPROVED", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         await fs.collection("payments").doc("p1").set({
             paymentId: "p1", userId: "alice", amount: 499,
             razorpayPaymentId: "pay_real_id", status: "SUCCESS"
@@ -2073,19 +2122,19 @@ describe("processPayoutApproval handler", () => {
     it("rejects non-OWNER callers", async () => {
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         await assert.rejects(
             () => processPayoutApproval("creator1", {
                 requestId: "r1", decision: "APPROVED"
             }),
-            /not in allowed set/
+            /Account access unavailable/
         );
     });
 
     it("rejects malformed decision values", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         await assert.rejects(
             () => processPayoutApproval("admin", {
                 requestId: "r1", decision: "MAYBE"
@@ -2096,7 +2145,7 @@ describe("processPayoutApproval handler", () => {
 
     it("rejects missing requestId", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         await assert.rejects(
             () => processPayoutApproval("admin", { decision: "APPROVED" }),
             /Missing requestId/
@@ -2105,7 +2154,7 @@ describe("processPayoutApproval handler", () => {
 
     it("rejects when request is already processed", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         await fs.collection("payoutRequests").doc("p1").set({
             requestId: "p1", creatorId: "creator1",
             amount: 500, status: "APPROVED"
@@ -2120,7 +2169,7 @@ describe("processPayoutApproval handler", () => {
 
     it("REJECTED path marks the request REJECTED + leaves earnings untouched", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         await fs.collection("payoutRequests").doc("p1").set({
             requestId: "p1", creatorId: "creator1", amount: 500, status: "PENDING"
         });
@@ -2144,7 +2193,7 @@ describe("processPayoutApproval handler", () => {
 
     it("APPROVED path rejects when total earned is below request amount", async () => {
         const fs = app.firestore();
-        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER" });
+        await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         await fs.collection("payoutRequests").doc("p1").set({
             requestId: "p1", creatorId: "creator1", amount: 1000, status: "PENDING"
         });
@@ -2219,7 +2268,9 @@ describe("handleRazorpayWebhook handler", () => {
 
     it("payment.captured marks pending payment SUCCESS (idempotent)", async () => {
         const fs = app.firestore();
+        await fs.doc("batches/b99").set({ createdBy: "creator" });
         await fs.collection("payments").doc("our-id").set({
+            userId: "alice", itemId: "batch_b99", amount: 20,
             paymentId: "our-id",
             razorpayOrderId: "rzp_order_99",
             status: "PENDING"
@@ -2231,7 +2282,7 @@ describe("handleRazorpayWebhook handler", () => {
                 payment: {
                     entity: {
                         id: "rzp_pay_99",
-                        order_id: "rzp_order_99"
+                        order_id: "rzp_order_99", currency: "INR", status: "captured", amount: 2000
                     }
                 }
             }
@@ -2264,7 +2315,8 @@ describe("getAgoraToken handler", () => {
     const { getAgoraToken } = require("../functions/handlers/agora");
 
     before(() => {
-        // Agora-token requires app id + certificate via functions.config.
+        process.env.AGORA_APP_ID = "test_app_id";
+        process.env.AGORA_APP_CERTIFICATE = "0123456789abcdef0123456789abcdef";
         const existing = process.env.CLOUD_RUNTIME_CONFIG
             ? JSON.parse(process.env.CLOUD_RUNTIME_CONFIG) : {};
         existing.agora = {
@@ -2314,11 +2366,11 @@ describe("getAgoraToken handler", () => {
             createdBy: "creator1", chapterId: "ch1"
         });
         await fs.collection("users").doc("alice").set({
-            userId: "alice", role: "STUDENT"
+            userId: "alice", role: "STUDENT", isBlocked: false
         });
         await assert.rejects(
             () => getAgoraToken("alice", { contentId: "c1", role: "publisher" }),
-            /Only the content creator/
+            /Account access unavailable/
         );
     });
 
@@ -2335,7 +2387,7 @@ describe("getAgoraToken handler", () => {
             subjectId: "sub1", batchId: "b1"
         });
         await fs.collection("users").doc("alice").set({
-            userId: "alice", role: "STUDENT"
+            userId: "alice", role: "STUDENT", isBlocked: false
         });
         // No enrollment doc seeded → access denied.
         await assert.rejects(
@@ -2406,7 +2458,7 @@ describe("solveAIDoubt handler", () => {
         // Confirm the prompt was built and threaded through the mock.
         const model = mockRef.getLastModel();
         assert.ok(model, "expected a generative model to have been requested");
-        assert.strictEqual(model.modelName, "gemini-1.5-flash");
+        assert.strictEqual(model.modelName, process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest");
         assert.ok(model.calls.length === 1);
         const prompt = model.calls[0];
         assert.match(prompt, /explain photosynthesis/,
@@ -2465,11 +2517,11 @@ describe("generateAIQuestions handler", () => {
         unconfigure();
         const fs = app.firestore();
         await fs.collection("users").doc("student1").set({
-            userId: "student1", role: "STUDENT"
+            userId: "student1", role: "STUDENT", isBlocked: false
         });
         await assert.rejects(
             () => loadHandler()("student1", { topic: "math" }),
-            /not in allowed set/
+            /Account access unavailable/
         );
     });
 
@@ -2477,7 +2529,7 @@ describe("generateAIQuestions handler", () => {
         unconfigure();
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         await assert.rejects(
             () => loadHandler()("creator1", {}),
@@ -2489,7 +2541,7 @@ describe("generateAIQuestions handler", () => {
         unconfigure();
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         await assert.rejects(
             () => loadHandler()("creator1", { topic: "algebra", count: 3 }),
@@ -2504,7 +2556,7 @@ describe("generateAIQuestions handler", () => {
         );
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         const result = await loadHandler()("creator1", {
             topic: "algebra",
@@ -2524,7 +2576,7 @@ describe("generateAIQuestions handler", () => {
         const mockRef = installGeminiMock("[]");
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         await loadHandler()("creator1", { topic: "math", count: 999 });
         assert.match(
@@ -2546,7 +2598,7 @@ describe("generateAIQuestions handler", () => {
         const mockRef = installGeminiMock("[]");
         const fs = app.firestore();
         await fs.collection("users").doc("creator1").set({
-            userId: "creator1", role: "CREATOR"
+            userId: "creator1", role: "CREATOR", isBlocked: false
         });
         await loadHandler()("creator1", {
             topic: "math",
@@ -2556,5 +2608,30 @@ describe("generateAIQuestions handler", () => {
             mockRef.getLastModel().calls[0],
             /"medium" difficulty/
         );
+    });
+});
+
+
+describe('Creator application transactions', () => {
+    it('serializes submissions and conflicting reviewers with matching projections', async function () {
+        this.timeout(30000);
+        const store = app.firestore();
+        const api = require('../functions/handlers/roles');
+        for (const uid of ['s', 'a', 'b']) {
+            await store.doc(`users/${uid}`).set({ role: uid === 's' ? 'STUDENT' : 'OWNER', isBlocked: false });
+        }
+        const form = { displayName: 'Test', subjects: 'Math', experience: 'Teaching', bio: 'Plan' };
+        const submissions = await Promise.allSettled(['s','s'].map(uid => api.submitCreatorRequest(uid, form)));
+        assert.equal(submissions.filter(x => x.status === 'fulfilled').length, 1);
+        assert.equal((await api.countPendingCreatorRequests('a')).count, 1);
+        const [{ requestId }] = (await api.listCreatorRequests('b')).data;
+        const outcomes = await Promise.allSettled(['a','b'].map(uid =>
+            api.processCreatorRequest(uid, { requestId, approve: uid === 'a' })));
+        assert.equal(outcomes.filter(x => x.status === 'fulfilled').length, 1);
+        const profile = (await store.doc('users/s').get()).data();
+        const status = (await api.getMyCreatorApplication('s')).status;
+        assert.equal(profile.creatorRequestStatus, status);
+        assert.equal(profile.role, status === 'APPROVED' ? 'CREATOR' : 'STUDENT');
+        assert.equal((await store.collection('systemLogs').where('targetId', '==', requestId).get()).size, 2);
     });
 });

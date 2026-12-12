@@ -3,7 +3,23 @@
 // lives in `bootstrap.js`. This file is now mostly thin wrappers
 // around handlers in `handlers/<feature>.js`, plus the razorpayWebhook
 // HTTP endpoint which has different shape requirements.
-const { functions, callable } = require("./bootstrap");
+const { functions, callable: authenticated } = require("./bootstrap");
+const accounts = require("./handlers/auth");
+
+// Auth handlers perform their own account checks; all other callables share the gate.
+exports.bootstrapUser = authenticated.onCall(accounts.bootstrapUser);
+exports.checkSession = authenticated.onCall(accounts.checkSession);
+exports.syncVerifiedEmail = authenticated.onCall(accounts.syncVerifiedEmail);
+function activeApi(api) {
+    return { onCall: handler => api.onCall(async (data, context) => {
+        const profile = await accounts.requireActiveAccount(context);
+        const access = require('./access');
+        access.requireProfileRole(profile, access.roles);
+        return handler(data, context);
+    }) };
+}
+const callable = activeApi(authenticated);
+exports.removeSession = callable.onCall(accounts.removeSession);
 
 
 // Migrated handlers — pulled in here so wrappers below can reference
@@ -30,7 +46,15 @@ const homepageHandlers = require("./handlers/homepage");
 const reportManagementHandlers = require("./handlers/report_management");
 const adminNotificationHandlers = require("./handlers/admin_notifications");
 
-exports.createRazorpayOrder = callable.onCall(async (data, context) => {
+const paymentsApi = activeApi(functions.runWith({
+    enforceAppCheck: true, secrets: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"]
+}).https);
+const aiApi = activeApi(functions.runWith({ enforceAppCheck: true, secrets: ["GEMINI_API_KEY"] }).https);
+const agoraApi = activeApi(functions.runWith({
+    enforceAppCheck: true, secrets: ["AGORA_APP_ID", "AGORA_APP_CERTIFICATE"]
+}).https);
+
+exports.createRazorpayOrder = paymentsApi.onCall(async (data, context) => {
     if (!context.auth) {
         throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     }
@@ -55,12 +79,19 @@ exports.replyToReport = callable.onCall(async (data, context) => {
     return reportManagementHandlers.replyToReport(context.auth.uid, data);
 });
 
-exports.verifyPayment = callable.onCall(async (data, context) => {
+exports.verifyPayment = paymentsApi.onCall(async (data, context) => {
     if (!context.auth) {
         throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     }
     return paymentHandlers.verifyPayment(context.auth.uid, data);
 });
+
+const roles = require('./handlers/roles');
+exports.submitCreatorRequest = callable.onCall((data, context) => roles.submitCreatorRequest(context.auth.uid, data));
+exports.getMyCreatorApplication = callable.onCall((data, context) => roles.getMyCreatorApplication(context.auth.uid, data));
+exports.countPendingCreatorRequests = callable.onCall((data, context) => roles.countPendingCreatorRequests(context.auth.uid, data));
+exports.listCreatorRequests = callable.onCall((data, context) => roles.listCreatorRequests(context.auth.uid, data));
+exports.roleDirectory = callable.onCall((data, context) => roles.roleDirectory(context.auth.uid, data));
 
 exports.updateUserRole = callable.onCall(async (data, context) => {
     if (!context.auth) {
@@ -97,7 +128,7 @@ exports.updateStaffPermissions = callable.onCall(async (data, context) => {
     return userHandlers.updateStaffPermissions(context.auth.uid, data);
 });
 
-exports.razorpayWebhook = functions.https.onRequest((req, res) => paymentHandlers.handleRazorpayWebhook(req, res));
+exports.razorpayWebhook = functions.runWith({ secrets: ["RAZORPAY_WEBHOOK_SECRET"] }).https.onRequest((req, res) => paymentHandlers.handleRazorpayWebhook(req, res));
 
 exports.requestRefund = callable.onCall(async (data, context) => {
     if (!context.auth) {
@@ -106,7 +137,7 @@ exports.requestRefund = callable.onCall(async (data, context) => {
     return paymentHandlers.requestRefund(context.auth.uid, data);
 });
 
-exports.processRefund = callable.onCall(async (data, context) => {
+exports.processRefund = paymentsApi.onCall(async (data, context) => {
     if (!context.auth) {
         throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     }
@@ -267,11 +298,13 @@ exports.joinLiveSession = callable.onCall(async (data, context) => {
 
 exports.startLiveSession = callable.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    await require('./bootstrap').requireRole(context.auth.uid, ['CREATOR', 'OWNER']);
     return liveSessionHandlers.startLiveSession(context.auth.uid, data);
 });
 
 exports.advanceLiveSession = callable.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    await require('./bootstrap').requireRole(context.auth.uid, ['CREATOR', 'OWNER']);
     return liveSessionHandlers.advanceLiveSession(context.auth.uid, data);
 });
 
@@ -282,6 +315,7 @@ exports.submitLiveAnswer = callable.onCall(async (data, context) => {
 
 exports.endLiveSession = callable.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+    await require('./bootstrap').requireRole(context.auth.uid, ['CREATOR', 'OWNER']);
     return liveSessionHandlers.endLiveSession(context.auth.uid, data);
 });
 
@@ -351,27 +385,27 @@ exports.deleteMyAccount = callable.onCall(async (data, context) => {
     return userHandlers.deleteMyAccount(context.auth.uid, data, authTime);
 });
 
-exports.solveAIDoubt = callable.onCall(async (data, context) => {
+exports.solveAIDoubt = aiApi.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return aiHandlers.solveAIDoubt(context.auth.uid, data);
 });
 
-exports.generateAIQuestions = callable.onCall(async (data, context) => {
+exports.generateAIQuestions = aiApi.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return aiHandlers.generateAIQuestions(context.auth.uid, data);
 });
 
-exports.enhanceAIExplanation = callable.onCall(async (data, context) => {
+exports.enhanceAIExplanation = aiApi.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return aiHandlers.enhanceAIExplanation(context.auth.uid, data);
 });
 
-exports.translateQuestion = callable.onCall(async (data, context) => {
+exports.translateQuestion = aiApi.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return aiHandlers.translateQuestion(context.auth.uid, data);
 });
 
-exports.getAgoraToken = callable.onCall(async (data, context) => {
+exports.getAgoraToken = agoraApi.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return agoraHandlers.getAgoraToken(context.auth.uid, data);
 });
@@ -382,12 +416,12 @@ exports.getAgoraToken = callable.onCall(async (data, context) => {
 // reads it directly. Per-user subscription state is server-only.
 // ---------------------------------------------------------------------------
 
-exports.createSubscription = callable.onCall(async (data, context) => {
+exports.createSubscription = paymentsApi.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return subscriptionHandlers.createSubscription(context.auth.uid, data);
 });
 
-exports.cancelSubscription = callable.onCall(async (data, context) => {
+exports.cancelSubscription = paymentsApi.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return subscriptionHandlers.cancelSubscription(context.auth.uid, data);
 });
@@ -445,11 +479,12 @@ exports.getSystemLogs = callable.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
 
     // Quick inline handler for fetching system logs
-    const { functions, db, enforceRateLimit, requireRole, requirePermission } = require("./bootstrap");
+    const { db, enforceRateLimit, requirePermission } = require("./bootstrap");
     await enforceRateLimit({ action: "getSystemLogs", userId: context.auth.uid, windowMs: 60000, maxPerWindow: 20 });
     await requirePermission(context.auth.uid, "VIEW_SYSTEM_LOGS");
 
     const { limit = 100 } = data || {};
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new functions.https.HttpsError("invalid-argument", "Invalid page size.");
     const snap = await db.collection("systemLogs")
         .orderBy("timestamp", "desc")
         .limit(limit)
@@ -474,38 +509,9 @@ exports.getSystemLogs = callable.onCall(async (data, context) => {
     return { success: true, data: logs };
 });
 
-exports.getStaffPermissions = callable.onCall(async (data, context) => {
-    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
+exports.getStaffPermissions = callable.onCall((data, context) => roles.getStaffPermissions(context.auth.uid, data));
 
-    const { functions, db, enforceRateLimit, requireRole, requirePermission } = require("./bootstrap");
-    await enforceRateLimit({ action: "getStaffPermissions", userId: context.auth.uid, windowMs: 60000, maxPerWindow: 20 });
-    await requirePermission(context.auth.uid, "MANAGE_STAFF_PERMISSIONS");
-
-    const snap = await db.collection("staffPermissions").get();
-
-    const permissions = [];
-    snap.forEach(doc => {
-        const d = doc.data();
-        permissions.push({
-            userId: doc.id,
-            permissions: d.permissions || []
-        });
-    });
-
-    return { success: true, data: permissions };
-});
-
-exports.getMyStaffPermissions = callable.onCall(async (data, context) => {
-    if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
-
-    const { functions, db, enforceRateLimit } = require("./bootstrap");
-    await enforceRateLimit({ action: "getMyStaffPermissions", userId: context.auth.uid, windowMs: 60000, maxPerWindow: 20 });
-
-    const snap = await db.collection("staffPermissions").doc(context.auth.uid).get();
-    const permissions = snap.exists ? (snap.data().permissions || []) : [];
-
-    return { success: true, data: { permissions } };
-});
+exports.getMyStaffPermissions = callable.onCall((data, context) => roles.getMyStaffPermissions(context.auth.uid, data));
 
 // Public homepage + search + Open Graph share cards (no auth; served to
 // social crawlers and anonymous visitors). See handlers/homepage.js.
@@ -595,3 +601,19 @@ exports.adminDeleteTest = callable.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError("unauthenticated", "User must be logged in.");
     return contentHandlers.adminDeleteTest(context.auth.uid, data);
 });
+
+const maintenance = require('./handlers/maintenance');
+exports.indexCreatorSearch = functions.firestore.document('users/{id}').onWrite(maintenance.maintainSearch);
+exports.indexContentSearch = functions.firestore.document('contents/{id}').onWrite(maintenance.maintainSearch);
+exports.auditPayments = functions.runWith({ timeoutSeconds: 540 }).pubsub.schedule('every 24 hours')
+    .timeZone('UTC').onRun(maintenance.auditPayments);
+
+const mediaHandlers = require('./handlers/media');
+function mediaCallable(secrets, handler) {
+    return activeApi(functions.runWith({ enforceAppCheck: true, secrets }).https).onCall((data, context) => {
+        if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Sign in first.');
+        return handler(context.auth.uid, data || {});
+    });
+}
+exports.uploadMediaImage = mediaCallable([1, 2, 3, 4, 5, 6, 7].map(i => `CLOUDINARY_URL${i}`), mediaHandlers.upload);
+exports.getPrivateImage = mediaCallable(['CLOUDINARY_URL1', 'CLOUDINARY_URL5'], mediaHandlers.read);

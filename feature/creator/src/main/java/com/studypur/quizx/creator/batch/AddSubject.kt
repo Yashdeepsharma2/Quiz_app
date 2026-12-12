@@ -1,5 +1,7 @@
 package com.studypur.quizx.creator.batch
 
+import androidx.compose.ui.res.stringResource
+import com.studypur.quizx.core.ui.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,7 +40,7 @@ fun AddSubject(
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Subject Name") },
+            label = { Text(stringResource(R.string.ui_subject_name)) },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(16.dp))

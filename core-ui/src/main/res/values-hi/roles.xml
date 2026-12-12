@@ -1,0 +1,12 @@
+<resources>
+    <string name="role_retry">ताज़ा जानकारी की पुष्टि नहीं हो सकी। इंटरनेट जाँचकर रीफ़्रेश करें।</string>
+    <string name="role_denied">आपके खाते को इस कार्रवाई की अनुमति नहीं है।</string>
+    <string name="role_refresh">रीफ़्रेश करें</string>
+    <string name="application_required">सभी ज़रूरी फ़ील्ड भरें।</string>
+    <string name="application_pending">आवेदन जमा हो गया है। एडमिन की समीक्षा का इंतज़ार है।</string>
+    <string name="application_approved">आपका क्रिएटर आवेदन मंज़ूर हो गया है।</string>
+    <string name="application_rejected">आपका क्रिएटर आवेदन अस्वीकार कर दिया गया है।</string>
+    <string name="application_conflict">इस आवेदन की स्थिति बदल चुकी है। सूची रीफ़्रेश करें।</string>
+    <string name="application_empty">कोई आवेदन लंबित नहीं है।</string>
+    <string name="staff_empty">कोई सक्रिय क्रिएटर नहीं है।</string>
+</resources>

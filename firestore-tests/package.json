@@ -8,18 +8,20 @@
     "test:repos": "firebase emulators:exec --only firestore --project=demo-quizx 'mocha --reporter spec --timeout 30000 repositories.test.js'",
     "test:rules": "firebase emulators:exec --only firestore --project=demo-quizx 'mocha --reporter spec --timeout 30000 rules.test.js'",
     "test:migration": "firebase emulators:exec --only firestore --project=demo-quizx 'mocha --reporter spec --timeout 30000 migrate_questions_split.test.js migrate_battles_participants.test.js'",
-    "test:handlers": "firebase emulators:exec --only firestore --project=demo-quizx 'mocha --reporter spec --timeout 30000 handlers.test.js'"
+    "test:handlers": "firebase emulators:exec --only firestore --project=demo-quizx 'mocha --reporter spec --timeout 30000 handlers.test.js'",
+    "test:foundation": "firebase emulators:exec --config ../firebase.foundation.json --only firestore --project demo-quizx 'mocha --timeout 30000 foundation.test.js'",
+    "test:auth": "firebase emulators:exec --config ../firebase.foundation.json --only auth --project demo-quizx 'node --test auth.test.js'"
   },
   "devDependencies": {
-    "@firebase/rules-unit-testing": "^3.0.4",
-    "firebase": "^10.13.0",
-    "firebase-admin": "^13.8.0",
-    "firebase-tools": "^13.20.0",
-    "mocha": "^10.4.0",
-    "razorpay": "^2.9.8"
+    "@firebase/rules-unit-testing": "3.0.4",
+    "firebase": "10.14.1",
+    "firebase-admin": "13.10.0",
+    "firebase-tools": "13.35.1",
+    "mocha": "10.8.2",
+    "razorpay": "2.9.8"
   },
   "dependencies": {
-    "@google/generative-ai": "^0.24.1",
-    "firebase-functions": "^7.2.5"
+    "@google/generative-ai": "0.24.1",
+    "firebase-functions": "7.2.5"
   }
 }

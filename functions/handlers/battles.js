@@ -111,11 +111,13 @@ async function joinBattleQueue(userId, data) {
         if (!opponentDoc && d.id !== userId) opponentDoc = d;
     });
 
+    const avatarUrl = (await db.collection("users").doc(userId).get()).data()?.avatarUrl || "";
     if (!opponentDoc) {
         await db.collection(BATTLE_QUEUE_COLLECTION).doc(userId).set({
             userId,
             displayName: typeof displayName === "string" ? displayName.slice(0, 64) : "",
             testId,
+            avatarUrl,
             joinedAt: Date.now()
         });
         return { matched: false };
@@ -155,7 +157,7 @@ async function joinBattleQueue(userId, data) {
             player1: {
                 userId: opponent.userId,
                 displayName: opponent.displayName || "",
-                avatarUrl: "",
+                avatarUrl: opponent.avatarUrl || "",
                 score: 0,
                 currentAnswerIndex: 0,
                 lastSeenAt: now,
@@ -164,7 +166,7 @@ async function joinBattleQueue(userId, data) {
             player2: {
                 userId,
                 displayName: typeof displayName === "string" ? displayName.slice(0, 64) : "",
-                avatarUrl: "",
+                avatarUrl,
                 score: 0,
                 currentAnswerIndex: 0,
                 lastSeenAt: now,
