@@ -1937,13 +1937,13 @@ describe("createRazorpayOrder handler", () => {
         // Mock generates an id starting with "order_mock_".
         assert.ok(result.orderId.startsWith("order_mock_"),
             `Got orderId=${result.orderId}`);
-        assert.strictEqual(result.amount, 499);
-        assert.strictEqual(result.currency, "INR");
+        assert.strictEqual(result.finalPrice, 499);
 
         // Confirm the mock SDK saw amount in paise + the right notes.
         const inst = mockRef.getLastInstance();
         const created = inst.orders.created[inst.orders.created.length - 1];
         assert.strictEqual(created.amount, 49900);
+        assert.strictEqual(created.currency, "INR");
         assert.strictEqual(created.notes.userId, "alice");
         assert.strictEqual(created.notes.itemId, "batch_b1");
     });
@@ -2044,7 +2044,7 @@ describe("processRefund handler", () => {
         const processRefund = loadHandler();
         await assert.rejects(
             () => processRefund("admin", {}),
-            /Missing refundRequestId or action/
+            /Missing or invalid refundRequestId/
         );
     });
 
@@ -2148,7 +2148,7 @@ describe("processPayoutApproval handler", () => {
         await fs.collection("users").doc("admin").set({ userId: "admin", role: "OWNER", isBlocked: false });
         await assert.rejects(
             () => processPayoutApproval("admin", { decision: "APPROVED" }),
-            /Missing requestId/
+            /Missing or invalid requestId/
         );
     });
 

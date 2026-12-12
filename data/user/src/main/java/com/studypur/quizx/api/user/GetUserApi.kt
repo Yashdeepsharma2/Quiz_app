@@ -31,7 +31,8 @@ data class User(
      */
     val avatarUrl: String = "",
     val isBlocked: Boolean = false,
-    val deleted: Boolean = false
+    val deleted: Boolean = false,
+    val favouriteCategories: List<String> = emptyList()
 ) {
     val roleEnum: UserRole get() = UserRole.parse(role)
 
