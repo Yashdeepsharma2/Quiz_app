@@ -38,7 +38,13 @@ jobs:
       - name: Build a clean debug APK to resolve runtime binaries
         run: ./gradlew clean :app:assembleDebug --no-daemon --console=plain
       - name: Inspect Material3 and Animation ABI
-        run: python3 scripts/report_compose_abi.py
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 scripts/report_compose_abi.py 2>&1 | tee abi-diagnostics.log || {
+            echo "::error title=ABI diagnostic::$(tail -c 4000 abi-diagnostics.log)"
+            exit 1
+          }
       - name: Upload dependency reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -74,12 +80,7 @@ jobs:
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
-          script: |
-            adb root
-            adb wait-for-device
-            adb shell iptables -I OUTPUT -j REJECT
-            adb shell iptables -C OUTPUT -j REJECT
-            ./gradlew :app:connectedStagingAndroidTest -Pquizx.instrumentStaging=true -Pandroid.testInstrumentationRunnerArguments.class=com.studypur.quizx.app.StartupSmokeTest,com.studypur.quizx.app.StartupProgressSmokeTest --no-daemon --console=plain
+          script: bash scripts/run_offline_startup_smoke.sh
       - name: Upload emulator test report
         if: always()
         uses: actions/upload-artifact@v4
