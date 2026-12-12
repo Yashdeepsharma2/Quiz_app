@@ -46,6 +46,19 @@ jobs:
       - name: Lint
         run: ./gradlew :app:lintDebug --no-daemon
 
+      # Keep the job failed while surfacing every lint error in check annotations.
+      - name: Annotate lint errors
+        if: failure()
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          report = Path("app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt")
+          if report.exists():
+              for line in report.read_text(errors="replace").splitlines():
+                  if ": Error:" in line:
+                      print("::error title=Android lint::" + line.replace("%", "%25").replace("\r", "%0D"))
+          PYCODE
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
 

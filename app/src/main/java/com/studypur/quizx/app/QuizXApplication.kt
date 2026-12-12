@@ -1,6 +1,8 @@
 package com.studypur.quizx.app
 
 import android.app.Application
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.exoplayer.offline.DownloadManager
 import com.studypur.quizx.content.viewer.DownloadProvider
@@ -28,7 +30,9 @@ class QuizXApplication : Application(), DownloadProvider {
         configureFirebase(this)
     }
 
+    @OptIn(UnstableApi::class)
     override fun getDownloadCache(): Cache = downloadProvider.getDownloadCache()
 
+    @OptIn(UnstableApi::class)
     override fun getDownloadManager(): DownloadManager = downloadProvider.getDownloadManager()
 }
