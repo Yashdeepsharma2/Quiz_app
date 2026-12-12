@@ -46,8 +46,45 @@ jobs:
       - name: Lint
         run: ./gradlew :app:lintDebug --no-daemon
 
+      # Keep the job failed while surfacing every lint error in check annotations.
+      - name: Annotate lint errors
+        if: failure()
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          report = Path("app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt")
+          if report.exists():
+              for line in report.read_text(errors="replace").splitlines():
+                  if ": Error:" in line:
+                      print("::error title=Android lint::" + line.replace("%", "%25").replace("\r", "%0D"))
+          PYCODE
+
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest --no-daemon --console=plain 2>&1 | tee unit-test-output.log || {
+            python3 - <<'PYCODE'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          def emit(message):
+              print("::error title=Android unit tests::" + message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")[:8000])
+          found = False
+          for report in Path(".").glob("**/build/test-results/testDebugUnitTest/TEST-*.xml"):
+              try:
+                  root = ET.parse(report).getroot()
+              except ET.ParseError:
+                  continue
+              for case in root.iter("testcase"):
+                  for failure in list(case.findall("failure")) + list(case.findall("error")):
+                      found = True
+                      emit(f"{case.get('classname')}.{case.get('name')}: {failure.get('message', '')}\n{failure.text or ''}")
+          if not found:
+              lines = Path("unit-test-output.log").read_text(errors="replace").splitlines()
+              emit("\n".join(lines[-60:]))
+          PYCODE
+            exit 1
+          }
 
       # CI is deliberately unsigned; only the release workflow has signing secrets.
       - name: Assemble unsigned release (verify R8 + ProGuard)

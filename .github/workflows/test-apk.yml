@@ -25,12 +25,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install Android SDK 35
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      # The hosted Ubuntu image already contains the SDK; setup-android
+      # currently fails on this runner before the build starts.
+      - name: Verify preinstalled Android SDK
+        run: |
+          test -n "$ANDROID_HOME"
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - uses: gradle/actions/setup-gradle@v4
       - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --no-daemon --console=plain 2>&1 | tee debug-build.log || {
+            python3 -c 'from pathlib import Path; lines=Path("debug-build.log").read_text(errors="replace").splitlines(); errors=[x for x in lines if x.startswith("e: ")]; lines=errors[:100] if errors else lines[-50:]; [print("::error title=Debug APK build failed::"+x.replace("%","%25").replace("\r","%0D")) for x in lines]'
+            exit 1
+          }
       - name: Verify APK signature
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
