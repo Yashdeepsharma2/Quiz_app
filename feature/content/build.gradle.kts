@@ -2,7 +2,7 @@
 //
 // Holds:
 //   - ContentScreen (top-level dispatcher PDF/Video/Live)
-//   - SecurePdfViewer (pdfium)
+//   - SecurePdfViewer (platform PdfRenderer)
 //   - SecureVideoPlayer + SecureDownloadManager + VideoDownloadService
 //     (Media3 ExoPlayer with DRM)
 //   - LiveStreamScreen + LiveChatPanel + LiveChatViewModel (Agora SDK)
@@ -51,8 +51,6 @@ dependencies {
     implementation("androidx.media3:media3-datasource-okhttp:$media3Version")
     implementation("androidx.media3:media3-exoplayer-workmanager:$media3Version")
 
-    // pdfium-android for the secure PDF viewer.
-    implementation("com.github.barteksc:pdfium-android:1.9.2")
 
     implementation(platform(libs.firebase.bom))
     implementation("com.google.firebase:firebase-firestore")
