@@ -38,6 +38,10 @@ val derivedVersionCode =
 
 android {
     namespace = "com.studypur.quizx"
+    // Offline emulator smoke tests target the isolated staging build only.
+    if (providers.gradleProperty("quizx.instrumentStaging").orNull == "true") {
+        testBuildType = "staging"
+    }
 
     defaultConfig {
         applicationId = "com.studypur.quizx"
