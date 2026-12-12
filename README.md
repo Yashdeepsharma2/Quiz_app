@@ -1,191 +1,114 @@
 # Quiz-X
 
-Android app for paid + free mock-test prep, built on Firebase. Students enroll in batches, take timed tests, watch lessons (PDF / video / live), compete in 1v1 quiz battles and host-paced live quizzes, and earn coins. Creators publish content and get paid out via Razorpay.
+**An Android quiz and learning app built with Kotlin, Jetpack Compose and Firebase.**
 
-Package: `com.studypur.quizx`. Min SDK 24, target SDK 35.
+[Getting started](#getting-started) · [Testing](#testing) · [Project structure](#project-structure) · [Security & release](#security--release) · [Documentation](#documentation)
 
 ---
 
-## Quick start
+> **Status: work in progress — not release-ready.** Several authorization, entitlement, attempt and migration safeguards are incomplete. Some policies and the strict question parser are not yet connected to production flows. Passing unit tests is not a security or release certification. See [release readiness](docs/RELEASE_READINESS_POINT21.md).
 
-### Prerequisites
+## At a glance
 
-- Android Studio (Koala or newer)
-- JDK 17
-- Firebase project with: Auth (Phone + Email link), Firestore, Cloud Functions, Cloud Storage, Cloud Messaging, App Check (Play Integrity), Crashlytics, Performance Monitoring, Analytics
-- Razorpay merchant account (test + live keys)
-- Agora.io account (for live streaming)
-- Google AI Studio key (for the AI doubt solver and question generator)
+| | |
+|---|---|
+| **Application ID** | `com.studypur.quizx` |
+| **Android** | Minimum API 24 (Android 7.0); compile and target API 35 (Android 15) |
+| **Client** | Kotlin, Jetpack Compose, Material 3, Hilt, Room and WorkManager |
+| **Backend** | Node.js 22, Firebase Authentication, Firestore, Cloud Functions and Storage |
+| **Build tools** | JDK 17, Gradle wrapper 8.8 and Android SDK platform 35 |
 
-### Set up local credentials
+The repository contains student, creator and owner experiences for quizzes, batches, study tools and live sessions, plus integrations for payments, media and AI. **Their presence in the code does not mean every flow is complete or verified.** In particular, public discovery, access modes, user API-key storage, secure attempt timing and offline behavior need further work.
 
-1. Create ignored local configuration files from templates (existing files are preserved):
-   ```
-   python3 scripts/setup_local_config.py
-   ```
-2. Set the public `RAZORPAY_KEY_ID` in `local.properties`. Configure release signing separately. Do not put server secrets in the Android project.
-3. Place the Firebase client config in `app/google-services.json`.
-4. Set the server secrets in Firebase Secret Manager. See [rollout and verification](docs/STABILIZATION.md) **before** deploying this version, including the leaderboard and search backfill.
+## Getting started
 
-### Build and run
+### 1. Prepare the tools
+
+Install JDK 17, Node.js 22, Android SDK platform 35 and Android SDK build tools. The wrapper downloads Gradle 8.8 on first use and dependencies require access to the configured Gradle repositories. Set `ANDROID_HOME` or the SDK path in the ignored `local.properties` file.
 
 ```bash
-./gradlew :app:assembleDebug                # build debug APK
-./gradlew :app:installDebug                 # install on connected device
-./gradlew :app:bundleRelease                # build signed AAB for Play
-./gradlew :app:lintDebug                    # lint
-./gradlew testDebugUnitTest            # JVM unit tests
-./gradlew :app:connectedDebugAndroidTest    # Compose UI smoke tests (needs device)
+python3 scripts/check_build_environment.py
 ```
 
-### Deploy backend
+This read-only preflight checks several local prerequisites; it does **not** verify all SDK tools, licenses, artifact integrity, network access or build compatibility. It exits nonzero if a checked prerequisite is missing. See [build environment notes](docs/BUILD_ENVIRONMENT_STEP1.md).
+
+### 2. Use an isolated development environment
+
+The project includes a `staging` build type intended for local emulator testing. It requires an ignored `app/src/staging/google-services.json` whose project ID is `demo-quizx` and package is `com.studypur.quizx`. The [staging APK workflow](.github/workflows/staging-apk.yml) shows the shape of a **synthetic, non-functional** demo client configuration. It is not a production Firebase project or a service-account key.
+
+The staging app routes **Auth, Firestore and Functions** to local emulators. It does **not** sandbox Storage or every other SDK and external network request. Use disposable device data, no real user accounts and no real provider operations. Debug and release builds are not emulator sandboxes and can use the repository's normal Firebase client configuration.
+
+For an Android Virtual Device, staging uses `10.0.2.2` to reach the host. For a physical USB device, configure `adb reverse` for the emulator ports and use `-Pquizx.emulatorHost=127.0.0.1`. See [foundation setup](docs/FOUNDATION.md) for details and limitations.
 
 ```bash
-cd functions && npm ci && cd ..
-firebase deploy --only functions,firestore:rules,firestore:indexes
+# Build only; does not start emulators or launch the app
+./gradlew :app:assembleStaging :app:lintStaging --no-daemon
 ```
 
-### Run Firestore security-rules tests
+A successful build does not prove that the app or emulator connections work. Gradle and Android builds were not verified in the earlier restricted sandbox; run and inspect them in your own environment.
 
-```bash
-npm ci --prefix functions
-cd firestore-tests
-npm ci
-npm test                                    # spins up the emulator + runs Mocha suite
-```
+### 3. Configure credentials safely
 
----
-
-## Architecture
-
-```
-┌────────────────────────────────────────────┐
-│  Compose UI (feature/* screens)            │
-└──────────────┬─────────────────────────────┘
-               │ Hilt VM injection
-┌──────────────▼─────────────────────────────┐
-│  ViewModels (data/* repos as deps)         │
-└──────────────┬─────────────────────────────┘
-               │
-┌──────────────▼─────────────────────────────┐
-│  Repository layer (data/{batch,user,...})  │
-│  • Firestore reads via snapshot listeners  │
-│  • Cloud Function callables for writes     │
-└──────────────┬─────────────────────────────┘
-               │
-        ┌──────┴───────┐
-        ▼              ▼
-   Firestore     Cloud Functions
-                 (App-Check enforced,
-                  rate-limited)
-```
-
-**Single source of truth for sensitive ops** = Cloud Functions. The client never grades a test, never decides who gets enrolled, never writes its own score. See `firestore.rules` for the deny-by-default surface and `functions/index.js` for callables.
-
-**Hilt DI** is wired through `QuizXApplication` (`@HiltAndroidApp`) and `MainActivity` (`@AndroidEntryPoint`). All `@HiltViewModel`s get `Firestore` / `Functions` / repos via `di/FirebaseModule.kt` and `di/RepositoryModule.kt`.
-
-**Encrypted on-device storage**: session prefs (userId, role, sessionId) live in `EncryptedSharedPreferences` via `common/SecurePrefs.kt`. First-call migration moves any legacy plaintext prefs into the encrypted store automatically.
-
----
-
-## Project structure
-
-```
-app/src/main/java/com/studypur/quizx/
-├── api/             Result-typed facades over canonical engines
-├── app/             MainActivity, Navigation, QuizXApplication
-├── auth/            Phone OTP, email link, session management
-├── common/          Logger, Analytics, AppScope, NetworkUtils, helpers
-├── config/          AppConfig, FirebaseConfig, PaymentConfig
-├── content/viewer/  Secure PDF, video, live stream viewers
-├── creator/         Batch / quiz / question / content / earnings creator-side
-├── data/            Repository layer (batch, user, bookmarks, notes, battle, live)
-├── di/              Hilt modules (FirebaseModule, RepositoryModule)
-├── legal/           Privacy Policy, Terms of Service, Refund Policy
-├── live/            Live (host-paced) quiz feature
-├── notification/    FCM service + send/receive
-├── offline/         Room cache + WorkManager sync
-├── owner/           Owner-only: analytics, users, reports, payouts, coupons, content moderation
-├── payment/         Razorpay flow + ItemId + verification
-├── result/          Result model, view, analysis
-├── student/         Battle, bookmarks, notes, dashboard, profile, gamification, etc.
-├── test_engine/     StartTest, SubmitTest, TimerManager
-└── ui/              Theme, state (Loading/Empty/Error), Snackbar host
-```
-
-```
-functions/index.js   25+ App-Check-enforced callables + Razorpay webhook
-firestore.rules      Deny-by-default + per-collection rules
-firestore.indexes.json   Composite indexes for all queries the app issues
-firestore-tests/     Mocha + @firebase/rules-unit-testing suite (~40 tests)
-```
-
----
-
-## Versioning
-
-`version.properties` at the repo root is the single source of truth. Edit `major` / `minor` / `patch` by hand using semver. Gradle derives:
-
-- `versionName` = `"<major>.<minor>.<patch>"`
-- `versionCode` = `(major-1)*1_000_000 + minor*10_000 + patch*100 + buildOffset + 1` (starts at **1** for v1.0.0 and increases strictly per release; `major` must be >= 1)
-
-`buildOffset` is for hot-fix re-uploads under the same semver release. Reset to 0 whenever you bump major/minor/patch. Released versions are tracked in [CHANGELOG.md](CHANGELOG.md) — current release is **v1.0.0**.
-
----
-
-## Observability
-
-- **Logger** (`common/Logger.kt`) — only logging entry point. Forwards `i/w/e` to Crashlytics (breadcrumbs + non-fatal exceptions). Strips `Log.d`/`Log.v` from release builds via R8.
-- **Analytics** (`common/Analytics.kt`) — typed event facade. Use `Analytics.batchView(...)` etc., not `FirebaseAnalytics.logEvent("...")`.
-- **Crash context keys** auto-attached: `userId`, `role`, `app_version`, `debug_build`, `is_offline`, `screen` (live).
-
----
-
-## Security
-
-- **App Check** (Play Integrity) enforced on every callable function via the shared `callable = functions.runWith({ enforceAppCheck: true }).https` constant
-- **`questionsPrivate` collection** holds correct answers + explanations; rules deny client read; only `submitTestAttempt` (admin SDK) reads it
-- **Server-side scoring** for every test, battle, and live answer
-- **Rate-limit buckets** in `rateLimits/{action}__{userId}__{window}` keep abusive callers in check; clients can't read or write these
-- **Session pinning** — `users/{uid}.activeSessions` tracks current device sessionIds; `SessionManager.validateSession` boots stale sessions
-- **FLAG_SECURE** scoped to protected viewers only (PDF / video / live / take-quiz) — not global, so users can still screenshot referral codes and results
-
----
+- Never commit or share service-account JSON, private keys, passwords, API keys, signing keystores or real user data.
+- Keep local configuration in ignored files. `scripts/setup_local_config.py` creates local files from templates without overwriting existing files; review the templates before use.
+- Provider secrets belong in an appropriately configured backend secret store, not the Android APK. Do not supply production credentials to local tests.
+- Personal AI-key persistence is **not enabled**: the envelope-encryption helper is unwired and needs approved KMS configuration, authorization and security review. There is no approved plaintext fallback.
 
 ## Testing
 
-- **Unit tests** (`app/src/test/...`) — UserRole / ItemId / ContentType / QuestionParser / Battle / Live / Utils
-- **UI smoke tests** (`app/src/androidTest/...`) — Compose tests for `LoadingState` / `EmptyState` / `ErrorState`
-- **Rules tests** (`firestore-tests/...`) — emulator-driven Mocha suite covering users / questionsPrivate / results / enrollments / coupons / payments / creatorRequests / bookmarks / notes / battles / battleQueue / liveSessions
+Install the two Node dependency sets in an environment with approved network access:
 
----
+```bash
+npm ci --prefix functions --ignore-scripts --no-audit --no-fund
+npm ci --prefix firestore-tests --ignore-scripts --no-audit --no-fund
+```
 
-## CI
+| Check | Command | Scope |
+|---|---|---|
+| Backend unit tests | `npm test --prefix functions` | Node tests, including mocked dependencies; not deployed Functions |
+| Auth tests | `npm run test:auth --prefix firestore-tests` | Auth emulator and synthetic identities |
+| Firestore Rules | `npm run test:rules --prefix firestore-tests` | Product Firestore Rules against the emulator |
+| Foundation Rules | `npm run test:foundation --prefix firestore-tests` | Focused baseline Rules tests |
+| Source consistency | `python3 scripts/check_android_sources.py` | String-key and class-name checks, not an Android build |
+| Script tests | `python3 -m unittest discover -s scripts/tests -v` | Local diagnostics and selected contrast checks |
 
-`.github/workflows/ci.yml` runs three jobs on every push / PR to `main` and `dev`:
+Run emulator suites **sequentially** to avoid port conflicts. The Firebase CLI uses demo project `demo-quizx`; Java and the official emulator downloads or a verified local cache are required. `firebase.foundation.json` binds Auth and Firestore to loopback and uses deny-all foundation Rules. The separate `firebase.json` profile includes product Rules and Functions configuration; emulators do not automatically isolate third-party HTTP calls. Review tests before running broader integration suites and keep real credentials out of the environment.
 
-- **android** — lint + JVM unit tests, uploads reports as artifacts
-- **firestore-rules** — boots the Firestore emulator, runs the Mocha suite
-- **functions** — syntax-checks all Cloud Function JS files and runs the homepage handler unit tests (Node.js 22)
+The Firestore Rules suite does not cover all access paths. Storage Rules, actual callable/App Check enforcement, Android device behavior, payments, media delivery and provider integrations require additional testing. The [release assessment](docs/RELEASE_READINESS_POINT21.md) and [progress reports](#documentation) distinguish completed checks from remaining work.
 
-CI does NOT build a signed release APK (no keystore in CI by default). Add a separate manually-triggered workflow with secrets when you're ready to ship.
+## Project structure
 
----
+```text
+app/                 Android application, navigation and build variants
+common/              Shared models and utilities
+core-ui/             Compose theme, reusable UI and localized resources
+core-firebase/       Firebase bindings, authentication and session support
+data/                Feature repositories and local cache
+feature/             Student, creator and owner features
+functions/           Firebase Cloud Functions handlers and Node tests
+test-engine/         Quiz attempt and result components
+firestore-tests/     Emulator-backed Rules and handler tests
+firestore.rules      Product Firestore Rules
+storage.rules        Product Storage Rules
+docs/                Setup, audit and readiness notes
+```
 
-## Localization
+Client repositories still contain direct Firestore access in several areas. Callable checks, UI gates and isolated policy helpers must not be assumed to protect every direct read or write.
 
-Currently shipped: English (`values/`) + Hindi (`values-hi/`). `xml/locales_config.xml` declares the supported locales so Android's per-app language picker works.
+## Security & release
 
-Most strings are still inline in Composables; a meaningful subset (~70 strings) covering nav, auth, common actions, dashboard, profile, and notifications is extracted as a starting pattern. Migrating the rest is a follow-up sweep.
+**Do not deploy, publish, migrate production data or run provider operations based on this README.** The current release decision is **NO-GO** until the outstanding access-control, attempt, provider, migration and device-test gates are resolved and separately approved.
 
----
+The repository contains CI workflows for Android checks and APK builds, plus manually triggered deployment and signing workflows. Their configuration is not evidence of a successful run, and debug/staging artifacts are not Play Store releases. A signed release needs separately approved signing configuration and artifact verification; never replace an existing app's signing key without checking its Play signing setup.
 
-## Legal
+## Documentation
 
-User-facing legal screens live in `app/src/main/java/com/studypur/quizx/legal/`. The text is a **starting template only** — have counsel review for your jurisdiction before publishing. Account deletion (`Profile → Delete Account`) is wired end-to-end and required by Google Play policy.
+- [Build environment and emulator setup](docs/BUILD_ENVIRONMENT_STEP1.md)
+- [Foundation setup and configuration boundaries](docs/FOUNDATION.md)
+- [Authentication and sessions](docs/AUTH_SESSION.md) · [Roles](docs/ROLES.md)
+- [Profile and personal API keys](docs/PROFILE_KEY_PHASE5.md)
+- [Quiz discovery and access audit](docs/DISCOVERY_PHASE6_AUDIT.md)
+- [Points 6–10](docs/POINTS6_10_PROGRESS.md) · [11–15](docs/POINTS11_15_PROGRESS.md) · [16–20](docs/POINTS16_20_PROGRESS.md)
+- [Release readiness](docs/RELEASE_READINESS_POINT21.md) · [Signing notes](docs/RELEASE_SIGNING.md)
 
----
-
-## License
-
-Proprietary. All rights reserved by Studypur. Unauthorised redistribution of the app or its content is prohibited.
+Some documents record historical test runs and may describe earlier blockers before a follow-up section. Verify the current environment and latest results before relying on them.
