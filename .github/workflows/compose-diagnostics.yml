@@ -27,11 +27,12 @@ jobs:
           found = set()
           for line in text.splitlines():
               if re.search(r'androidx\.compose\.(animation|ui|runtime|material3):', line):
-                  found.add(line.strip().replace('%', '%25'))
-          for line in sorted(found):
-              print(f'::notice title={sys.argv[1]}::{line}')
+                  found.add(line.strip())
           if not found:
               raise SystemExit('No Compose dependencies found in report')
+          lines = [line for line in sorted(found) if re.search(r'androidx\.compose\.(animation|ui|runtime|material3):(animation-core|animation|ui|runtime|material3)(-android)?(?=:| )', line)]
+          summary = '\n'.join(lines).replace('%', '%25').replace('\n', '%0A')
+          print(f'::notice title={sys.argv[1]}::{summary}')
           PY
           done
       - name: Upload dependency reports
