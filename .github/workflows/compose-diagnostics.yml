@@ -1,7 +1,10 @@
 name: Compose runtime diagnostics
 on:
   push:
-    branches: ['arena/f5f46b35-quiz-app']
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
