@@ -33,14 +33,14 @@ class BattleTest {
         assertThat(b.outcomeFor("bob")).isEqualTo(BattleOutcome.DRAW)
     }
 
-    @Test fun `forfeit outcomes do NOT flip (semantically asymmetric)`() {
-        // FORFEITED means p1 forfeited (so p2 wins). FORFEIT_OTHER means p2
-        // forfeited (so p1 wins). The result screen interprets them per-side.
-        val forfeited = sampleBattle(BattleOutcome.FORFEITED)
-        assertThat(forfeited.outcomeFor("alice")).isEqualTo(BattleOutcome.FORFEITED)
-        assertThat(forfeited.outcomeFor("bob")).isEqualTo(BattleOutcome.FORFEITED)
-        // The screen renders FORFEITED + FORFEIT_OTHER differently per side via
-        // the heading map, not via outcomeFor().
+    @Test fun `forfeit outcomes reflect each player's perspective`() {
+        val player1Forfeited = sampleBattle(BattleOutcome.FORFEITED)
+        assertThat(player1Forfeited.outcomeFor("alice")).isEqualTo(BattleOutcome.FORFEITED)
+        assertThat(player1Forfeited.outcomeFor("bob")).isEqualTo(BattleOutcome.FORFEIT_OTHER)
+
+        val player2Forfeited = sampleBattle(BattleOutcome.FORFEIT_OTHER)
+        assertThat(player2Forfeited.outcomeFor("alice")).isEqualTo(BattleOutcome.FORFEIT_OTHER)
+        assertThat(player2Forfeited.outcomeFor("bob")).isEqualTo(BattleOutcome.FORFEITED)
     }
 
     @Test fun `playerFor returns null for non-participant`() {
