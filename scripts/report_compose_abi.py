@@ -23,7 +23,6 @@ artifacts = {
 with tempfile.TemporaryDirectory() as tmp:
     for name, (directory, klass) in artifacts.items():
         matches = glob.glob(str(directory / '*' / '*.aar'))
-        matches = [path for path in matches if Path(path).name.startswith(('material3-', 'animation-core-android-'))]
         if len(matches) != 1:
             raise SystemExit(f'{name}: expected one AAR, found {len(matches)} in {directory}')
         with zipfile.ZipFile(matches[0]) as aar:

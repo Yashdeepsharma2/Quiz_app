@@ -19,6 +19,7 @@ class StartupSmokeTest {
     @Test fun signedOutLaunchShowsLoginAndEmailNavigation() {
         compose.mainClock.autoAdvance = false
         compose.waitUntil(20_000) {
+            compose.mainClock.advanceTimeBy(50)
             compose.onAllNodes(androidx.compose.ui.test.hasText("Login")).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Login").assertIsDisplayed()
