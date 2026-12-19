@@ -33,6 +33,13 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-35/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - uses: gradle/actions/setup-gradle@v4
+      # Preserve the debug signing key for this testing branch so Firebase's
+      # registered SHA fingerprints remain valid across subsequent CI APKs.
+      - name: Restore stable CI debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: quizx-debug-keystore-${{ github.ref_name }}-v1
       - name: Assemble debug APK
         shell: bash
         run: |
