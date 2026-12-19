@@ -12,7 +12,20 @@
           "package_name": "com.studypur.quizx"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "568514819452-1qhnlt9i4uabk5fjumt964a5lc4cqk30.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.studypur.quizx",
+            "certificate_hash": "39ccfbf63a31503a4529521f477cac5c2e552979"
+          }
+        },
+        {
+          "client_id": "568514819452-0d130gjac0eorhkd9lrbqaffoe1e1esj.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyB3Y-C4P23sC8YZbG1w3Gu-Xz28AFzywc0"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "568514819452-0d130gjac0eorhkd9lrbqaffoe1e1esj.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
