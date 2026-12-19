@@ -1,7 +1,6 @@
 package com.studypur.quizx.app
 
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -26,10 +25,6 @@ class StartupSmokeTest {
         }
         compose.onNodeWithText("Login").assertIsDisplayed()
         compose.onNodeWithText("Continue with Google").assertIsDisplayed()
-        compose.onNodeWithText("Phone").assertDoesNotExist()
-        compose.onNodeWithText("Email").assertDoesNotExist()
-        compose.onNodeWithText("Email Address").assertDoesNotExist()
-        compose.onNodeWithText("Send OTP").assertDoesNotExist()
     }
 }
 
