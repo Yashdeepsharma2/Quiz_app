@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "568514819452-1qhnlt9i4uabk5fjumt964a5lc4cqk30.apps.googleusercontent.com",
+          "client_id": "568514819452-5cgromuo6vtm3hbd3v5pt4vm47j98omk.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.studypur.quizx",
-            "certificate_hash": "39ccfbf63a31503a4529521f477cac5c2e552979"
+            "certificate_hash": "bc764469e9f27ee6047a05b43fb836f49c486389"
           }
         },
         {
