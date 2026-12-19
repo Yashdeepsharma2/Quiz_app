@@ -17,16 +17,14 @@ import org.junit.runner.RunWith
 class StartupSmokeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    @Test fun signedOutLaunchShowsLoginAndEmailNavigation() {
+    @Test fun signedOutLaunchOffersGoogleOnly() {
         compose.mainClock.autoAdvance = false
         compose.waitUntil(20_000) {
             compose.mainClock.advanceTimeBy(50)
             compose.onAllNodes(androidx.compose.ui.test.hasText("Login")).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Login").assertIsDisplayed()
-        compose.onNodeWithText("Email").performClick()
-        compose.mainClock.advanceTimeBy(100)
-        compose.onNodeWithText("Email Address").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Continue with Google").assertIsDisplayed()
     }
 }
 
